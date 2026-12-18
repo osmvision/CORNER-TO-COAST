@@ -1,13 +1,14 @@
 use std::collections::VecDeque;
 
-use engine::{Act, Entry, Event, Recap, ShiftPreview, ThreatKind, Tone};
+use engine::{Act, Entry, Event, News, Recap, ShiftPreview, ThreatKind, Tone, WorldEvent};
 use leptos::{prelude::*, task::spawn_local};
 
 use crate::cast;
-use crate::cutin::{Callout, Intro, SituationStage, Ticker};
+use crate::cutin::{Callout, Intro, LangPick, SituationStage, Ticker};
 use crate::i18n::{self, Key, Lang, t};
-use crate::map3d::{Hover, Map3D, fx};
+use crate::map3d::{self, Hover, Map3D, fx};
 use crate::paper::Paper;
+use crate::place::PlaceScene;
 use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar, ShiftCard};
 use crate::{
     Logo, PlayerView, WorldView, claim_shift, decide, get_me, get_world, hustle, join_game, recap,
@@ -39,6 +40,8 @@ fn tone_class(tone: Tone) -> &'static str {
 
 #[cfg(feature = "hydrate")]
 mod browser {
+    use crate::i18n::Lang;
+
     const KEY: &str = "ctc_player";
 
     fn storage() -> Option<web_sys::Storage> {
@@ -47,6 +50,37 @@ mod browser {
 
     pub fn player_id() -> Option<String> {
         storage()?.get_item(KEY).ok()?
+    }
+
+    pub fn saved_lang() -> Option<Lang> {
+        match storage()?.get_item("ctc_lang").ok()??.as_str() {
+            "fr" => Some(Lang::Fr),
+            "en" => Some(Lang::En),
+            _ => None,
+        }
+    }
+
+    pub fn save_lang(lang: Lang) {
+        if let Some(s) = storage() {
+            let _ = s.set_item("ctc_lang", if lang == Lang::Fr { "fr" } else { "en" });
+        }
+    }
+
+    pub fn browser_lang() -> Lang {
+        let fr = web_sys::window()
+            .and_then(|w| w.navigator().language())
+            .is_some_and(|l| l.to_lowercase().starts_with("fr"));
+        if fr { Lang::Fr } else { Lang::En }
+    }
+
+    pub fn news_seen() -> Option<u64> {
+        storage()?.get_item("ctc_news").ok()??.parse().ok()
+    }
+
+    pub fn set_news_seen(tick: u64) {
+        if let Some(s) = storage() {
+            let _ = s.set_item("ctc_news", &tick.to_string());
+        }
     }
 
     pub fn new_player_id() -> String {
@@ -85,13 +119,75 @@ fn new_player_id() -> String {
     String::new()
 }
 
+fn saved_lang() -> Option<Lang> {
+    #[cfg(feature = "hydrate")]
+    return browser::saved_lang();
+    #[cfg(not(feature = "hydrate"))]
+    None
+}
+
+fn save_lang(lang: Lang) {
+    #[cfg(feature = "hydrate")]
+    browser::save_lang(lang);
+    #[cfg(not(feature = "hydrate"))]
+    let _ = lang;
+}
+
+fn browser_lang() -> Lang {
+    #[cfg(feature = "hydrate")]
+    return browser::browser_lang();
+    #[cfg(not(feature = "hydrate"))]
+    Lang::En
+}
+
+fn news_seen() -> Option<u64> {
+    #[cfg(feature = "hydrate")]
+    return browser::news_seen();
+    #[cfg(not(feature = "hydrate"))]
+    None
+}
+
+fn set_news_seen(tick: u64) {
+    #[cfg(feature = "hydrate")]
+    browser::set_news_seen(tick);
+    #[cfg(not(feature = "hydrate"))]
+    let _ = tick;
+}
+
+const PRESS_MAX: usize = 5;
+const PRESS_STEP: std::time::Duration = std::time::Duration::from_millis(1700);
+
 type Toast = (u64, String, Tone, &'static str);
+type Press = Option<(usize, Vec<WorldEvent>)>;
 
 #[component]
 pub fn GameScreen() -> impl IntoView {
     let lang = RwSignal::new(Lang::En);
+    let lang_chosen = RwSignal::new(false);
+    Effect::new(move |_| {
+        if let Some(l) = saved_lang() {
+            lang.set(l);
+            lang_chosen.set(true);
+        }
+    });
+    Effect::new(move |prev: Option<()>| {
+        let l = lang.get();
+        if prev.is_some() {
+            save_lang(l);
+        }
+    });
     let world_res = Resource::new(|| (), |_| get_world());
     let world = Signal::derive(move || world_res.get().and_then(Result::ok));
+    let press = RwSignal::new(None::<(usize, Vec<WorldEvent>)>);
+    let shown = Signal::derive(move || {
+        let w = world.get()?;
+        Some(press.with(|p| match p {
+            Some((i, evs)) => w.rewound(&evs[(*i).min(evs.len())..]),
+            None => w,
+        }))
+    });
+    let animate = Signal::derive(move || press.with(|p| !matches!(p, Some((0, _)))));
+    let press_timer = StoredValue::new(None::<IntervalHandle>);
     let world_now = StoredValue::new(None::<WorldView>);
     Effect::new(move |_| world_now.set_value(world.get()));
     let me = RwSignal::new(None::<PlayerView>);
@@ -104,6 +200,8 @@ pub fn GameScreen() -> impl IntoView {
     let join_city = RwSignal::new(None::<String>);
     let hover = RwSignal::new(None::<Hover>);
     let mounted = RwSignal::new(false);
+    let dive = RwSignal::new(None::<String>);
+    let place = RwSignal::new(None::<String>);
     let ticks = RwSignal::new(0u64);
     let toast = RwSignal::new(None::<Toast>);
     let toasts = StoredValue::new(0u64);
@@ -240,9 +338,46 @@ pub fn GameScreen() -> impl IntoView {
         }
     });
 
-    let on_pick = Callback::new(move |(kind, id): (String, String)| {
-        if kind == "city" && me.with_untracked(Option::is_none) {
-            join_city.set(Some(id));
+    let on_pick = Callback::new(move |(kind, id): (String, String)| match kind.as_str() {
+        "city" if me.with_untracked(Option::is_none) => join_city.set(Some(id)),
+        "enter" => {
+            let (mine, heat) = me.with_untracked(|m| {
+                m.as_ref()
+                    .filter(|m| m.player.city == id)
+                    .map_or((0, 0), |m| (m.player.corners, m.player.heat))
+            });
+            let json = world_now.with_value(|w| {
+                w.as_ref()
+                    .and_then(|w| map3d::dive_json(w, &id, lang.get_untracked(), mine, heat))
+            });
+            if let Some(json) = json {
+                hover.set(None);
+                fx::enter_city(&json);
+            }
+        }
+        "dive" => {
+            place.set(None);
+            dive.set((!id.is_empty()).then_some(id));
+        }
+        "place" => place.set(Some(id)),
+        _ => {}
+    });
+
+    Effect::new(move |_| {
+        if mounted.get() {
+            fx::set_enter_label(t(lang.get(), Key::EnterCity));
+        }
+    });
+    let on_enter = Callback::new(move |id: String| on_pick.run(("enter".into(), id)));
+
+    let _keys = window_event_listener(leptos::ev::keydown, move |e| {
+        if e.key() != "Escape" {
+            return;
+        }
+        if place.get_untracked().is_some() {
+            place.set(None);
+        } else if dive.get_untracked().is_some() {
+            fx::leave_city();
         }
     });
 
@@ -320,14 +455,73 @@ pub fn GameScreen() -> impl IntoView {
         });
     });
 
+    // The presses run: whatever changed hands since the last look, replayed one headline at a time.
+    Effect::new(move |_| {
+        let Some(w) = world.get() else { return };
+        let clear = ready.get() && (joined.get() || intro_done.get());
+        if !clear || press.with_untracked(Option::is_some) {
+            return;
+        }
+        let since = news_seen().unwrap_or(if stored_player_id().is_some() {
+            w.tick.saturating_sub(48)
+        } else {
+            w.tick
+        });
+        set_news_seen(w.tick);
+        let fresh: Vec<WorldEvent> = w.news.iter().filter(|e| e.tick > since).cloned().collect();
+        if fresh.is_empty() {
+            return;
+        }
+        let fresh = fresh[fresh.len().saturating_sub(PRESS_MAX)..].to_vec();
+        let n = fresh.len();
+        press.set(Some((0, fresh)));
+        let h = set_interval_with_handle(
+            move || {
+                let step = press.with_untracked(|p| p.as_ref().map_or(n + 1, |(i, _)| i + 1));
+                if step > n {
+                    press.set(None);
+                    if let Some(h) = press_timer.get_value() {
+                        h.clear();
+                    }
+                    return;
+                }
+                press.update(|p| {
+                    if let Some((i, evs)) = p {
+                        *i = step;
+                        if let Some(ev) = evs.get(step - 1) {
+                            let (city, tone) = match &ev.news {
+                                News::Takeover { city, .. } => (city, Tone::Bad),
+                                News::Repelled { city, .. } => (city, Tone::Plain),
+                            };
+                            if tone == Tone::Plain {
+                                fx::pulse(city, tone);
+                            }
+                            let text = world_now.with_value(|w| {
+                                w.as_ref()
+                                    .map(|w| w.headline(lang.get_untracked(), &ev.news))
+                            });
+                            if let Some(text) = text {
+                                fx::headline(city, &text, tone);
+                            }
+                        }
+                    }
+                });
+            },
+            PRESS_STEP,
+        )
+        .ok();
+        press_timer.set_value(h);
+    });
+
     view! {
-        <div class="game">
+        <div class="game" class:diving=move || dive.with(Option::is_some)>
             <Transition>
-            <Map3D world lang on_pick hover mounted/>
+            <Map3D world=shown animate lang on_pick hover mounted/>
+            <PressStrip press world lang/>
             <TopBar world lang paper/>
             {move || ready.get().then(|| if joined.get() {
                 view! {
-                    <FilePanel me world lang preview on_claim/>
+                    <FilePanel me world lang preview on_claim on_enter/>
                     <div class="rightcol">
                         <JobsPanel me lang/>
                         <LedgerPanel me world lang/>
@@ -336,13 +530,21 @@ pub fn GameScreen() -> impl IntoView {
                     {move || situation.get().map(|s| view! { <SituationStage s fill=fill_here lang on_choose/> })}
                 }.into_any()
             } else if intro_done.get() {
-                view! { <JoinPanel world lang join_city on_join/> }.into_any()
-            } else {
+                view! { <JoinPanel world lang join_city on_join on_enter/> }.into_any()
+            } else if lang_chosen.get() {
                 view! { <Intro lang on_done=Callback::new(move |_| intro_done.set(true))/> }.into_any()
+            } else {
+                let on_pick = Callback::new(move |l: Lang| {
+                    lang.set(l);
+                    lang_chosen.set(true);
+                });
+                view! { <LangPick suggested=browser_lang() on_pick/> }.into_any()
             })}
             <RecapCard recap=away lang fill=fill_here/>
             <Celebration queue=celebrations lang/>
             <HoverCard hover world me lang/>
+            <DiveBar dive place world lang/>
+            <PlaceScene place city=dive world me lang on_act/>
             {move || toast.get().map(|(_, text, tone, who)| view! { <Callout speaker=who text tone lang/> })}
             {move || paper.get().then(|| world.get().map(|w| {
                 let city = my_city();
@@ -350,6 +552,47 @@ pub fn GameScreen() -> impl IntoView {
             }))}
             </Transition>
         </div>
+    }
+}
+
+#[component]
+fn DiveBar(
+    dive: RwSignal<Option<String>>,
+    place: RwSignal<Option<String>>,
+    world: Signal<Option<WorldView>>,
+    lang: RwSignal<Lang>,
+) -> impl IntoView {
+    move || {
+        let id = dive.get()?;
+        let w = world.get()?;
+        let c = w.city(&id)?.clone();
+        let p = w.power(&c.owner)?.clone();
+        let l = lang.get();
+        let has_rival = !map3d::rivals(&w, &id).is_empty();
+        let places = map3d::PLACES
+            .iter()
+            .filter(|p| **p != "rival" || has_rival)
+            .map(|p| {
+                let label = map3d::place_label(&w, &id, p, l);
+                view! {
+                    <button class=format!("place-{p}") on:click=move |_| place.set(Some(p.to_string()))>{label}</button>
+                }
+            })
+            .collect_view();
+        Some(view! {
+            <div class="divebar">
+                <button class="dive-back" on:click=move |_| fx::leave_city()>{t(l, Key::BackToMap)}</button>
+                <div class="dive-title">
+                    <Logo id=p.id.clone() size=40/>
+                    <div>
+                        <b>{c.name.clone()}</b>
+                        <span>{format!("{} · {}", l.pick(&p.name), p.boss)}</span>
+                    </div>
+                </div>
+                <p class="dive-hint">{t(l, Key::DiveHint)}</p>
+                <nav class="dive-places">{places}</nav>
+            </div>
+        })
     }
 }
 
@@ -388,6 +631,7 @@ fn JoinPanel(
     lang: RwSignal<Lang>,
     join_city: RwSignal<Option<String>>,
     on_join: Callback<(String, String)>,
+    on_enter: Callback<String>,
 ) -> impl IntoView {
     let name = RwSignal::new(String::new());
     let nickname = RwSignal::new(String::new());
@@ -413,11 +657,15 @@ fn JoinPanel(
         let c = w.city(&join_city.get()?)?.clone();
         let p = w.power(&c.owner)?.clone();
         let name = p.name.clone();
+        let (id, city) = (c.id.clone(), c.name.clone());
         Some(view! {
             <p class="owner">
                 <Logo id=p.id.clone() size=44/>
                 <span>{move || format!("{} · {}", lang.get().pick(&name), p.boss)}</span>
             </p>
+            <button type="button" class="enter-city" on:click=move |_| on_enter.run(id.clone())>
+                {move || t(lang.get(), Key::EnterCity).replace("{city}", &city)}
+            </button>
         })
     };
 
@@ -465,6 +713,7 @@ fn FilePanel(
     lang: RwSignal<Lang>,
     preview: RwSignal<Option<ShiftPreview>>,
     on_claim: Callback<()>,
+    on_enter: Callback<String>,
 ) -> impl IntoView {
     let tx = move |k: Key| move || t(lang.get(), k);
     let get = move |f: fn(&PlayerView) -> i64| {
@@ -511,6 +760,14 @@ fn FilePanel(
                     <p class="where">{place}</p>
                 </div>
             </header>
+            {move || me.with(|m| m.as_ref().map(|m| m.player.city.clone())).and_then(|id| {
+                let name = world.with(|w| w.as_ref()?.city(&id).map(|c| c.name.clone()))?;
+                Some(view! {
+                    <button class="enter-city" on:click=move |_| on_enter.run(id.clone())>
+                        {move || t(lang.get(), Key::EnterCity).replace("{city}", &name)}
+                    </button>
+                })
+            })}
             <RepBar me lang/>
             <div class="cash">
                 <span>{tx(Key::Cash)}</span>
@@ -722,6 +979,30 @@ fn HoverCard(
                 <p class="style">{move || lang.get().pick(&style).to_string()}</p>
                 {mine.then(|| view! { <p class="mine">{move || t(lang.get(), Key::YouAreHere)}</p> })}
                 {moves.into_iter().map(|m| view! { <p class="moving">{m}</p> }).collect_view()}
+            </div>
+        })
+    }
+}
+
+#[component]
+fn PressStrip(
+    press: RwSignal<Press>,
+    world: Signal<Option<WorldView>>,
+    lang: RwSignal<Lang>,
+) -> impl IntoView {
+    move || {
+        let (i, n, news) = press.with(|p| {
+            let (i, evs) = p.as_ref()?;
+            Some((*i, evs.len(), evs.get(i.checked_sub(1)?)?.news.clone()))
+        })?;
+        let l = lang.get();
+        let text = world.with(|w| w.as_ref().map(|w| w.headline(l, &news)))?;
+        let took = matches!(news, News::Takeover { .. });
+        Some(view! {
+            <div class="press" class:took=took role="status">
+                <span class="press-tag">{t(l, Key::Extra)}</span>
+                <p>{text}</p>
+                <span class="press-count">{format!("{i}/{n}")}</span>
             </div>
         })
     }

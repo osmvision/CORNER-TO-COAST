@@ -1,0 +1,307 @@
+// A city at night, built from its id: blocks held by gangs, your corners, traffic, the law, the places you can walk into.
+import * as THREE from 'three';
+
+const BLOCK = 40;
+const STREET = 14;
+const GRID = 8;
+const PITCH = BLOCK + STREET;
+const HALF = (GRID * PITCH - STREET) / 2;
+const RED = 0xe0261d;
+
+function rng(seedText) {
+  let h = 2166136261;
+  for (const ch of seedText) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  let s = h >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function canvasTexture(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function windowTexture(rand, lit) {
+  const t = canvasTexture(64, 64, (g) => {
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, 64, 64);
+    for (let y = 4; y < 64; y += 16) {
+      for (let x = 4; x < 64; x += 16) {
+        if (rand() > lit) continue;
+        const warm = rand();
+        g.fillStyle = warm < 0.7 ? '#ffcf7a' : warm < 0.9 ? '#fff2d8' : '#7fd8ff';
+        g.fillRect(x, y, 8, 10);
+      }
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.NearestFilter;
+  return t;
+}
+
+function glowTexture() {
+  return canvasTexture(64, 64, (g, w) => {
+    const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+    r.addColorStop(0, 'rgba(255,255,255,1)');
+    r.addColorStop(0.3, 'rgba(255,255,255,0.45)');
+    r.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = r;
+    g.fillRect(0, 0, w, w);
+  });
+}
+
+function asphaltTexture() {
+  const t = canvasTexture(PITCH * 2, PITCH * 2, (g, w) => {
+    g.fillStyle = '#121214';
+    g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(232,179,48,0.35)';
+    g.setLineDash([6, 8]);
+    g.lineWidth = 1.2;
+    for (const o of [BLOCK + STREET / 2, PITCH + BLOCK + STREET / 2]) {
+      g.beginPath(); g.moveTo(o, 0); g.lineTo(o, w); g.stroke();
+      g.beginPath(); g.moveTo(0, o); g.lineTo(w, o); g.stroke();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(GRID / 2 + 2, GRID / 2 + 2);
+  t.anisotropy = 8;
+  return t;
+}
+
+const blockCenter = (i, j) => new THREE.Vector3(-HALF + i * PITCH + BLOCK / 2, 0, -HALF + j * PITCH + BLOCK / 2);
+
+/**
+ * data: {id, owner, ink, rivals: [{owner, ink}], heat, hour, mine, income, places: [{id, label}]}
+ * emblem(owner, ink) gives a gang badge texture.
+ */
+export function buildCity(data, emblem) {
+  const rand = rng(data.id);
+  const scene = new THREE.Scene();
+  const night = data.hour >= 19 || data.hour < 6;
+  const sky = night ? 0x07080c : data.hour < 9 || data.hour >= 17 ? 0x1c1320 : 0x232a36;
+  scene.background = new THREE.Color(sky);
+  scene.fog = new THREE.Fog(sky, 380, 900);
+  scene.add(new THREE.HemisphereLight(night ? 0x5a6a90 : 0x9aa6c0, 0x0a0806, night ? 0.7 : 1.1));
+  const moon = new THREE.DirectionalLight(night ? 0x9fb2ff : 0xffe2c0, night ? 0.9 : 1.6);
+  moon.position.set(-200, 400, 150);
+  scene.add(moon);
+
+  const disposables = [];
+  const keep = (x) => { disposables.push(x); return x; };
+  const glow = keep(glowTexture());
+  const makeGlow = (color, size, opacity = 1) => {
+    const s = new THREE.Sprite(keep(new THREE.SpriteMaterial({
+      map: glow, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
+    })));
+    s.scale.setScalar(size);
+    return s;
+  };
+
+  const ground = new THREE.Mesh(
+    keep(new THREE.PlaneGeometry(PITCH * (GRID + 4), PITCH * (GRID + 4))),
+    keep(new THREE.MeshLambertMaterial({ map: keep(asphaltTexture()) })),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+
+  // Districts: a handful of seeds, most held by the city's owner, the edges by rivals.
+  const crews = [{ owner: data.owner, ink: data.ink }, ...data.rivals.slice(0, 2)];
+  const seeds = Array.from({ length: 4 }, () => ({ i: 1 + rand() * (GRID - 2), j: 1 + rand() * (GRID - 2), crew: 0 }));
+  crews.slice(1).forEach((_, r) => {
+    const t = rand() * GRID;
+    const corner = [[t, -0.5], [GRID + 0.5, t], [t, GRID + 0.5], [-0.5, t]][Math.floor(rand() * 4)];
+    seeds.push({ i: corner[0], j: corner[1], crew: r + 1 });
+  });
+  const districtOf = (i, j) => {
+    let best = 0;
+    let bd = Infinity;
+    seeds.forEach((s, k) => {
+      const d = (s.i - i - 0.5) ** 2 + (s.j - j - 0.5) ** 2;
+      if (d < bd) { bd = d; best = k; }
+    });
+    return best;
+  };
+
+  const windows = [0.35, 0.5, 0.25, 0.6].map((lit) => keep(windowTexture(rand, night ? lit : lit * 0.3)));
+  const worth = Math.min(data.income ?? 2000, 4800) / 4800;
+  const blocks = [];
+  const tallest = new Map();
+  for (let i = 0; i < GRID; i++) {
+    for (let j = 0; j < GRID; j++) {
+      const k = districtOf(i, j);
+      const crew = crews[seeds[k].crew] ?? crews[0];
+      const c = blockCenter(i, j);
+      const ink = new THREE.Color(crew.ink);
+      const slab = new THREE.Mesh(
+        keep(new THREE.BoxGeometry(BLOCK, 1.2, BLOCK)),
+        keep(new THREE.MeshLambertMaterial({ color: ink.clone().multiplyScalar(0.45), emissive: ink.clone().multiplyScalar(0.22) })),
+      );
+      slab.position.set(c.x, 0.6, c.z);
+      scene.add(slab);
+
+      const centre = 1 - Math.min(1, Math.hypot(i - GRID / 2 + 0.5, j - GRID / 2 + 0.5) / (GRID * 0.6));
+      const lots = rand() < 0.35 ? [[0, 0, 1, 1]] : [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]];
+      for (const [lx, lz, lw, ld] of lots) {
+        if (lots.length > 1 && rand() < 0.15) continue;
+        const w = BLOCK * lw - 4;
+        const d = BLOCK * ld - 4;
+        const h = 8 + rand() * 18 + centre * centre * (30 + worth * 110) * (0.5 + rand());
+        const geo = keep(new THREE.BoxGeometry(w, h, d));
+        const uv = geo.attributes.uv;
+        const norm = geo.attributes.normal;
+        for (let v = 0; v < uv.count; v++) {
+          const side = Math.abs(norm.getY(v)) < 0.5;
+          const across = Math.abs(norm.getX(v)) > 0.5 ? d : w;
+          uv.setXY(v, side ? uv.getX(v) * across / 16 : 0, side ? uv.getY(v) * h / 16 : 0);
+        }
+        const shade = 0.08 + rand() * 0.08;
+        const b = new THREE.Mesh(geo, keep(new THREE.MeshLambertMaterial({
+          color: new THREE.Color(shade, shade, shade * 1.1),
+          emissive: 0xffffff, emissiveMap: windows[Math.floor(rand() * windows.length)], emissiveIntensity: 0.9,
+        })));
+        b.position.set(c.x - BLOCK / 2 + BLOCK * (lx + lw / 2), 1.2 + h / 2, c.z - BLOCK / 2 + BLOCK * (lz + ld / 2));
+        scene.add(b);
+        const top = tallest.get(k);
+        if (!top || top.h < h) tallest.set(k, { h, pos: b.position.clone().setY(1.2 + h), crew });
+      }
+      blocks.push({ i, j, k, c, crew });
+    }
+  }
+
+  // A neon gang sign on the tallest roof of every district.
+  const signs = [];
+  for (const { h, pos, crew } of tallest.values()) {
+    const sprite = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: emblem(crew.owner, crew.ink), alphaTest: 0.5 })));
+    sprite.scale.setScalar(22);
+    sprite.position.copy(pos).setY(pos.y + 16);
+    const halo = makeGlow(new THREE.Color(crew.ink).lerp(new THREE.Color(0xffffff), 0.3), 70, 0.8);
+    halo.position.copy(sprite.position);
+    const mast = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.5, 0.5, 6, 6)), keep(new THREE.MeshBasicMaterial({ color: 0x222222 })));
+    mast.position.copy(pos).setY(pos.y + 3);
+    scene.add(halo, sprite, mast);
+    signs.push({ sprite, halo, h, phase: rand() * 6 });
+  }
+
+  // Your corners: blocks in the owner's ground, glowing red.
+  const home = blocks.filter((b) => b.crew === crews[0]).sort((a, b) => a.c.length() - b.c.length());
+  const corners = [];
+  for (let n = 0; n < Math.min(data.mine, 6) && n < home.length; n++) {
+    const b = home[Math.floor(home.length * 0.3) + n] ?? home[n];
+    const pad = new THREE.Mesh(keep(new THREE.BoxGeometry(BLOCK + 4, 1.6, BLOCK + 4)), keep(new THREE.MeshBasicMaterial({
+      color: RED, transparent: true, opacity: 0.55, depthWrite: false,
+    })));
+    pad.position.set(b.c.x, 0.5, b.c.z);
+    const beam = makeGlow(RED, 46, 0.9);
+    beam.position.set(b.c.x, 6, b.c.z);
+    scene.add(pad, beam);
+    corners.push({ pad, beam, b });
+  }
+
+  // Street lamps at the crossings.
+  for (let i = 0; i <= GRID; i++) {
+    for (let j = 0; j <= GRID; j++) {
+      if (rand() < 0.35) continue;
+      const lamp = makeGlow(night ? 0xffb760 : 0xffe9c8, night ? 26 : 12, night ? 0.55 : 0.25);
+      lamp.position.set(-HALF - STREET / 2 + i * PITCH, 7, -HALF - STREET / 2 + j * PITCH);
+      scene.add(lamp);
+    }
+  }
+
+  // Traffic, and the law in proportion to the heat.
+  const carGeo = keep(new THREE.BoxGeometry(3, 2, 6));
+  const cars = [];
+  const cops = Math.min(8, 1 + Math.floor((data.heat ?? 0) / 12));
+  const lanes = GRID + 1;
+  for (let n = 0; n < 22 + cops; n++) {
+    const cop = n < cops;
+    const alongX = rand() < 0.5;
+    const lane = Math.floor(rand() * lanes);
+    const dir = rand() < 0.5 ? 1 : -1;
+    const car = new THREE.Group();
+    const body = new THREE.Mesh(carGeo, keep(new THREE.MeshLambertMaterial({ color: cop ? 0xe8e4da : new THREE.Color().setHSL(rand(), 0.4, 0.3) })));
+    body.position.y = 1.4;
+    const front = makeGlow(0xfff2d0, 7, 0.9);
+    front.position.set(0, 1.6, 3.6);
+    const back = makeGlow(RED, 4, 0.8);
+    back.position.set(0, 1.6, -3.4);
+    car.add(body, front, back);
+    let red = null;
+    let blue = null;
+    if (cop) {
+      red = makeGlow(0xff2020, 12);
+      red.position.set(-1, 3.4, 0);
+      blue = makeGlow(0x2a6bff, 12);
+      blue.position.set(1, 3.4, 0);
+      car.add(red, blue);
+    }
+    car.rotation.y = alongX ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
+    scene.add(car);
+    cars.push({
+      car, alongX, dir, red, blue,
+      offset: -HALF - STREET / 2 + lane * PITCH + (dir > 0 ? 3 : -3),
+      t: rand() * (HALF * 2 + 80) - HALF - 40,
+      speed: (cop ? 70 : 30 + rand() * 30),
+    });
+  }
+
+  // The places, put where they belong.
+  const spot = (pick) => pick.c.clone();
+  const byDistance = [...blocks].sort((a, b) => a.c.length() - b.c.length());
+  const stoopBlock = corners[0]?.b ?? home[Math.floor(home.length * 0.3)] ?? byDistance[10];
+  const near = (b, n) => [...blocks].sort((x, y) => x.c.distanceTo(b.c) - y.c.distanceTo(b.c))[n];
+  const edge = byDistance[byDistance.length - 3];
+  const ownerTop = tallest.get(seeds.findIndex((s) => s.crew === 0)) ?? [...tallest.values()][0];
+  const rivalBlock = blocks.find((b) => b.crew !== crews[0]);
+  const where = {
+    stoop: spot(stoopBlock).setY(6),
+    store: spot(near(stoopBlock, 1)).setY(10),
+    suds: spot(near(stoopBlock, 3)).setY(10),
+    precinct: spot(edge).setY(12),
+    club: ownerTop ? ownerTop.pos.clone().setY(ownerTop.pos.y + 34) : new THREE.Vector3(0, 60, 0),
+    rival: rivalBlock ? spot(rivalBlock).setY(14) : null,
+  };
+  const places = data.places
+    .filter((p) => where[p.id])
+    .map((p) => ({ ...p, pos: where[p.id] }));
+  const precinctLamp = makeGlow(0x2a6bff, 34, 0.9);
+  precinctLamp.position.copy(where.precinct).setY(18);
+  scene.add(precinctLamp);
+
+  function update(now, dt) {
+    for (const c of cars) {
+      c.t += c.dir * c.speed * dt;
+      const span = HALF + 40;
+      if (c.t > span) c.t = -span;
+      if (c.t < -span) c.t = span;
+      if (c.alongX) c.car.position.set(c.t, 0, c.offset);
+      else c.car.position.set(c.offset, 0, c.t);
+      if (c.red) {
+        const on = Math.floor(now / 180) % 2 === 0;
+        c.red.material.opacity = on ? 1 : 0.15;
+        c.blue.material.opacity = on ? 0.15 : 1;
+      }
+    }
+    for (const s of signs) {
+      const buzz = Math.sin(now / 90 + s.phase) > 0.96 ? 0.35 : 1;
+      s.halo.material.opacity = 0.75 * buzz;
+    }
+    const beat = 0.6 + Math.sin(now / 260) * 0.3;
+    for (const c of corners) c.pad.material.opacity = 0.35 + beat * 0.3;
+    precinctLamp.material.opacity = 0.5 + Math.abs(Math.sin(now / 400)) * 0.5;
+  }
+
+  function dispose() {
+    for (const d of disposables) d.dispose();
+  }
+
+  return { scene, places, update, dispose, radius: HALF };
+}

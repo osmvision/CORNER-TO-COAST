@@ -295,3 +295,53 @@ pub fn Ticker(value: Signal<i64>, #[prop(optional)] money: bool) -> impl IntoVie
         </span>
     }
 }
+
+/// Before anything else: which edition of the paper you read.
+#[component]
+pub fn LangPick(suggested: Lang, on_pick: Callback<Lang>) -> impl IntoView {
+    let picked = RwSignal::new(None::<Lang>);
+    let pick = move |l: Lang| {
+        if picked.get_untracked().is_some() {
+            return;
+        }
+        picked.set(Some(l));
+        set_timeout(move || on_pick.run(l), Duration::from_millis(420));
+    };
+    let keys = window_event_listener(leptos::ev::keydown, move |ev| match ev.key().as_str() {
+        "1" | "e" | "E" => pick(Lang::En),
+        "2" | "f" | "F" => pick(Lang::Fr),
+        "Enter" => pick(suggested),
+        _ => {}
+    });
+    on_cleanup(move || keys.remove());
+
+    let edition =
+        move |l: Lang, n: u8, name: &'static str, line: &'static str, kicker: &'static str| {
+            view! {
+                <button
+                    class="edition"
+                    class:suggested=suggested == l
+                    class:chosen=move || picked.get() == Some(l)
+                    class:dropped=move || picked.get().is_some_and(|p| p != l)
+                    on:click=move |_| pick(l)
+                >
+                    <span class="edition-key">{n}</span>
+                    <span class="edition-kicker">{kicker}</span>
+                    <span class="edition-mast">"The Daily Ledger"</span>
+                    <span class="edition-name">{name}</span>
+                    <span class="edition-line">{line}</span>
+                </button>
+            }
+        };
+
+    view! {
+        <div class="langpick" role="dialog" aria-modal="true" aria-label="Language · Langue">
+            <h1>"Pick your edition" <span>"Choisis ton édition"</span></h1>
+            <div class="editions">
+                {edition(Lang::En, 1, "English edition", "Read the streets in English.", "Extra! Extra!")}
+                {edition(Lang::Fr, 2, "Édition française", "Lis la rue en français.", "Édition spéciale !")}
+            </div>
+            <p class="langpick-note">"You can switch later · Tu pourras changer plus tard"</p>
+        </div>
+    }
+}

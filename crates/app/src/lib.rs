@@ -4,10 +4,11 @@ mod game;
 pub mod i18n;
 mod map3d;
 mod paper;
+mod place;
 mod rise;
 mod shapes;
 
-use engine::{City, Era, GameDate, Intent, Player, Power, Rung, Situation, WorldEvent};
+use engine::{City, Era, GameDate, Intent, News, Player, Power, Rung, Situation, WorldEvent};
 use leptos::prelude::*;
 use leptos_meta::{MetaTags, Stylesheet, Title, provide_meta_context};
 use leptos_router::{
@@ -15,6 +16,8 @@ use leptos_router::{
     path,
 };
 use serde::{Deserialize, Serialize};
+
+use crate::i18n::Lang;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WorldView {
@@ -28,6 +31,8 @@ pub struct WorldView {
     pub intents: Vec<Intent>,
     /// Latest turf news, newest last.
     pub news: Vec<WorldEvent>,
+    /// City id → players working there.
+    pub crowds: Vec<(String, u32)>,
 }
 
 impl WorldView {
@@ -42,6 +47,45 @@ impl WorldView {
 
     pub fn city(&self, id: &str) -> Option<&City> {
         self.cities.iter().find(|c| c.id == id)
+    }
+
+    /// The map as it stood before `events`: takeovers undone, newest first.
+    pub fn rewound(&self, events: &[WorldEvent]) -> WorldView {
+        let mut w = self.clone();
+        for e in events.iter().rev() {
+            if let News::Takeover { city, from, .. } = &e.news
+                && let Some(c) = w.cities.iter_mut().find(|c| &c.id == city)
+            {
+                c.owner = from.clone();
+            }
+        }
+        w.states = shapes::STATES
+            .iter()
+            .filter_map(|s| {
+                engine::state_owner(&w.powers, &w.cities, s.abbr)
+                    .map(|p| (s.abbr.to_string(), p.id.clone()))
+            })
+            .collect();
+        w
+    }
+
+    pub fn power_name(&self, lang: Lang, id: &str) -> String {
+        self.power(id)
+            .map(|p| lang.pick(&p.name).to_string())
+            .unwrap_or_default()
+    }
+
+    /// One line of turf news, as the paper prints it.
+    pub fn headline(&self, lang: Lang, news: &News) -> String {
+        match news {
+            News::Takeover { city, from, to } => i18n::t(lang, i18n::Key::Took)
+                .replace("{to}", &self.power_name(lang, to))
+                .replace("{from}", &self.power_name(lang, from))
+                .replace("{city}", self.city(city).map_or("", |c| &c.name)),
+            News::Repelled { city, attacker, .. } => i18n::t(lang, i18n::Key::Held)
+                .replace("{attacker}", &self.power_name(lang, attacker))
+                .replace("{city}", self.city(city).map_or("", |c| &c.name)),
+        }
     }
 }
 
@@ -75,6 +119,15 @@ pub fn view_of(w: &engine::World) -> WorldView {
         states,
         intents: w.intents.clone(),
         news: w.news.iter().rev().take(12).rev().cloned().collect(),
+        crowds: w
+            .cities
+            .iter()
+            .map(|c| {
+                let n = w.players.iter().filter(|p| p.city == c.id).count();
+                (c.id.clone(), n as u32)
+            })
+            .filter(|(_, n)| *n > 0)
+            .collect(),
     }
 }
 

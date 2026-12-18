@@ -28,55 +28,23 @@ pub fn Paper(
     let tx = move |k: Key| move || t(lang.get(), k);
     let (date, era) = (w.date, w.era);
     let world = w.clone();
-    let wire: Vec<(bool, String, String, String)> = w
-        .news
+    let wire: Vec<News> = w.news.iter().rev().map(|e| e.news.clone()).collect();
+    let lead = wire
         .iter()
-        .rev()
-        .filter_map(|e| {
-            let city = w.city(match &e.news {
-                News::Takeover { city, .. } | News::Repelled { city, .. } => city,
-            })?;
-            Some(match &e.news {
-                News::Takeover { from, to, .. } => {
-                    (true, to.clone(), from.clone(), city.name.clone())
-                }
-                News::Repelled { by, attacker, .. } => {
-                    (false, attacker.clone(), by.clone(), city.name.clone())
-                }
-            })
-        })
-        .collect();
-    let name_of = {
-        let w = w.clone();
-        move |l: Lang, id: &str| {
-            w.power(id)
-                .map(|p| l.pick(&p.name).to_string())
-                .unwrap_or_default()
-        }
-    };
-    let line = move |l: Lang, (took, a, b, city): &(bool, String, String, String)| {
-        if *took {
-            t(l, Key::Took)
-                .replace("{to}", &name_of(l, a))
-                .replace("{from}", &name_of(l, b))
-        } else {
-            t(l, Key::Held).replace("{attacker}", &name_of(l, a))
-        }
-        .replace("{city}", city)
-    };
-    let lead = wire.iter().find(|n| n.0).cloned();
+        .find(|n| matches!(n, News::Takeover { .. }))
+        .cloned();
     let deck = if lead.is_some() {
         Key::TurfDeck
     } else {
         Key::Deck
     };
     let headline = {
-        let line = line.clone();
+        let w = w.clone();
         move || {
             let l = lang.get();
             lead.as_ref().map_or_else(
                 || t(l, Key::Headline).to_string(),
-                |n| line(l, n).to_uppercase(),
+                |n| w.headline(l, n).to_uppercase(),
             )
         }
     };
@@ -102,9 +70,9 @@ pub fn Paper(
                             view! {
                                 <ul class="wire">
                                     {wire.into_iter().take(6).map(|n| {
-                                        let line = line.clone();
-                                        let took = n.0;
-                                        view! { <li class:took=took>{move || line(lang.get(), &n)}</li> }
+                                        let w = w.clone();
+                                        let took = matches!(n, News::Takeover { .. });
+                                        view! { <li class:took=took>{move || w.headline(lang.get(), &n)}</li> }
                                     }).collect_view()}
                                 </ul>
                             }.into_any()

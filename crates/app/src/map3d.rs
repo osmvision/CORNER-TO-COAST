@@ -1,6 +1,8 @@
 use leptos::prelude::*;
 use serde::Serialize;
 
+use engine::Power;
+
 use crate::WorldView;
 use crate::i18n::{Key, Lang, t};
 use crate::shapes::{CITY_POINTS, STATES};
@@ -16,9 +18,9 @@ pub struct Hover {
 #[derive(Serialize)]
 struct StateStyle<'a> {
     abbr: &'a str,
+    owner: &'a str,
     ink: &'a str,
     pattern: String,
-    h: f32,
 }
 
 fn styles(w: &WorldView) -> String {
@@ -26,17 +28,11 @@ fn styles(w: &WorldView) -> String {
         .iter()
         .filter_map(|s| {
             let p = w.state_power(s.abbr)?;
-            let income: i64 = w
-                .cities
-                .iter()
-                .filter(|c| c.state == s.abbr)
-                .map(|c| c.income)
-                .sum();
             Some(StateStyle {
                 abbr: s.abbr,
+                owner: &p.id,
                 ink: &p.ink,
                 pattern: format!("{:?}", p.pattern),
-                h: (6.0 + income as f32 / 320.0).min(34.0),
             })
         })
         .collect();
@@ -46,7 +42,11 @@ fn styles(w: &WorldView) -> String {
 #[derive(Serialize)]
 struct PinInk<'a> {
     id: &'a str,
+    owner: &'a str,
     ink: &'a str,
+    pattern: String,
+    heat: u8,
+    crowd: u32,
 }
 
 fn pins_json(w: &WorldView) -> String {
@@ -54,9 +54,18 @@ fn pins_json(w: &WorldView) -> String {
         .cities
         .iter()
         .filter_map(|c| {
+            let p = w.power(&c.owner)?;
             Some(PinInk {
                 id: &c.id,
-                ink: &w.power(&c.owner)?.ink,
+                owner: &p.id,
+                ink: &p.ink,
+                pattern: format!("{:?}", p.pattern),
+                heat: c.heat,
+                crowd: w
+                    .crowds
+                    .iter()
+                    .find(|(id, _)| *id == c.id)
+                    .map_or(0, |(_, n)| *n),
             })
         })
         .collect();
@@ -85,6 +94,126 @@ fn moves_json(w: &WorldView) -> String {
     serde_json::to_string(&list).unwrap_or_default()
 }
 
+/// Gangs pressing on a city: whoever is moving on it, then the owners of the nearest cities.
+pub fn rivals<'a>(w: &'a WorldView, city: &str) -> Vec<&'a Power> {
+    let Some(c) = w.city(city) else {
+        return Vec::new();
+    };
+    let at = |id: &str| {
+        CITY_POINTS
+            .iter()
+            .find(|(i, _, _)| *i == id)
+            .map(|(_, x, y)| (*x, *y))
+    };
+    let Some((x, y)) = at(city) else {
+        return Vec::new();
+    };
+    let mut near: Vec<_> = w
+        .cities
+        .iter()
+        .filter_map(|o| at(&o.id).map(|(ox, oy)| ((ox - x).hypot(oy - y), &o.owner)))
+        .collect();
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut out: Vec<&Power> = Vec::new();
+    let pressing = w
+        .intents
+        .iter()
+        .filter(|i| i.city == city)
+        .map(|i| &i.power);
+    for id in pressing.chain(near.into_iter().map(|(_, o)| o)) {
+        if *id != c.owner
+            && !out.iter().any(|p| p.id == *id)
+            && let Some(p) = w.power(id)
+        {
+            out.push(p);
+        }
+        if out.len() == 2 {
+            break;
+        }
+    }
+    out
+}
+
+#[derive(Serialize)]
+struct Crew<'a> {
+    owner: &'a str,
+    ink: &'a str,
+}
+
+#[derive(Serialize)]
+struct Place {
+    id: &'static str,
+    label: String,
+}
+
+#[derive(Serialize)]
+struct Dive<'a> {
+    id: &'a str,
+    name: &'a str,
+    kicker: String,
+    owner: &'a str,
+    ink: &'a str,
+    rivals: Vec<Crew<'a>>,
+    heat: u8,
+    hour: u64,
+    mine: u32,
+    income: i64,
+    places: Vec<Place>,
+}
+
+pub const PLACES: [&str; 6] = ["stoop", "store", "suds", "precinct", "club", "rival"];
+
+pub fn place_label(w: &WorldView, city: &str, place: &str, lang: Lang) -> String {
+    let power = |p: Option<&Power>| {
+        p.map(|p| lang.pick(&p.name).to_string())
+            .unwrap_or_default()
+    };
+    let owner = w.city(city).and_then(|c| w.power(&c.owner));
+    match place {
+        "stoop" => t(lang, Key::PlaceStoop).into(),
+        "store" => t(lang, Key::PlaceStore).into(),
+        "suds" => t(lang, Key::PlaceSuds).into(),
+        "precinct" => t(lang, Key::PlacePrecinct).into(),
+        "club" => t(lang, Key::PlaceClub).replace("{power}", &power(owner)),
+        _ => t(lang, Key::PlaceRival).replace("{power}", &power(rivals(w, city).first().copied())),
+    }
+}
+
+/// What the city dive needs: who holds the blocks, your corners, the heat, the hour, the places.
+pub fn dive_json(w: &WorldView, city: &str, lang: Lang, mine: u32, heat: u8) -> Option<String> {
+    let c = w.city(city)?;
+    let p = w.power(&c.owner)?;
+    let rivals = rivals(w, city);
+    let places = PLACES
+        .iter()
+        .filter(|id| **id != "rival" || !rivals.is_empty())
+        .map(|id| Place {
+            id,
+            label: place_label(w, city, id, lang),
+        })
+        .collect();
+    serde_json::to_string(&Dive {
+        id: &c.id,
+        name: &c.name,
+        kicker: t(lang, Key::DiveKicker).replace("{power}", lang.pick(&p.name)),
+        owner: &p.id,
+        ink: &p.ink,
+        rivals: rivals
+            .iter()
+            .map(|r| Crew {
+                owner: &r.id,
+                ink: &r.ink,
+            })
+            .collect(),
+        heat: heat.max(c.heat),
+        hour: (w.tick * 7) % 24,
+        mine,
+        income: c.income,
+        places,
+    })
+    .ok()
+}
+
 #[derive(Serialize)]
 struct Shape<'a> {
     abbr: &'a str,
@@ -99,6 +228,7 @@ struct CityPin<'a> {
     x: f32,
     y: f32,
     big: bool,
+    income: i64,
 }
 
 fn shapes_json() -> String {
@@ -125,6 +255,7 @@ fn cities_json(w: &WorldView) -> String {
                 x: *x,
                 y: *y,
                 big: c.income >= 2400,
+                income: c.income,
             })
         })
         .collect();
@@ -144,7 +275,7 @@ mod js {
             on_pick: &js_sys::Function,
             on_hover: &js_sys::Function,
         ) -> bool;
-        pub fn update(states: &str, cities: &str, moves: &str);
+        pub fn update(states: &str, cities: &str, moves: &str, animate: bool);
         #[wasm_bindgen(js_name = setPlayer)]
         pub fn set_player(city: &str);
         #[wasm_bindgen(js_name = flyToCity)]
@@ -152,6 +283,13 @@ mod js {
         #[wasm_bindgen(js_name = resetView)]
         pub fn reset_view();
         pub fn pulse(city: &str, tone: &str);
+        #[wasm_bindgen(js_name = enterCity)]
+        pub fn enter_city(json: &str);
+        #[wasm_bindgen(js_name = leaveCity)]
+        pub fn leave_city();
+        #[wasm_bindgen(js_name = setEnterLabel)]
+        pub fn set_enter_label(text: &str);
+        pub fn headline(city: &str, text: &str, tone: &str);
     }
 }
 
@@ -176,6 +314,32 @@ pub mod fx {
         super::js::reset_view();
     }
 
+    pub fn enter_city(json: &str) {
+        #[cfg(feature = "hydrate")]
+        super::js::enter_city(json);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = json;
+    }
+
+    pub fn leave_city() {
+        #[cfg(feature = "hydrate")]
+        super::js::leave_city();
+    }
+
+    pub fn set_enter_label(text: &str) {
+        #[cfg(feature = "hydrate")]
+        super::js::set_enter_label(text);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = text;
+    }
+
+    pub fn headline(city: &str, text: &str, tone: engine::Tone) {
+        #[cfg(feature = "hydrate")]
+        super::js::headline(city, text, &format!("{tone:?}"));
+        #[cfg(not(feature = "hydrate"))]
+        let _ = (city, text, tone);
+    }
+
     pub fn pulse(city: &str, tone: engine::Tone) {
         #[cfg(feature = "hydrate")]
         super::js::pulse(city, &format!("{tone:?}"));
@@ -187,6 +351,7 @@ pub mod fx {
 #[component]
 pub fn Map3D(
     world: Signal<Option<WorldView>>,
+    animate: Signal<bool>,
     lang: RwSignal<Lang>,
     on_pick: Callback<(String, String)>,
     hover: RwSignal<Option<Hover>>,
@@ -226,11 +391,12 @@ pub fn Map3D(
                     failed.set(true);
                 }
             }
-            js::update(&styles(&w), &pins_json(&w), &moves_json(&w));
+            js::update(&styles(&w), &pins_json(&w), &moves_json(&w), animate.get());
         }
         #[cfg(not(feature = "hydrate"))]
         let _ = (
             styles(&w),
+            animate,
             pins_json(&w),
             moves_json(&w),
             shapes_json(),

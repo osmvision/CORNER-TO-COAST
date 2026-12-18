@@ -19,6 +19,7 @@ web-sys = { version = "0.3", optional = true, features = [
     "EventSource",
     "HtmlElement",
     "MediaQueryList",
+    "Navigator",
     "MessageEvent",
     "Storage",
     "Window",
