@@ -1,14 +1,32 @@
+<div align="center">
+
 # Corner to Coast
 
-**The Daily Ledger** is a bilingual, browser based strategy game set in a fictional American underworld beginning in 1980. Start with one corner, build a crew, and make choices that can follow you for years.
+**One corner. One crew. The whole map.**
 
-> **Development status:** active prototype. The game and its systems are still being built; there is no public demo yet. This screenshot is from the current local build.
+A bilingual, browser-based strategy game set in a fictional American underworld, starting on New Year's Eve 1979.
 
-## Screenshot
+[![CI](https://github.com/osmvision/CORNER-TO-COAST/actions/workflows/ci.yml/badge.svg)](https://github.com/osmvision/CORNER-TO-COAST/actions/workflows/ci.yml)
+[![Security](https://github.com/osmvision/CORNER-TO-COAST/actions/workflows/security.yml/badge.svg)](https://github.com/osmvision/CORNER-TO-COAST/actions/workflows/security.yml)
+[![License: MIT](https://img.shields.io/badge/code-MIT-black.svg)](LICENSE)
+![Rust](https://img.shields.io/badge/Rust-2024-b7410e?logo=rust)
+![Leptos](https://img.shields.io/badge/Leptos-0.8-ef3939)
 
-The opening edition picker sits over the live faction map. Choose English or French to begin.
+![The table map: every city flies its gang's colours](docs/images/map.png)
 
-![The edition picker over the faction map](docs/images/edition-picker.png)
+</div>
+
+> **Status:** active prototype. Systems are still being built and the world may be reset.
+
+## Screenshots
+
+| Dive into a city | Inside scenes |
+| --- | --- |
+| ![A night city diorama with gang districts](docs/images/city.png) | ![The precinct scene with Officer Brody](docs/images/scene.png) |
+
+| Choose your edition | On a phone |
+| --- | --- |
+| ![The edition picker over the faction map](docs/images/edition-picker.png) | <img src="docs/images/phone.png" alt="The stoop scene on a phone" width="220"> |
 
 ## The game
 
@@ -72,10 +90,24 @@ The server can run without a database; in that mode the world is kept in memory 
 | `docs` | Story bible, game design, and screenshots |
 | `style` | Newsprint Noir styles |
 
+## Deploy
+
+The repository ships a `Dockerfile` and a Render blueprint (`render.yaml`). On [Render](https://render.com), choose **New → Blueprint**, pick this repository, and enter `DATABASE_URL` (the Supabase *Session pooler* string) when asked. The health check is `/healthz`.
+
+## Security
+
+Every response carries strict security headers, requests are rate-limited per IP and capped at 16 KB, and CI runs `cargo audit`, a secret scan and a security smoke test (`scripts/security-smoke.sh`) on every push. Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
+
+## Roadmap
+
+See [docs/roadmap.md](docs/roadmap.md).
+
 ## Contributing
 
-Bug reports and focused proposals are welcome through [GitHub Issues](https://github.com/osmvision/CORNER-TO-COAST/issues). Please include steps to reproduce bugs and note whether they affect the map, game rules, or presentation. Pull requests should explain the player facing change and include screenshots for visible UI changes when practical.
+Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-No reuse license has been published yet. Unless a file states otherwise, all rights are reserved by the repository owner; please ask before redistributing or reusing the code or art.
+- **Code** is under the [MIT License](LICENSE).
+- **Story, characters, gang names and game text** (`data/`, `docs/story.md`, and the in-game writing) are © osmvision, all rights reserved.
+- **Third-party assets** keep their own licences: character art in `public/cast/` ([LICENSE](public/cast/LICENSE.txt)), three.js in `public/vendor/three/` ([LICENSE](public/vendor/three/LICENSE)), and US map shapes from public-domain Census data via us-atlas.
