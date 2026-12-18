@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      leptos:
+        patterns: ["leptos*", "server_fn*"]
+      rust:
+        patterns: ["*"]
+        exclude-patterns: ["leptos*", "server_fn*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

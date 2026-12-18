@@ -1,0 +1,23 @@
+FROM rust:1-bookworm AS build
+RUN rustup target add wasm32-unknown-unknown \
+ && curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash \
+ && cargo binstall -y cargo-leptos@0.3.13
+WORKDIR /app
+COPY . .
+RUN cargo leptos build --release
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 10001 game
+WORKDIR /app
+COPY --from=build /app/target/release/server ./server
+COPY --from=build /app/target/site ./site
+ENV LEPTOS_OUTPUT_NAME=corner-to-coast \
+    LEPTOS_SITE_ROOT=site \
+    LEPTOS_SITE_PKG_DIR=pkg \
+    LEPTOS_SITE_ADDR=0.0.0.0:10000 \
+    LEPTOS_ENV=PROD
+USER game
+EXPOSE 10000
+CMD ["./server"]

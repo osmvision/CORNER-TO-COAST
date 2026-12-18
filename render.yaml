@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: corner-to-coast
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: TICK_SECONDS
+        value: "3600"
