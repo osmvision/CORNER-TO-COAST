@@ -1,0 +1,218 @@
+mod cast;
+mod cutin;
+mod game;
+pub mod i18n;
+mod map3d;
+mod paper;
+mod rise;
+mod shapes;
+
+use engine::{City, Era, GameDate, Player, Power, Rung, Situation};
+use leptos::prelude::*;
+use leptos_meta::{MetaTags, Stylesheet, Title, provide_meta_context};
+use leptos_router::{
+    components::{Route, Router, Routes},
+    path,
+};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WorldView {
+    pub tick: u64,
+    pub date: GameDate,
+    pub era: Era,
+    pub powers: Vec<Power>,
+    pub cities: Vec<City>,
+    /// State abbreviation → id of the power that colors it.
+    pub states: Vec<(String, String)>,
+}
+
+impl WorldView {
+    pub fn power(&self, id: &str) -> Option<&Power> {
+        self.powers.iter().find(|p| p.id == id)
+    }
+
+    pub fn state_power(&self, abbr: &str) -> Option<&Power> {
+        let (_, id) = self.states.iter().find(|(s, _)| s == abbr)?;
+        self.power(id)
+    }
+
+    pub fn city(&self, id: &str) -> Option<&City> {
+        self.cities.iter().find(|c| c.id == id)
+    }
+}
+
+/// What a player may see of themselves: no hidden consequences.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlayerView {
+    pub player: Player,
+    pub rung: Rung,
+    pub situation: Option<Situation>,
+    pub first_night: bool,
+}
+
+#[cfg(feature = "ssr")]
+pub type SharedWorld = std::sync::Arc<std::sync::RwLock<engine::World>>;
+
+#[cfg(feature = "ssr")]
+pub fn view_of(w: &engine::World) -> WorldView {
+    let states = shapes::STATES
+        .iter()
+        .filter_map(|s| {
+            w.state_owner(s.abbr)
+                .map(|p| (s.abbr.to_string(), p.id.clone()))
+        })
+        .collect();
+    WorldView {
+        tick: w.tick,
+        date: engine::date_at(w.tick),
+        era: engine::era_at(w.tick),
+        powers: w.powers.clone(),
+        cities: w.cities.clone(),
+        states,
+    }
+}
+
+#[cfg(feature = "ssr")]
+fn player_view(p: &Player) -> PlayerView {
+    let mut player = p.clone();
+    player.scheduled.clear();
+    PlayerView {
+        rung: p.rung(),
+        situation: p.situation.as_deref().and_then(engine::situation).cloned(),
+        first_night: p.in_first_night(),
+        player,
+    }
+}
+
+#[cfg(feature = "ssr")]
+fn with_world<T>(
+    f: impl FnOnce(&mut engine::World) -> Result<T, engine::GameError>,
+) -> Result<T, ServerFnError> {
+    let world =
+        use_context::<SharedWorld>().ok_or_else(|| ServerFnError::new("world not available"))?;
+    let mut w = world
+        .write()
+        .map_err(|_| ServerFnError::new("world lock poisoned"))?;
+    f(&mut w).map_err(|e| ServerFnError::new(e.to_string()))
+}
+
+#[server]
+pub async fn get_world() -> Result<WorldView, ServerFnError> {
+    with_world(|w| Ok(view_of(w)))
+}
+
+#[server]
+pub async fn get_me(id: String) -> Result<Option<PlayerView>, ServerFnError> {
+    with_world(|w| Ok(w.player(&id).map(player_view)))
+}
+
+#[server]
+pub async fn join_game(
+    id: String,
+    name: String,
+    nickname: String,
+    city: String,
+) -> Result<PlayerView, ServerFnError> {
+    with_world(|w| w.join(&id, &name, &nickname, &city).map(player_view))
+}
+
+#[server]
+pub async fn hustle(id: String, act: String) -> Result<PlayerView, ServerFnError> {
+    let act = engine::Act::parse(&act).ok_or_else(|| ServerFnError::new("unknown action"))?;
+    with_world(|w| {
+        w.act(&id, act)?;
+        Ok(player_view(w.player(&id).expect("acted")))
+    })
+}
+
+#[server]
+pub async fn decide(
+    id: String,
+    situation: String,
+    choice: usize,
+) -> Result<PlayerView, ServerFnError> {
+    with_world(|w| {
+        w.choose(&id, &situation, choice)?;
+        Ok(player_view(w.player(&id).expect("chose")))
+    })
+}
+
+const IMPORT_MAP: &str = r#"{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}"#;
+
+pub fn shell(options: LeptosOptions) -> impl IntoView {
+    view! {
+        <!DOCTYPE html>
+        <html lang="en">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+                <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+                <script type="importmap" inner_html=IMPORT_MAP></script>
+                <AutoReload options=options.clone()/>
+                <HydrationScripts options/>
+                <MetaTags/>
+            </head>
+            <body>
+                <App/>
+            </body>
+        </html>
+    }
+}
+
+#[component]
+pub fn App() -> impl IntoView {
+    provide_meta_context();
+    view! {
+        <Stylesheet id="leptos" href="/pkg/corner-to-coast.css"/>
+        <Title text="Corner to Coast · The Daily Ledger"/>
+        <Router>
+            <Routes fallback=|| "Page not found.">
+                <Route path=path!("") view=game::GameScreen/>
+            </Routes>
+        </Router>
+    }
+}
+
+#[component]
+pub fn Logo(id: String, #[prop(default = 40)] size: u32) -> impl IntoView {
+    view! { <img class="logo" src=format!("/logos/{id}.svg") alt="" width=size height=size/> }
+}
+
+#[server]
+pub async fn claim_shift(id: String) -> Result<PlayerView, ServerFnError> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let day = engine::real_day(now.unwrap_or_default().as_secs());
+    with_world(|w| {
+        w.claim_shift(&id, day)?;
+        Ok(player_view(w.player(&id).expect("claimed")))
+    })
+}
+
+#[server]
+pub async fn shift_preview(id: String) -> Result<engine::ShiftPreview, ServerFnError> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let day = engine::real_day(now.unwrap_or_default().as_secs());
+    with_world(|w| {
+        w.player(&id)
+            .map(|p| p.shift_preview(day))
+            .ok_or(engine::GameError::UnknownPlayer)
+    })
+}
+
+#[server]
+pub async fn recap(id: String) -> Result<engine::Recap, ServerFnError> {
+    with_world(|w| w.recap(&id))
+}
+
+/// `board` is Rep, Cash or Corners; an empty `city` ranks the whole country.
+#[server]
+pub async fn leaderboard(
+    id: String,
+    board: String,
+    city: String,
+) -> Result<engine::Leaderboard, ServerFnError> {
+    let board = engine::Board::parse(&board).ok_or_else(|| ServerFnError::new("unknown board"))?;
+    let city = Some(city.as_str()).filter(|c| !c.is_empty());
+    with_world(|w| Ok(w.leaderboard(board, city, Some(&id), 20)))
+}

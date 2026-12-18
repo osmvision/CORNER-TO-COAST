@@ -1,0 +1,337 @@
+use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::player::{Act, Entry, GameError, Player};
+use crate::progress::{Recap, ShiftPreview};
+use crate::rng::{Rng, fnv};
+
+/// Player-facing text in every supported language.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Text {
+    pub en: String,
+    pub fr: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Personality {
+    Diplomat,
+    Merchant,
+    Paranoid,
+    Expansionist,
+    Schemer,
+    Flashy,
+    Patient,
+    Opportunist,
+    Defensive,
+    Banker,
+    Chaotic,
+    Isolationist,
+    TollKeeper,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Pattern {
+    Solid,
+    Lines,
+    Dots,
+    Cross,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Power {
+    pub id: String,
+    pub name: Text,
+    pub boss: String,
+    pub style: Text,
+    pub personality: Personality,
+    pub ink: String,
+    pub pattern: Pattern,
+    pub home_states: Vec<String>,
+    #[serde(default)]
+    pub cash: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct City {
+    pub id: String,
+    pub name: String,
+    pub state: String,
+    pub lat: f64,
+    pub lon: f64,
+    pub owner: String,
+    /// Weekly take, split across the week's ticks.
+    pub income: i64,
+    #[serde(default)]
+    pub heat: u8,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Effect {
+    Heat { city: String, amount: i16 },
+    Cash { power: String, amount: i64 },
+}
+
+/// A consequence waiting for its tick: what you did weeks ago, coming due.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Consequence {
+    pub due: u64,
+    pub effect: Effect,
+    pub note: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LedgerEntry {
+    pub tick: u64,
+    pub note: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct World {
+    pub seed: u64,
+    pub tick: u64,
+    pub powers: Vec<Power>,
+    pub cities: Vec<City>,
+    #[serde(default)]
+    pub scheduled: Vec<Consequence>,
+    #[serde(default)]
+    pub ledger: Vec<LedgerEntry>,
+    #[serde(default)]
+    pub players: Vec<Player>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TickReport {
+    pub tick: u64,
+    pub consequences_fired: usize,
+}
+
+#[derive(Debug)]
+pub enum DataError {
+    Parse(ron::error::SpannedError),
+    UnknownOwner { city: String, owner: String },
+}
+
+impl std::fmt::Display for DataError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DataError::Parse(e) => write!(f, "data file: {e}"),
+            DataError::UnknownOwner { city, owner } => {
+                write!(f, "city {city} is owned by unknown power {owner}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for DataError {}
+
+impl World {
+    pub fn from_data(seed: u64, powers_ron: &str, cities_ron: &str) -> Result<World, DataError> {
+        let powers: Vec<Power> = ron::from_str(powers_ron).map_err(DataError::Parse)?;
+        let cities: Vec<City> = ron::from_str(cities_ron).map_err(DataError::Parse)?;
+        if let Some(c) = cities
+            .iter()
+            .find(|c| !powers.iter().any(|p| p.id == c.owner))
+        {
+            return Err(DataError::UnknownOwner {
+                city: c.id.clone(),
+                owner: c.owner.clone(),
+            });
+        }
+        Ok(World {
+            seed,
+            tick: 0,
+            powers,
+            cities,
+            scheduled: Vec::new(),
+            ledger: Vec::new(),
+            players: Vec::new(),
+        })
+    }
+
+    pub fn power(&self, id: &str) -> Option<&Power> {
+        self.powers.iter().find(|p| p.id == id)
+    }
+
+    pub fn tick(&mut self) -> TickReport {
+        self.tick += 1;
+        let mut rng = Rng::for_tick(self.seed, self.tick);
+        let index: HashMap<String, usize> = self
+            .powers
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (p.id.clone(), i))
+            .collect();
+
+        for city in &mut self.cities {
+            let base = city.income / crate::calendar::TICKS_PER_WEEK as i64;
+            let take = base + rng.range(-base / 10, base / 10);
+            if let Some(&i) = index.get(&city.owner) {
+                self.powers[i].cash += take;
+            }
+            if self.tick.is_multiple_of(6) {
+                city.heat = city.heat.saturating_sub(1);
+            }
+        }
+
+        let now = self.tick;
+        let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.scheduled)
+            .into_iter()
+            .partition(|c| c.due <= now);
+        self.scheduled = later;
+        let fired = due.len();
+        for c in due {
+            self.apply(&c.effect, &index);
+            self.ledger.push(LedgerEntry {
+                tick: now,
+                note: c.note,
+            });
+        }
+
+        for p in &mut self.players {
+            p.tick(now, &mut rng);
+        }
+
+        TickReport {
+            tick: now,
+            consequences_fired: fired,
+        }
+    }
+
+    pub fn player(&self, id: &str) -> Option<&Player> {
+        self.players.iter().find(|p| p.id == id)
+    }
+
+    fn player_mut(&mut self, id: &str) -> Result<&mut Player, GameError> {
+        self.players
+            .iter_mut()
+            .find(|p| p.id == id)
+            .ok_or(GameError::UnknownPlayer)
+    }
+
+    /// Puts a newcomer on a corner in `city`; joining again with the same id returns the existing player.
+    pub fn join(
+        &mut self,
+        id: &str,
+        name: &str,
+        nickname: &str,
+        city: &str,
+    ) -> Result<&Player, GameError> {
+        if let Some(i) = self.players.iter().position(|p| p.id == id) {
+            return Ok(&self.players[i]);
+        }
+        let (name, nickname) = (name.trim(), nickname.trim());
+        let valid = |s: &str, min: usize| (min..=24).contains(&s.chars().count());
+        if id.len() < 8 || !valid(name, 1) || !valid(nickname, 0) {
+            return Err(GameError::BadName);
+        }
+        if !self.cities.iter().any(|c| c.id == city) {
+            return Err(GameError::UnknownCity);
+        }
+        let mut p = Player::new(
+            id.into(),
+            name.into(),
+            nickname.into(),
+            city.into(),
+            self.tick,
+        );
+        p.mark_seen(self.tick);
+        self.players.push(p);
+        Ok(self.players.last().expect("just pushed"))
+    }
+
+    pub fn act(&mut self, id: &str, act: Act) -> Result<Entry, GameError> {
+        let (seed, tick) = (self.seed, self.tick);
+        let p = self.player_mut(id)?;
+        let mut rng = Rng::for_tick(seed ^ fnv(id), tick.wrapping_mul(1_000) + p.actions);
+        let entry = p.act(tick, &mut rng, act)?;
+        p.mark_seen(tick);
+        Ok(entry)
+    }
+
+    pub fn choose(&mut self, id: &str, situation: &str, choice: usize) -> Result<Entry, GameError> {
+        let tick = self.tick;
+        let p = self.player_mut(id)?;
+        let entry = p.choose(tick, situation, choice)?;
+        p.mark_seen(tick);
+        Ok(entry)
+    }
+
+    /// The daily shift; `day` is the real calendar day, supplied by the server.
+    pub fn claim_shift(&mut self, id: &str, day: u32) -> Result<ShiftPreview, GameError> {
+        let tick = self.tick;
+        let p = self.player_mut(id)?;
+        let shift = p.claim_shift(tick, day)?;
+        p.mark_seen(tick);
+        Ok(shift)
+    }
+
+    /// What changed since the player last looked, then marks everything as seen.
+    pub fn recap(&mut self, id: &str) -> Result<Recap, GameError> {
+        let tick = self.tick;
+        let p = self.player_mut(id)?;
+        let recap = p.recap(tick);
+        p.mark_seen(tick);
+        Ok(recap)
+    }
+
+    /// Replays every tick missed while the server was down, capped so a long outage can't stall startup.
+    pub fn catch_up(&mut self, missed: u64) -> u64 {
+        let n = missed.min(crate::calendar::TICKS_PER_WEEK * 26);
+        for _ in 0..n {
+            self.tick();
+        }
+        n
+    }
+
+    pub fn schedule(&mut self, in_ticks: u64, effect: Effect, note: impl Into<String>) {
+        self.scheduled.push(Consequence {
+            due: self.tick + in_ticks,
+            effect,
+            note: note.into(),
+        });
+    }
+
+    fn apply(&mut self, effect: &Effect, index: &HashMap<String, usize>) {
+        match effect {
+            Effect::Heat { city, amount } => {
+                if let Some(c) = self.cities.iter_mut().find(|c| &c.id == city) {
+                    c.heat = (c.heat as i16 + amount).clamp(0, 100) as u8;
+                }
+            }
+            Effect::Cash { power, amount } => {
+                if let Some(&i) = index.get(power) {
+                    self.powers[i].cash += amount;
+                }
+            }
+        }
+    }
+
+    /// The power that colors a state: whoever owns most of its cities, else the state's home power.
+    pub fn state_owner(&self, state: &str) -> Option<&Power> {
+        let mut counts: HashMap<&str, usize> = HashMap::new();
+        for c in self.cities.iter().filter(|c| c.state == state) {
+            *counts.entry(c.owner.as_str()).or_default() += 1;
+        }
+        let home = self
+            .powers
+            .iter()
+            .find(|p| p.home_states.iter().any(|s| s == state));
+        let best = counts.values().copied().max();
+        match best {
+            Some(max) => {
+                if let Some(h) = home.filter(|h| counts.get(h.id.as_str()) == Some(&max)) {
+                    return Some(h);
+                }
+                let mut leaders: Vec<&str> = counts
+                    .iter()
+                    .filter(|(_, n)| **n == max)
+                    .map(|(id, _)| *id)
+                    .collect();
+                leaders.sort();
+                self.power(leaders[0])
+            }
+            None => home,
+        }
+    }
+}

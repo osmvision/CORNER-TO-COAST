@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "threejs-materials-lighting": {
+      "commit": "47ad654288b1dfa9056d8109af64e0e337e9e4d9",
+      "computedHash": "17f96bd58b0d8c872446086c0bfd0fa7994c9d589569acdf0b155204956dae4f",
+      "skillPath": "skills/web-engines/threejs-materials-lighting/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "threejs-scene-setup": {
+      "commit": "47ad654288b1dfa9056d8109af64e0e337e9e4d9",
+      "computedHash": "22ed2b458b858018a602988327131417982965975edac739d12d425cf778d99c",
+      "skillPath": "skills/web-engines/threejs-scene-setup/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

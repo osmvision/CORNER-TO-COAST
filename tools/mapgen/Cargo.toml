@@ -1,0 +1,10 @@
+[package]
+name = "mapgen"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+engine.workspace = true
+serde_json.workspace = true

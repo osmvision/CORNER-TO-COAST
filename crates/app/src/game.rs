@@ -1,0 +1,692 @@
+use std::collections::VecDeque;
+
+use engine::{Act, Entry, Event, Recap, ShiftPreview, Tone};
+use leptos::{prelude::*, task::spawn_local};
+
+use crate::cast;
+use crate::cutin::{Callout, Intro, SituationStage, Ticker};
+use crate::i18n::{self, Key, Lang, t};
+use crate::map3d::{Hover, Map3D, fx};
+use crate::paper::Paper;
+use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar, ShiftCard};
+use crate::{
+    Logo, PlayerView, WorldView, claim_shift, decide, get_me, get_world, hustle, join_game, recap,
+    shift_preview,
+};
+
+/// Fills {city}, {power} and {boss} from the player's city.
+fn fill(text: &str, lang: Lang, w: Option<&WorldView>, city: &str) -> String {
+    let Some(w) = w else { return text.to_string() };
+    let Some(c) = w.city(city) else {
+        return text.to_string();
+    };
+    let (power, boss) = w
+        .power(&c.owner)
+        .map(|p| (lang.pick(&p.name).to_string(), p.boss.clone()))
+        .unwrap_or_default();
+    text.replace("{city}", &c.name)
+        .replace("{power}", &power)
+        .replace("{boss}", &boss)
+}
+
+fn tone_class(tone: Tone) -> &'static str {
+    match tone {
+        Tone::Good => "good",
+        Tone::Bad => "bad",
+        Tone::Plain => "plain",
+    }
+}
+
+#[cfg(feature = "hydrate")]
+mod browser {
+    const KEY: &str = "ctc_player";
+
+    fn storage() -> Option<web_sys::Storage> {
+        web_sys::window()?.local_storage().ok()?
+    }
+
+    pub fn player_id() -> Option<String> {
+        storage()?.get_item(KEY).ok()?
+    }
+
+    pub fn new_player_id() -> String {
+        let id = web_sys::window()
+            .and_then(|w| w.crypto().ok())
+            .map(|c| c.random_uuid())
+            .unwrap_or_else(|| format!("p-{}", (js_sys::Math::random() * 1e16) as u64));
+        if let Some(s) = storage() {
+            let _ = s.set_item(KEY, &id);
+        }
+        id
+    }
+
+    pub fn on_tick(mut f: impl FnMut() + 'static) {
+        use wasm_bindgen::{JsCast, closure::Closure};
+        if let Ok(source) = web_sys::EventSource::new("/live") {
+            let cb = Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |_| f());
+            source.set_onmessage(Some(cb.as_ref().unchecked_ref()));
+            cb.forget();
+            std::mem::forget(source);
+        }
+    }
+}
+
+fn stored_player_id() -> Option<String> {
+    #[cfg(feature = "hydrate")]
+    return browser::player_id();
+    #[cfg(not(feature = "hydrate"))]
+    None
+}
+
+fn new_player_id() -> String {
+    #[cfg(feature = "hydrate")]
+    return browser::new_player_id();
+    #[cfg(not(feature = "hydrate"))]
+    String::new()
+}
+
+type Toast = (u64, String, Tone, &'static str);
+
+#[component]
+pub fn GameScreen() -> impl IntoView {
+    let lang = RwSignal::new(Lang::En);
+    let world_res = Resource::new(|| (), |_| get_world());
+    let world = Signal::derive(move || world_res.get().and_then(Result::ok));
+    let world_now = StoredValue::new(None::<WorldView>);
+    Effect::new(move |_| world_now.set_value(world.get()));
+    let me = RwSignal::new(None::<PlayerView>);
+    let joined = Memo::new(move |_| me.with(Option::is_some));
+    let situation = Memo::new(move |_| me.with(|m| m.as_ref().and_then(|m| m.situation.clone())));
+    let pid = RwSignal::new(None::<String>);
+    let ready = RwSignal::new(false);
+    let intro_done = RwSignal::new(false);
+    let paper = RwSignal::new(false);
+    let join_city = RwSignal::new(None::<String>);
+    let hover = RwSignal::new(None::<Hover>);
+    let mounted = RwSignal::new(false);
+    let ticks = RwSignal::new(0u64);
+    let toast = RwSignal::new(None::<Toast>);
+    let toasts = StoredValue::new(0u64);
+    let voice = StoredValue::new("pops");
+    let last_seq = StoredValue::new(None::<u64>);
+    let celebrations = RwSignal::new(VecDeque::<Event>::new());
+    let away = RwSignal::new(None::<Recap>);
+    let preview = RwSignal::new(None::<ShiftPreview>);
+    let refresh_shift = move |id: String| {
+        spawn_local(async move {
+            if let Ok(p) = shift_preview(id).await {
+                preview.set(Some(p));
+            }
+        })
+    };
+
+    let my_city = move || me.with_untracked(|m| m.as_ref().map(|m| m.player.city.clone()));
+    let fill_here = Callback::new(move |text: String| {
+        let lang = lang.get();
+        let city = my_city()
+            .or_else(|| join_city.get_untracked())
+            .unwrap_or_default();
+        world.with(|w| fill(&text, lang, w.as_ref(), &city))
+    });
+
+    let show = move |text: String, tone: Tone, who: &'static str| {
+        let n = toasts.get_value() + 1;
+        toasts.set_value(n);
+        toast.set(Some((n, text, tone, who)));
+        set_timeout(
+            move || {
+                if toast.get_untracked().is_some_and(|(k, ..)| k == n) {
+                    toast.set(None);
+                }
+            },
+            std::time::Duration::from_millis(5600),
+        );
+    };
+    let fail = move |e: ServerFnError| {
+        show(
+            i18n::error(lang.get_untracked(), &e.to_string()).to_string(),
+            Tone::Bad,
+            "pops",
+        )
+    };
+
+    // A fresh view of the player: announce whatever the Ledger gained since the last one.
+    let apply = move |v: PlayerView| {
+        let before = me.with_untracked(|m| m.as_ref().map(|m| m.player.ledger.len()));
+        let city = v.player.city.clone();
+        if let (Some(before), Some(last)) = (before, v.player.ledger.last())
+            && (v.player.ledger.len() > before || v.player.ledger.len() == 40)
+        {
+            let lang = lang.get_untracked();
+            let text =
+                world_now.with_value(|w| fill(lang.pick(&last.text), lang, w.as_ref(), &city));
+            show(text, last.tone, voice.get_value());
+            fx::pulse(&city, last.tone);
+        }
+        voice.set_value("pops");
+        let seen = last_seq.get_value().unwrap_or(v.player.event_seq);
+        let fresh: Vec<Event> = v
+            .player
+            .events
+            .iter()
+            .filter(|e| e.seq > seen)
+            .cloned()
+            .collect();
+        if !fresh.is_empty() {
+            celebrations.update(|q| q.extend(fresh));
+        }
+        last_seq.set_value(Some(v.player.event_seq));
+        me.set(Some(v));
+    };
+
+    Effect::new(move |_| {
+        let id = stored_player_id();
+        pid.set(id.clone());
+        match id {
+            Some(id) => spawn_local(async move {
+                if let Ok(Some(v)) = get_me(id.clone()).await {
+                    last_seq.set_value(Some(v.player.event_seq));
+                    me.set(Some(v));
+                    if let Ok(r) = recap(id.clone()).await
+                        && !r.is_quiet()
+                    {
+                        away.set(Some(r));
+                    }
+                    refresh_shift(id);
+                }
+                ready.set(true);
+            }),
+            None => ready.set(true),
+        }
+        #[cfg(feature = "hydrate")]
+        browser::on_tick(move || ticks.update(|t| *t += 1));
+    });
+
+    Effect::new(move |_| {
+        if ticks.get() == 0 {
+            return;
+        }
+        world_res.refetch();
+        if let Some(id) = pid
+            .get_untracked()
+            .filter(|_| me.with_untracked(Option::is_some))
+        {
+            spawn_local(async move {
+                if let Ok(Some(v)) = get_me(id).await {
+                    apply(v);
+                }
+            });
+        }
+    });
+
+    let flown = StoredValue::new(false);
+    Effect::new(move |_| {
+        if !mounted.get() {
+            return;
+        }
+        match me.with(|m| m.as_ref().map(|m| m.player.city.clone())) {
+            Some(city) => {
+                fx::set_player(&city);
+                if !flown.get_value() {
+                    flown.set_value(true);
+                    fx::fly_to_city(&city);
+                }
+            }
+            None => {
+                if let Some(c) = join_city.get() {
+                    fx::fly_to_city(&c);
+                }
+            }
+        }
+    });
+
+    let on_pick = Callback::new(move |(kind, id): (String, String)| {
+        if kind == "city" && me.with_untracked(Option::is_none) {
+            join_city.set(Some(id));
+        }
+    });
+
+    let on_join = Callback::new(move |(name, nickname): (String, String)| {
+        let Some(city) = join_city.get_untracked() else {
+            show(
+                t(lang.get_untracked(), Key::ErrCity).into(),
+                Tone::Bad,
+                "pops",
+            );
+            return;
+        };
+        let id = pid.get_untracked().unwrap_or_else(new_player_id);
+        pid.set(Some(id.clone()));
+        spawn_local(async move {
+            match join_game(id.clone(), name, nickname, city).await {
+                Ok(v) => {
+                    last_seq.set_value(Some(v.player.event_seq));
+                    me.set(Some(v));
+                    refresh_shift(id);
+                }
+                Err(e) => fail(e),
+            }
+        });
+    });
+
+    let on_act = Callback::new(move |act: Act| {
+        let Some(id) = pid.get_untracked() else {
+            return;
+        };
+        let crew = me.with_untracked(|m| m.as_ref().and_then(|m| cast::crew_face(&m.player.crew)));
+        voice.set_value(match act {
+            Act::Dice => "you",
+            Act::Collect | Act::TakeCorner => crew.unwrap_or("you"),
+            Act::Recruit | Act::LayLow => "pops",
+        });
+        spawn_local(async move {
+            match hustle(id, format!("{act:?}")).await {
+                Ok(v) => apply(v),
+                Err(e) => fail(e),
+            }
+        });
+    });
+
+    let on_claim = Callback::new(move |_| {
+        let Some(id) = pid.get_untracked() else {
+            return;
+        };
+        spawn_local(async move {
+            match claim_shift(id.clone()).await {
+                Ok(v) => apply(v),
+                Err(e) => fail(e),
+            }
+            refresh_shift(id);
+        });
+    });
+
+    let on_choose = Callback::new(move |(situation, choice): (String, usize)| {
+        let Some(id) = pid.get_untracked() else {
+            return;
+        };
+        let who = me
+            .with_untracked(|m| {
+                m.as_ref()
+                    .and_then(|m| m.situation.as_ref()?.speaker.clone())
+            })
+            .and_then(|s| cast::find(&s))
+            .map_or("pops", |m| m.id);
+        voice.set_value(who);
+        spawn_local(async move {
+            match decide(id, situation, choice).await {
+                Ok(v) => apply(v),
+                Err(e) => fail(e),
+            }
+        });
+    });
+
+    view! {
+        <div class="game">
+            <Transition>
+            <Map3D world lang on_pick hover mounted/>
+            <TopBar world lang paper/>
+            {move || ready.get().then(|| if joined.get() {
+                view! {
+                    <FilePanel me world lang preview on_claim/>
+                    <div class="rightcol">
+                        <JobsPanel me lang/>
+                        <LedgerPanel me world lang/>
+                    </div>
+                    <ActionBar me lang on_act/>
+                    {move || situation.get().map(|s| view! { <SituationStage s fill=fill_here lang on_choose/> })}
+                }.into_any()
+            } else if intro_done.get() {
+                view! { <JoinPanel world lang join_city on_join/> }.into_any()
+            } else {
+                view! { <Intro lang on_done=Callback::new(move |_| intro_done.set(true))/> }.into_any()
+            })}
+            <RecapCard recap=away lang fill=fill_here/>
+            <Celebration queue=celebrations lang/>
+            <HoverCard hover world me lang/>
+            {move || toast.get().map(|(_, text, tone, who)| view! { <Callout speaker=who text tone lang/> })}
+            {move || paper.get().then(|| world.get().map(|w| {
+                let city = my_city();
+                view! { <Paper w lang open=paper pid=pid.get_untracked().filter(|_| city.is_some()) city/> }
+            }))}
+            </Transition>
+        </div>
+    }
+}
+
+#[component]
+fn TopBar(
+    world: Signal<Option<WorldView>>,
+    lang: RwSignal<Lang>,
+    paper: RwSignal<bool>,
+) -> impl IntoView {
+    view! {
+        <header class="topbar">
+            <span class="brand">"The Daily Ledger"</span>
+            <div class="topdate">
+                {move || world.get().map(|w| {
+                    let (date, era) = (w.date, w.era);
+                    view! {
+                        <b class="stamp">{move || i18n::dateline(lang.get(), &date)}</b>
+                        <span class="era">{move || i18n::era(lang.get(), era)}</span>
+                    }
+                })}
+            </div>
+            <nav class="topnav">
+                <button on:click=move |_| fx::reset_view()>{move || t(lang.get(), Key::WholeCountry)}</button>
+                <button on:click=move |_| paper.update(|p| *p = !*p)>{move || t(lang.get(), Key::Paper)}</button>
+                <button on:click=move |_| lang.update(|l| *l = if *l == Lang::En { Lang::Fr } else { Lang::En })>
+                    {move || t(lang.get(), Key::SwitchLang)}
+                </button>
+            </nav>
+        </header>
+    }
+}
+
+#[component]
+fn JoinPanel(
+    world: Signal<Option<WorldView>>,
+    lang: RwSignal<Lang>,
+    join_city: RwSignal<Option<String>>,
+    on_join: Callback<(String, String)>,
+) -> impl IntoView {
+    let name = RwSignal::new(String::new());
+    let nickname = RwSignal::new(String::new());
+    let tx = move |k: Key| move || t(lang.get(), k);
+
+    let options = move || {
+        world.get().map(|w| {
+            let mut cities = w.cities.clone();
+            cities.sort_by(|a, b| a.name.cmp(&b.name));
+            cities
+                .into_iter()
+                .map(|c| {
+                    let id = c.id.clone();
+                    let selected = move || join_city.get().as_deref() == Some(id.as_str());
+                    view! { <option value=c.id.clone() selected=selected>{format!("{}, {}", c.name, c.state)}</option> }
+                })
+                .collect_view()
+        })
+    };
+
+    let owner = move || {
+        let w = world.get()?;
+        let c = w.city(&join_city.get()?)?.clone();
+        let p = w.power(&c.owner)?.clone();
+        let name = p.name.clone();
+        Some(view! {
+            <p class="owner">
+                <Logo id=p.id.clone() size=44/>
+                <span>{move || format!("{} · {}", lang.get().pick(&name), p.boss)}</span>
+            </p>
+        })
+    };
+
+    let submit = move |ev: leptos::ev::SubmitEvent| {
+        ev.prevent_default();
+        on_join.run((name.get_untracked(), nickname.get_untracked()));
+    };
+
+    view! {
+        <section class="panel join">
+            <img class="join-face" src="/cast/you.webp" alt=""/>
+            <h1>{tx(Key::JoinTitle)}</h1>
+            <p>{tx(Key::JoinBody)}</p>
+            <form on:submit=submit>
+                <label>
+                    <span>{tx(Key::JoinCity)}</span>
+                    <select on:change=move |ev| {
+                        let v = event_target_value(&ev);
+                        join_city.set((!v.is_empty()).then_some(v));
+                    }>
+                        <option value="" selected=move || join_city.get().is_none()>{tx(Key::JoinPickOnMap)}</option>
+                        {options}
+                    </select>
+                </label>
+                {owner}
+                <label>
+                    <span>{tx(Key::JoinName)}</span>
+                    <input type="text" maxlength="24" autocomplete="off" prop:value=name on:input=move |ev| name.set(event_target_value(&ev))/>
+                </label>
+                <label>
+                    <span>{tx(Key::JoinNickname)}</span>
+                    <input type="text" maxlength="24" autocomplete="off" prop:value=nickname on:input=move |ev| nickname.set(event_target_value(&ev))/>
+                </label>
+                <button type="submit" class="primary">{tx(Key::JoinGo)}</button>
+            </form>
+            <p class="hint">{tx(Key::Hint)}</p>
+        </section>
+    }
+}
+
+#[component]
+fn FilePanel(
+    me: RwSignal<Option<PlayerView>>,
+    world: Signal<Option<WorldView>>,
+    lang: RwSignal<Lang>,
+    preview: RwSignal<Option<ShiftPreview>>,
+    on_claim: Callback<()>,
+) -> impl IntoView {
+    let tx = move |k: Key| move || t(lang.get(), k);
+    let get = move |f: fn(&PlayerView) -> i64| {
+        Signal::derive(move || me.with(|m| m.as_ref().map_or(0, f)))
+    };
+    let cash = get(|v| v.player.cash);
+    let respect = get(|v| v.player.respect.into());
+    let standing = get(|v| v.player.standing.into());
+    let corners = get(|v| v.player.corners.into());
+    let heat = get(|v| v.player.heat.into());
+    let hustle = get(|v| v.player.hustle.into());
+    let hustle_max = get(|v| v.player.hustle_max().into());
+    let name = move || {
+        me.with(|m| {
+            m.as_ref()
+                .map(|m| (m.player.name.clone(), m.player.nickname.clone()))
+        })
+    };
+    let place = move || {
+        me.with(|m| {
+            let m = m.as_ref()?;
+            let city = world.with(|w| w.as_ref()?.city(&m.player.city).map(|c| c.name.clone()))?;
+            Some(format!("{city} · {}", i18n::rung(lang.get(), m.rung)))
+        })
+    };
+    let crew = Memo::new(move |_| {
+        me.with(|m| {
+            m.as_ref()
+                .map(|m| m.player.crew.clone())
+                .unwrap_or_default()
+        })
+    });
+    let prev_heat = StoredValue::new(heat.get_untracked());
+
+    view! {
+        <section class="panel file">
+            <header>
+                <img class="avatar" src="/cast/you.webp" alt=""/>
+                <div>
+                    <h2>
+                        {move || name().map(|(n, _)| n)}
+                        {move || name().filter(|(_, k)| !k.is_empty()).map(|(_, k)| view! { <span class="nick">{format!(" \u{201c}{k}\u{201d}")}</span> })}
+                    </h2>
+                    <p class="where">{place}</p>
+                </div>
+            </header>
+            <RepBar me lang/>
+            <div class="cash">
+                <span>{tx(Key::Cash)}</span>
+                <strong><Ticker value=cash money=true/></strong>
+            </div>
+            {move || {
+                let h = heat.get();
+                let from = prev_heat.get_value();
+                prev_heat.set_value(h);
+                view! {
+                    <div class="heat" class:hot={h >= 60} class:rising={h > from}>
+                        <span>{tx(Key::Heat)}</span>
+                        <div class="bar"><div style=format!("--from: {from}%; --to: {h}%")></div></div>
+                        <b>{h}</b>
+                    </div>
+                }
+            }}
+            <dl class="stats">
+                <div><dt>{tx(Key::Respect)}</dt><dd><Ticker value=respect/></dd></div>
+                <div><dt>{tx(Key::Standing)}</dt><dd><Ticker value=standing/></dd></div>
+                <div><dt>{tx(Key::Corners)}</dt><dd><Ticker value=corners/></dd></div>
+            </dl>
+            <div class="hustle">
+                <span>{tx(Key::Hustle)}</span>
+                <div class="pips">
+                    {move || {
+                        let h = hustle.get();
+                        (0..hustle_max.get()).map(|i| view! { <i class:on={i < h} style=format!("--i: {i}")></i> }).collect_view()
+                    }}
+                </div>
+            </div>
+            <ShiftCard preview lang on_claim/>
+            <h3>{tx(Key::Crew)}</h3>
+            <Show when=move || crew.with(|c| !c.is_empty()) fallback=move || view! { <p class="empty">{tx(Key::NoCrew)}</p> }>
+                <ul class="crew">
+                    <For each=move || crew.get() key=|c| c.name.clone() let:c>
+                        {
+                            let tr = c.trait_;
+                            let face = cast::crew(&c.name).and_then(|m| m.src());
+                            let key = c.name.clone();
+                            let loyalty = move || crew.with(|cr| cr.iter().find(|x| x.name == key).map_or(0, |x| x.loyalty));
+                            view! {
+                                <li>
+                                    {match face {
+                                        Some(src) => view! { <img src=src alt=""/> }.into_any(),
+                                        None => view! { <span class="initial">{c.name.chars().next().unwrap_or('?').to_string()}</span> }.into_any(),
+                                    }}
+                                    <span class="crew-name">{c.name.clone()}</span>
+                                    <span class="crew-trait">{move || i18n::trait_name(lang.get(), tr)}</span>
+                                    <span class="loyalty" title="loyalty"><span style=move || format!("width: {}%", loyalty())></span></span>
+                                </li>
+                            }
+                        }
+                    </For>
+                </ul>
+            </Show>
+        </section>
+    }
+}
+
+#[component]
+fn LedgerPanel(
+    me: RwSignal<Option<PlayerView>>,
+    world: Signal<Option<WorldView>>,
+    lang: RwSignal<Lang>,
+) -> impl IntoView {
+    let entries = Memo::new(move |_| {
+        me.with(|m| {
+            m.as_ref()
+                .map(|m| {
+                    m.player
+                        .ledger
+                        .iter()
+                        .rev()
+                        .take(8)
+                        .cloned()
+                        .collect::<Vec<Entry>>()
+                })
+                .unwrap_or_default()
+        })
+    });
+    let city = move || {
+        me.with_untracked(|m| {
+            m.as_ref()
+                .map(|m| m.player.city.clone())
+                .unwrap_or_default()
+        })
+    };
+    view! {
+        <section class="panel ledger">
+            <h3>{move || t(lang.get(), Key::Ledger)}</h3>
+            <Show when=move || entries.with(|e| !e.is_empty()) fallback=move || view! { <p class="empty">{move || t(lang.get(), Key::LedgerEmpty)}</p> }>
+                <ol>
+                    <For each=move || entries.get() key=|e| (e.tick, e.text.en.clone()) let:e>
+                        {
+                            let week = e.tick / engine::TICKS_PER_WEEK + 1;
+                            view! {
+                                <li class=tone_class(e.tone)>
+                                    <span class="wk">{format!("W{week}")}</span>
+                                    <span>{move || fill(lang.get().pick(&e.text), lang.get(), world.get().as_ref(), &city())}</span>
+                                </li>
+                            }
+                        }
+                    </For>
+                </ol>
+            </Show>
+        </section>
+    }
+}
+
+#[component]
+fn ActionBar(
+    me: RwSignal<Option<PlayerView>>,
+    lang: RwSignal<Lang>,
+    on_act: Callback<Act>,
+) -> impl IntoView {
+    let hustle = move || me.with(|m| m.as_ref().map_or(0, |m| m.player.hustle));
+    let locked = move || {
+        me.with(|m| {
+            m.as_ref()
+                .is_none_or(|m| m.first_night || m.situation.is_some())
+        })
+    };
+    view! {
+        <nav class="actions" class:locked=locked>
+            {Act::ALL.into_iter().enumerate().map(|(i, act)| {
+                let cost = act.cost();
+                view! {
+                    <button style=format!("--i: {i}") disabled=move || locked() || hustle() < cost on:click=move |_| on_act.run(act)>
+                        <b>{move || i18n::act_name(lang.get(), act)}</b>
+                        <small>{move || i18n::act_hint(lang.get(), act)}</small>
+                        <span class="cost">{(0..cost).map(|_| view! { <i></i> }).collect_view()}</span>
+                    </button>
+                }
+            }).collect_view()}
+        </nav>
+    }
+}
+
+#[component]
+fn HoverCard(
+    hover: RwSignal<Option<Hover>>,
+    world: Signal<Option<WorldView>>,
+    me: RwSignal<Option<PlayerView>>,
+    lang: RwSignal<Lang>,
+) -> impl IntoView {
+    move || {
+        let h = hover.get()?;
+        let w = world.get()?;
+        let (title, state) = if h.kind == "city" {
+            let c = w.city(&h.id)?;
+            (format!("{}, {}", c.name, c.state), c.state.clone())
+        } else {
+            let name = crate::shapes::STATES.iter().find(|s| s.abbr == h.id)?.name;
+            (name.to_string(), h.id.clone())
+        };
+        let p = if h.kind == "city" {
+            w.power(&w.city(&h.id)?.owner)?
+        } else {
+            w.state_power(&state)?
+        }
+        .clone();
+        let mine =
+            h.kind == "city" && me.with(|m| m.as_ref().is_some_and(|m| m.player.city == h.id));
+        let (name, style) = (p.name.clone(), p.style.clone());
+        Some(view! {
+            <div class="hovercard" style=format!("left: {}px; top: {}px", h.x + 16.0, h.y + 16.0)>
+                <h4>{title}</h4>
+                <p class="power-name">
+                    <Logo id=p.id.clone() size=36/>
+                    {move || lang.get().pick(&name).to_string()}
+                </p>
+                <p>{move || format!("{}: {}", t(lang.get(), Key::Boss), p.boss)}</p>
+                <p class="style">{move || lang.get().pick(&style).to_string()}</p>
+                {mine.then(|| view! { <p class="mine">{move || t(lang.get(), Key::YouAreHere)}</p> })}
+            </div>
+        })
+    }
+}

@@ -1,0 +1,218 @@
+//! One-off: turns us-atlas `states-albers-10m.json` into `crates/app/src/shapes.rs`.
+//! Usage: cargo run -p mapgen -- <states-albers-10m.json>
+
+use std::fmt::Write as _;
+
+use serde_json::Value;
+
+const FIPS: [(&str, &str); 51] = [
+    ("01", "AL"),
+    ("02", "AK"),
+    ("04", "AZ"),
+    ("05", "AR"),
+    ("06", "CA"),
+    ("08", "CO"),
+    ("09", "CT"),
+    ("10", "DE"),
+    ("11", "DC"),
+    ("12", "FL"),
+    ("13", "GA"),
+    ("15", "HI"),
+    ("16", "ID"),
+    ("17", "IL"),
+    ("18", "IN"),
+    ("19", "IA"),
+    ("20", "KS"),
+    ("21", "KY"),
+    ("22", "LA"),
+    ("23", "ME"),
+    ("24", "MD"),
+    ("25", "MA"),
+    ("26", "MI"),
+    ("27", "MN"),
+    ("28", "MS"),
+    ("29", "MO"),
+    ("30", "MT"),
+    ("31", "NE"),
+    ("32", "NV"),
+    ("33", "NH"),
+    ("34", "NJ"),
+    ("35", "NM"),
+    ("36", "NY"),
+    ("37", "NC"),
+    ("38", "ND"),
+    ("39", "OH"),
+    ("40", "OK"),
+    ("41", "OR"),
+    ("42", "PA"),
+    ("44", "RI"),
+    ("45", "SC"),
+    ("46", "SD"),
+    ("47", "TN"),
+    ("48", "TX"),
+    ("49", "UT"),
+    ("50", "VT"),
+    ("51", "VA"),
+    ("53", "WA"),
+    ("54", "WV"),
+    ("55", "WI"),
+    ("56", "WY"),
+];
+
+struct Topo {
+    arcs: Vec<Vec<[f64; 2]>>,
+}
+
+impl Topo {
+    fn new(doc: &Value) -> Topo {
+        let t = &doc["transform"];
+        let (sx, sy) = (
+            t["scale"][0].as_f64().unwrap(),
+            t["scale"][1].as_f64().unwrap(),
+        );
+        let (tx, ty) = (
+            t["translate"][0].as_f64().unwrap(),
+            t["translate"][1].as_f64().unwrap(),
+        );
+        let arcs = doc["arcs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|arc| {
+                let (mut x, mut y) = (0i64, 0i64);
+                arc.as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|p| {
+                        x += p[0].as_i64().unwrap();
+                        y += p[1].as_i64().unwrap();
+                        [x as f64 * sx + tx, y as f64 * sy + ty]
+                    })
+                    .collect()
+            })
+            .collect();
+        Topo { arcs }
+    }
+
+    fn ring(&self, indices: &Value) -> Vec<[f64; 2]> {
+        let mut out: Vec<[f64; 2]> = Vec::new();
+        for (n, i) in indices.as_array().unwrap().iter().enumerate() {
+            let i = i.as_i64().unwrap();
+            let mut pts = if i >= 0 {
+                self.arcs[i as usize].clone()
+            } else {
+                let mut a = self.arcs[(!i) as usize].clone();
+                a.reverse();
+                a
+            };
+            if n > 0 {
+                pts.remove(0);
+            }
+            out.extend(pts);
+        }
+        out
+    }
+
+    fn polygons(&self, geom: &Value) -> Vec<Vec<Vec<[f64; 2]>>> {
+        let arcs = &geom["arcs"];
+        match geom["type"].as_str().unwrap() {
+            "Polygon" => vec![
+                arcs.as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|r| self.ring(r))
+                    .collect(),
+            ],
+            "MultiPolygon" => arcs
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|poly| {
+                    poly.as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|r| self.ring(r))
+                        .collect()
+                })
+                .collect(),
+            other => panic!("unexpected geometry {other}"),
+        }
+    }
+}
+
+fn path(polys: &[Vec<Vec<[f64; 2]>>]) -> String {
+    let mut d = String::new();
+    for ring in polys.iter().flatten() {
+        for (k, p) in ring.iter().enumerate() {
+            let _ = write!(
+                d,
+                "{}{:.1} {:.1}",
+                if k == 0 { "M" } else { "L" },
+                p[0],
+                p[1]
+            );
+        }
+        d.push('Z');
+    }
+    d
+}
+
+/// d3.geoAlbersUsa().scale(1300).translate([487.5, 305]) for the lower 48, matching us-atlas.
+fn albers(lon: f64, lat: f64) -> (f64, f64) {
+    let rad = std::f64::consts::PI / 180.0;
+    let (p0, p1) = (29.5 * rad, 45.5 * rad);
+    let n = (p0.sin() + p1.sin()) / 2.0;
+    let c = 1.0 + p0.sin() * (2.0 * n - p0.sin());
+    let r0 = c.sqrt() / n;
+    let raw = |l: f64, p: f64| {
+        let r = (c - 2.0 * n * p.sin()).sqrt() / n;
+        (r * (l * n).sin(), r0 - r * (l * n).cos())
+    };
+    let (cx, cy) = raw(-0.6 * rad, 38.7 * rad);
+    let (x, y) = raw((lon + 96.0) * rad, lat * rad);
+    (487.5 + 1300.0 * (x - cx), 305.0 - 1300.0 * (y - cy))
+}
+
+fn main() {
+    let src = std::env::args()
+        .nth(1)
+        .expect("usage: mapgen <states-albers-10m.json>");
+    let doc: Value = serde_json::from_str(&std::fs::read_to_string(src).unwrap()).unwrap();
+    let topo = Topo::new(&doc);
+
+    let mut out = String::from(
+        "// Generated by tools/mapgen from us-atlas (public-domain US Census boundaries). Do not edit.\n\n\
+         pub struct StateShape {\n    pub abbr: &'static str,\n    pub name: &'static str,\n    pub d: &'static str,\n}\n\n\
+         pub static STATES: &[StateShape] = &[\n",
+    );
+    for g in doc["objects"]["states"]["geometries"].as_array().unwrap() {
+        let id = g["id"].as_str().unwrap();
+        let Some((_, abbr)) = FIPS.iter().find(|(f, _)| *f == id) else {
+            continue;
+        };
+        let name = g["properties"]["name"].as_str().unwrap();
+        let d = path(&topo.polygons(g));
+        let _ = writeln!(
+            out,
+            "    StateShape {{ abbr: \"{abbr}\", name: \"{name}\", d: \"{d}\" }},"
+        );
+    }
+    out.push_str("];\n\n");
+
+    out.push_str(
+        "/// City id, x, y in map space.\npub static CITY_POINTS: &[(&str, f32, f32)] = &[\n",
+    );
+    let world = engine::starting_world(0).expect("data files load");
+    for c in &world.cities {
+        let (x, y) = albers(c.lon, c.lat);
+        let _ = writeln!(out, "    (\"{}\", {x:.1}, {y:.1}),", c.id);
+    }
+    out.push_str("];\n");
+
+    let dest = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../crates/app/src/shapes.rs"
+    );
+    std::fs::write(dest, out).unwrap();
+    println!("wrote {dest}");
+}

@@ -1,0 +1,670 @@
+use std::sync::OnceLock;
+
+use serde::{Deserialize, Serialize};
+
+use crate::jobs::Job;
+use crate::progress::{Event, Perk, Snapshot};
+use crate::rng::Rng;
+use crate::world::Text;
+
+pub const HUSTLE_MAX: u8 = 6;
+const LEDGER_KEEP: usize = 40;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Trait {
+    Careful,
+    Driver,
+    Muscle,
+    Hothead,
+    Smart,
+    Loyal,
+    Greedy,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CrewMember {
+    pub name: String,
+    pub trait_: Trait,
+    pub loyalty: u8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Tone {
+    Good,
+    Bad,
+    Plain,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Entry {
+    pub tick: u64,
+    pub text: Text,
+    pub tone: Tone,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum PEffect {
+    Cash(i64),
+    Heat(i16),
+    Respect(i32),
+    Standing(i32),
+    Corners(i32),
+    Hustle(i8),
+    /// Deacon, Lulu or Tommy from the First Night, or any other name as a loyal newcomer.
+    Recruit(String),
+    Lose(String),
+    /// A Black Book page the player doesn't have yet.
+    Page,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Later {
+    pub in_ticks: u64,
+    pub effects: Vec<PEffect>,
+    pub note: Text,
+    pub tone: Tone,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Choice {
+    pub label: Text,
+    pub hint: Text,
+    pub result: Text,
+    #[serde(default)]
+    pub effects: Vec<PEffect>,
+    #[serde(default)]
+    pub later: Vec<Later>,
+    #[serde(default)]
+    pub flags: Vec<String>,
+    #[serde(default)]
+    pub next: Option<String>,
+    /// Portraits shown on the choice, from the cast.
+    #[serde(default)]
+    pub faces: Vec<String>,
+}
+
+/// A dilemma. Text may use {city}, {power} and {boss}, filled in from the player's city.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Situation {
+    pub id: String,
+    /// Who brings it to you, from the cast.
+    #[serde(default)]
+    pub speaker: Option<String>,
+    pub title: Text,
+    pub body: Text,
+    pub choices: Vec<Choice>,
+    /// 0 = only reached through `next` (the First Night); otherwise how often it comes up.
+    #[serde(default)]
+    pub weight: u32,
+    #[serde(default)]
+    pub requires: Vec<String>,
+    #[serde(default)]
+    pub min_corners: u32,
+    #[serde(default)]
+    pub repeatable: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Due {
+    pub due: u64,
+    pub effects: Vec<PEffect>,
+    pub note: Text,
+    pub tone: Tone,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Player {
+    pub id: String,
+    pub name: String,
+    pub nickname: String,
+    pub city: String,
+    pub cash: i64,
+    pub heat: u8,
+    pub respect: i32,
+    pub standing: i32,
+    pub hustle: u8,
+    pub corners: u32,
+    pub crew: Vec<CrewMember>,
+    pub flags: Vec<String>,
+    pub ledger: Vec<Entry>,
+    pub scheduled: Vec<Due>,
+    pub situation: Option<String>,
+    pub joined: u64,
+    pub last_situation: u64,
+    pub actions: u64,
+    #[serde(default)]
+    pub rep: u32,
+    #[serde(default)]
+    pub jobs: Vec<Job>,
+    #[serde(default)]
+    pub jobs_done: u32,
+    #[serde(default)]
+    pub streak: u32,
+    #[serde(default)]
+    pub best_streak: u32,
+    #[serde(default)]
+    pub shift_day: u32,
+    #[serde(default)]
+    pub pages: Vec<u8>,
+    #[serde(default)]
+    pub page_misses: u32,
+    #[serde(default)]
+    pub events: Vec<Event>,
+    #[serde(default)]
+    pub event_seq: u64,
+    #[serde(default)]
+    pub noted: u64,
+    #[serde(default)]
+    pub seen: Option<Snapshot>,
+    #[serde(default)]
+    pub rolls: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Act {
+    Dice,
+    Collect,
+    Recruit,
+    TakeCorner,
+    LayLow,
+}
+
+impl Act {
+    pub const ALL: [Act; 5] = [
+        Act::Dice,
+        Act::Collect,
+        Act::Recruit,
+        Act::TakeCorner,
+        Act::LayLow,
+    ];
+
+    pub fn cost(self) -> u8 {
+        match self {
+            Act::Recruit | Act::TakeCorner => 2,
+            _ => 1,
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Act> {
+        Act::ALL.into_iter().find(|a| format!("{a:?}") == s)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Rung {
+    Corner,
+    Block,
+    District,
+    City,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum GameError {
+    UnknownPlayer,
+    UnknownCity,
+    BadName,
+    NotYourSituation,
+    NoSuchChoice,
+    FirstNightFirst,
+    NoHustle,
+    AlreadyClaimed,
+}
+
+impl std::fmt::Display for GameError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for GameError {}
+
+pub(crate) fn tx(en: impl Into<String>, fr: impl Into<String>) -> Text {
+    Text {
+        en: en.into(),
+        fr: fr.into(),
+    }
+}
+
+pub fn situations() -> &'static [Situation] {
+    static CATALOG: OnceLock<Vec<Situation>> = OnceLock::new();
+    CATALOG.get_or_init(|| {
+        ron::from_str(include_str!("../../../data/situations.ron"))
+            .expect("data/situations.ron is valid")
+    })
+}
+
+pub fn situation(id: &str) -> Option<&'static Situation> {
+    situations().iter().find(|s| s.id == id)
+}
+
+fn first_night_member(name: &str) -> Option<CrewMember> {
+    let (name, trait_) = match name {
+        "Deacon" => ("Deacon", Trait::Smart),
+        "Lulu" => ("Lulu Reyes", Trait::Driver),
+        "Tommy" => ("Tommy Vance", Trait::Muscle),
+        _ => return None,
+    };
+    Some(CrewMember {
+        name: name.into(),
+        trait_,
+        loyalty: 70,
+    })
+}
+
+const FIRST: [&str; 16] = [
+    "Ray", "Nico", "Dee", "Marcus", "Benny", "Toni", "Sal", "Rico", "Jojo", "Vera", "Earl",
+    "Manny", "Tasha", "Lenny", "Kiki", "Wes",
+];
+const LAST: [&str; 16] = [
+    "Coles", "Duarte", "Pike", "Okafor", "Brandt", "Russo", "Kim", "Harlan", "Vega", "Moss",
+    "Quinn", "Abara", "Lyle", "Novak", "Price", "Santos",
+];
+const TRAITS: [Trait; 7] = [
+    Trait::Careful,
+    Trait::Driver,
+    Trait::Muscle,
+    Trait::Hothead,
+    Trait::Smart,
+    Trait::Loyal,
+    Trait::Greedy,
+];
+
+impl Player {
+    pub fn new(id: String, name: String, nickname: String, city: String, tick: u64) -> Player {
+        Player {
+            id,
+            name,
+            nickname,
+            city,
+            cash: 40,
+            heat: 5,
+            respect: 0,
+            standing: 0,
+            hustle: 3,
+            corners: 0,
+            crew: Vec::new(),
+            flags: Vec::new(),
+            ledger: Vec::new(),
+            scheduled: Vec::new(),
+            situation: Some("stash".into()),
+            joined: tick,
+            last_situation: tick,
+            ..Player::default()
+        }
+    }
+
+    pub fn rung(&self) -> Rung {
+        match self.corners {
+            0..=2 => Rung::Corner,
+            3..=6 => Rung::Block,
+            7..=14 => Rung::District,
+            _ => Rung::City,
+        }
+    }
+
+    pub fn in_first_night(&self) -> bool {
+        self.situation
+            .as_deref()
+            .and_then(situation)
+            .is_some_and(|s| s.weight == 0)
+    }
+
+    fn has(&self, t: Trait) -> bool {
+        self.crew.iter().any(|c| c.trait_ == t)
+    }
+
+    pub(crate) fn note(&mut self, tick: u64, text: Text, tone: Tone) {
+        self.noted += 1;
+        self.ledger.push(Entry { tick, text, tone });
+        if self.ledger.len() > LEDGER_KEEP {
+            self.ledger.remove(0);
+        }
+    }
+
+    fn apply(&mut self, tick: u64, effects: &[PEffect]) {
+        for e in effects {
+            match e {
+                PEffect::Cash(n) => self.cash = (self.cash + n).max(0),
+                PEffect::Heat(n) => self.heat = (self.heat as i16 + n).clamp(0, 100) as u8,
+                PEffect::Respect(n) => self.respect += n,
+                PEffect::Standing(n) => self.standing += n,
+                PEffect::Corners(n) => {
+                    self.corners = (self.corners as i64 + *n as i64).max(0) as u32
+                }
+                PEffect::Hustle(n) => {
+                    self.hustle =
+                        (self.hustle as i16 + *n as i16).clamp(0, self.hustle_max() as i16) as u8
+                }
+                PEffect::Recruit(name) => {
+                    let m = first_night_member(name).unwrap_or(CrewMember {
+                        name: name.clone(),
+                        trait_: Trait::Loyal,
+                        loyalty: 60,
+                    });
+                    if !self.crew.iter().any(|c| c.name == m.name) {
+                        self.crew.push(m);
+                    }
+                }
+                PEffect::Lose(name) => self.crew.retain(|c| &c.name != name),
+                PEffect::Page => {
+                    self.roll_page(tick, 1000);
+                }
+            }
+        }
+    }
+
+    pub fn choose(
+        &mut self,
+        tick: u64,
+        situation_id: &str,
+        index: usize,
+    ) -> Result<Entry, GameError> {
+        if self.situation.as_deref() != Some(situation_id) {
+            return Err(GameError::NotYourSituation);
+        }
+        let s = situation(situation_id).ok_or(GameError::NotYourSituation)?;
+        let c = s.choices.get(index).ok_or(GameError::NoSuchChoice)?;
+        self.apply(tick, &c.effects);
+        for l in &c.later {
+            self.scheduled.push(Due {
+                due: tick + l.in_ticks,
+                effects: l.effects.clone(),
+                note: l.note.clone(),
+                tone: l.tone,
+            });
+        }
+        self.flags.extend(c.flags.iter().cloned());
+        self.flags.push(format!("seen:{}", s.id));
+        self.situation = c.next.clone();
+        self.last_situation = tick;
+        self.after_choice(tick, s.weight > 0);
+        self.note(tick, c.result.clone(), Tone::Plain);
+        Ok(self.ledger.last().cloned().expect("just written"))
+    }
+
+    pub fn act(&mut self, tick: u64, rng: &mut Rng, act: Act) -> Result<Entry, GameError> {
+        if self.in_first_night() {
+            return Err(GameError::FirstNightFirst);
+        }
+        if self.hustle < act.cost() {
+            return Err(GameError::NoHustle);
+        }
+        self.hustle -= act.cost();
+        self.actions += 1;
+        let crew = self.crew.len() as i64;
+
+        let (text, tone) = match act {
+            Act::Dice => {
+                let take = rng.range(15, 70) + if self.has(Trait::Smart) { 15 } else { 0 };
+                self.apply(tick, &[PEffect::Heat(2)]);
+                let knife = rng.range(1, 100) <= 15;
+                if knife && self.has(Trait::Muscle) {
+                    self.cash += take;
+                    self.respect += 4;
+                    (
+                        tx(
+                            format!(
+                                "Dice on the stoop: ${take}. A sore loser pulled a knife; your muscle put it away. Respect up."
+                            ),
+                            format!(
+                                "Dés sur le perron : {take} $. Un mauvais perdant a sorti un couteau ; ton gros bras l'a calmé. Respect en hausse."
+                            ),
+                        ),
+                        Tone::Good,
+                    )
+                } else if knife {
+                    let kept = (take - 30).max(0);
+                    self.cash += kept;
+                    self.respect -= 2;
+                    (
+                        tx(
+                            format!(
+                                "Dice went bad. A sore loser pulled a knife and walked off with part of the pot. You kept ${kept}."
+                            ),
+                            format!(
+                                "Les dés ont mal tourné. Un mauvais perdant a sorti un couteau et filé avec une partie de la mise. Il te reste {kept} $."
+                            ),
+                        ),
+                        Tone::Bad,
+                    )
+                } else {
+                    self.cash += take;
+                    (
+                        tx(
+                            format!("Dice on the stoop all night. The house took ${take}."),
+                            format!("Dés sur le perron toute la nuit. La maison a pris {take} $."),
+                        ),
+                        Tone::Good,
+                    )
+                }
+            }
+            Act::Collect => {
+                if self.corners == 0 {
+                    self.hustle += act.cost();
+                    self.actions -= 1;
+                    return Ok(Entry {
+                        tick,
+                        text: tx(
+                            "Nothing to collect yet. Take a corner first.",
+                            "Rien à encaisser pour l'instant. Prends d'abord un coin de rue.",
+                        ),
+                        tone: Tone::Plain,
+                    });
+                }
+                let take = self.corners as i64
+                    * rng.range(25, 45)
+                    * (4 + self.perks(Perk::CollectBonus) as i64)
+                    / 4;
+                self.cash += take;
+                self.apply(tick, &[PEffect::Heat(3), PEffect::Standing(-1)]);
+                (
+                    tx(
+                        format!(
+                            "Made the rounds on your {} corners. ${take} in envelopes.",
+                            self.corners
+                        ),
+                        format!(
+                            "Tournée de tes {} coins de rue. {take} $ en enveloppes.",
+                            self.corners
+                        ),
+                    ),
+                    Tone::Good,
+                )
+            }
+            Act::Recruit => {
+                let cost = self.recruit_cost();
+                if self.crew.len() >= self.crew_room() || self.cash < cost {
+                    self.hustle += act.cost();
+                    self.actions -= 1;
+                    return Ok(Entry {
+                        tick,
+                        text: tx(
+                            format!(
+                                "Nobody worth trusting wants in yet. You need ${cost} and more corners to feed another mouth."
+                            ),
+                            format!(
+                                "Personne de fiable ne veut entrer pour l'instant. Il faut {cost} $ et plus de coins pour nourrir une bouche de plus."
+                            ),
+                        ),
+                        tone: Tone::Plain,
+                    });
+                }
+                self.cash -= cost;
+                let name = format!(
+                    "{} {}",
+                    FIRST[rng.range(0, 15) as usize],
+                    LAST[rng.range(0, 15) as usize]
+                );
+                let trait_ = TRAITS[rng.range(0, 6) as usize];
+                self.crew.push(CrewMember {
+                    name: name.clone(),
+                    trait_,
+                    loyalty: 50,
+                });
+                (
+                    tx(
+                        format!("{name} is in. ${cost} and a handshake. ({trait_:?})"),
+                        format!(
+                            "{name} est dans le coup. {cost} $ et une poignée de main. ({trait_:?})"
+                        ),
+                    ),
+                    Tone::Good,
+                )
+            }
+            Act::TakeCorner => {
+                if crew == 0 {
+                    self.hustle += act.cost();
+                    self.actions -= 1;
+                    return Ok(Entry {
+                        tick,
+                        text: tx(
+                            "You can't hold a corner alone. Get a crew.",
+                            "On ne tient pas un coin seul. Trouve une équipe.",
+                        ),
+                        tone: Tone::Plain,
+                    });
+                }
+                let chance =
+                    (35 + 8 * crew + self.respect as i64 / 5 - self.heat as i64 / 3).clamp(10, 85);
+                if rng.range(1, 100) <= chance {
+                    self.corners += 1;
+                    self.apply(tick, &[PEffect::Respect(6), PEffect::Heat(8)]);
+                    (
+                        tx(
+                            format!(
+                                "You took another corner. That's {} now. Word travels.",
+                                self.corners
+                            ),
+                            format!(
+                                "Tu as pris un nouveau coin. Ça fait {} maintenant. Ça se sait.",
+                                self.corners
+                            ),
+                        ),
+                        Tone::Good,
+                    )
+                } else {
+                    let loss = rng.range(50, 150).min(self.cash);
+                    self.cash -= loss;
+                    self.apply(tick, &[PEffect::Heat(10), PEffect::Respect(-3)]);
+                    let mut extra = String::new();
+                    let mut extra_fr = String::new();
+                    if rng.range(1, 100) <= 25 {
+                        let i = rng.range(0, crew - 1) as usize;
+                        let m = &mut self.crew[i];
+                        m.loyalty = m.loyalty.saturating_sub(20);
+                        extra = format!(" {} got hurt and blames you.", m.name);
+                        extra_fr = format!(" {} a été blessé et t'en veut.", m.name);
+                        if m.loyalty == 0 {
+                            let gone = self.crew.remove(i);
+                            extra.push_str(&format!(" {} walked.", gone.name));
+                            extra_fr.push_str(&format!(" {} est parti.", gone.name));
+                        }
+                    }
+                    (
+                        tx(
+                            format!(
+                                "The corner fought back. You lost ${loss} and some face.{extra}"
+                            ),
+                            format!(
+                                "Le coin a résisté. Tu as perdu {loss} $ et un peu la face.{extra_fr}"
+                            ),
+                        ),
+                        Tone::Bad,
+                    )
+                }
+            }
+            Act::LayLow => {
+                self.apply(tick, &[PEffect::Heat(-12), PEffect::Standing(1)]);
+                (
+                    tx(
+                        "You stayed off the street, helped Pops stock shelves. The heat cooled.",
+                        "Tu es resté loin de la rue, tu as aidé Pops à remplir les rayons. Ça s'est calmé.",
+                    ),
+                    Tone::Plain,
+                )
+            }
+        };
+        self.after_act(tick, act, tone == Tone::Good);
+        self.note(tick, text, tone);
+        Ok(self.ledger.last().cloned().expect("just written"))
+    }
+
+    /// One world tick for this player: hustle, income, heat, raids, rivals, consequences, new situations.
+    pub fn tick(&mut self, tick: u64, rng: &mut Rng) {
+        self.hustle = (self.hustle + 1).min(self.hustle_max());
+        self.cash += self.corners as i64 * self.corner_income();
+        if tick.is_multiple_of(2) {
+            let cool = 1 + self.perks(Perk::CoolHead) as u8;
+            self.heat = self.heat.saturating_sub(cool);
+        }
+
+        let floor = self.raid_floor();
+        if self.heat >= floor && rng.range(1, 100) <= (self.heat as i64 - floor as i64 + 5) {
+            let seized = self.cash * 4 / 10;
+            self.cash -= seized;
+            self.corners = self.corners.saturating_sub(1);
+            self.heat = 35;
+            self.note(
+                tick,
+                tx(
+                    format!("RAID. The gang unit kicked in the stash house. ${seized} seized, one corner lost."),
+                    format!("DESCENTE. La brigade des gangs a enfoncé la planque. {seized} $ saisis, un coin perdu."),
+                ),
+                Tone::Bad,
+            );
+        }
+
+        if self.corners >= 2 && self.respect < self.corners as i32 * 10 && rng.range(1, 100) <= 8 {
+            self.corners -= 1;
+            self.note(
+                tick,
+                tx(
+                    "{power} soldiers took one of your corners while you slept. Respect keeps corners.",
+                    "Des soldats de {power} t'ont pris un coin pendant ton sommeil. Le respect garde les coins.",
+                ),
+                Tone::Bad,
+            );
+        }
+
+        let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.scheduled)
+            .into_iter()
+            .partition(|d| d.due <= tick);
+        self.scheduled = later;
+        for d in due {
+            self.apply(tick, &d.effects);
+            self.note(tick, d.note, d.tone);
+        }
+
+        if self.situation.is_none()
+            && tick >= self.last_situation + 4
+            && rng.range(1, 100) <= 30
+            && let Some(id) = self.pick_situation(rng)
+        {
+            self.situation = Some(id);
+            self.last_situation = tick;
+        }
+
+        self.progress_tick(tick);
+    }
+
+    fn pick_situation(&self, rng: &mut Rng) -> Option<String> {
+        let eligible: Vec<&Situation> = situations()
+            .iter()
+            .filter(|s| s.weight > 0 && self.corners >= s.min_corners)
+            .filter(|s| s.requires.iter().all(|f| self.flags.contains(f)))
+            .filter(|s| s.repeatable || !self.flags.contains(&format!("seen:{}", s.id)))
+            .collect();
+        let total: u32 = eligible.iter().map(|s| s.weight).sum();
+        if total == 0 {
+            return None;
+        }
+        let mut roll = rng.range(1, total as i64) as u32;
+        for s in eligible {
+            if roll <= s.weight {
+                return Some(s.id.clone());
+            }
+            roll -= s.weight;
+        }
+        None
+    }
+}

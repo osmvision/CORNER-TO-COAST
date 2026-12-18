@@ -1,0 +1,10 @@
+[package]
+name = "engine"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+ron.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["alloc"] }

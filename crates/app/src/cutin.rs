@@ -1,0 +1,297 @@
+use std::time::Duration;
+
+use engine::{Situation, Tone};
+use leptos::prelude::*;
+
+use crate::cast;
+use crate::i18n::{self, Key, Lang, t};
+
+#[derive(Clone)]
+pub struct StageChoice {
+    pub label: Signal<String>,
+    pub hint: Signal<String>,
+    pub faces: Vec<String>,
+}
+
+fn reduced_motion() -> bool {
+    #[cfg(feature = "hydrate")]
+    return web_sys::window()
+        .and_then(|w| {
+            w.match_media("(prefers-reduced-motion: reduce)")
+                .ok()
+                .flatten()
+        })
+        .is_some_and(|m| m.matches());
+    #[cfg(not(feature = "hydrate"))]
+    false
+}
+
+/// A character slams in, says their piece, and waits for an answer.
+#[component]
+pub fn Stage(
+    speaker: Option<&'static str>,
+    title: Signal<String>,
+    body: Signal<String>,
+    choices: Vec<StageChoice>,
+    on_pick: Callback<usize>,
+    lang: RwSignal<Lang>,
+    #[prop(optional)] fill: Option<Callback<String, String>>,
+) -> impl IntoView {
+    let member = speaker.and_then(cast::find);
+    let typed = RwSignal::new(0usize);
+    let leaving = RwSignal::new(false);
+    let len = Memo::new(move |_| body.with(|b| b.chars().count()));
+    let done = Memo::new(move |_| typed.get() >= len.get());
+    let count = choices.len();
+
+    let timer = StoredValue::new(None::<IntervalHandle>);
+    Effect::new(move |_| {
+        if reduced_motion() {
+            typed.set(usize::MAX);
+            return;
+        }
+        let h = set_interval_with_handle(
+            move || {
+                typed.update(|n| *n += 2);
+                if typed.get_untracked() >= len.get_untracked()
+                    && let Some(h) = timer.get_value()
+                {
+                    h.clear();
+                }
+            },
+            Duration::from_millis(18),
+        )
+        .ok();
+        timer.set_value(h);
+    });
+    on_cleanup(move || {
+        if let Some(Some(h)) = timer.try_get_value() {
+            h.clear();
+        }
+    });
+
+    let pick = move |i: usize| {
+        if leaving.get_untracked() {
+            return;
+        }
+        leaving.set(true);
+        set_timeout(move || on_pick.run(i), Duration::from_millis(300));
+        set_timeout(move || leaving.set(false), Duration::from_millis(2600));
+    };
+    let skip = move || typed.set(usize::MAX);
+
+    let keys = window_event_listener(leptos::ev::keydown, move |ev| {
+        let key = ev.key();
+        if !done.get_untracked() {
+            if key == " " || key == "Enter" {
+                ev.prevent_default();
+                skip();
+            }
+        } else if let Some(n) = key
+            .parse::<usize>()
+            .ok()
+            .filter(|n| (1..=count).contains(n))
+        {
+            pick(n - 1);
+        }
+    });
+    on_cleanup(move || keys.remove());
+
+    let role = move || {
+        member.map(|m| {
+            let r = m.role(lang.get()).to_string();
+            fill.map_or(r.clone(), |f| f.run(r))
+        })
+    };
+
+    view! {
+        <div class="stage" class:leaving=leaving class:solo=member.and_then(|m| m.src()).is_none()
+            role="dialog" aria-modal="true" aria-labelledby="stage-title">
+            <div class="stage-wash"></div>
+            <div class="stage-band"></div>
+            <div class="stage-burst"></div>
+            {member.and_then(|m| m.src()).map(|src| view! { <img class="stage-face" src=src alt=""/> })}
+            {member.map(|m| view! {
+                <div class="stage-name">
+                    <b>{move || m.name(lang.get())}</b>
+                    <span>{role}</span>
+                </div>
+            })}
+            <section class="stage-card" on:click=move |_| skip()>
+                <h2 id="stage-title">{title}</h2>
+                <p class="sr-only">{body}</p>
+                <p class="typed" aria-hidden="true">
+                    {move || body.with(|b| b.chars().take(typed.get()).collect::<String>())}
+                    <i class="caret" class:gone=done></i>
+                    <span class="ghost">{move || body.with(|b| b.chars().skip(typed.get()).collect::<String>())}</span>
+                </p>
+                <div class="choices" class:ready=done>
+                    {choices.into_iter().enumerate().map(|(i, c)| view! {
+                        <button style=format!("--i: {i}") disabled=move || !done.get()
+                            on:click=move |ev| { ev.stop_propagation(); pick(i); }>
+                            <kbd>{i + 1}</kbd>
+                            {(!c.faces.is_empty()).then(|| view! {
+                                <span class="faces">
+                                    {c.faces.iter().filter_map(|f| cast::find(f)?.src()).map(|src| view! { <img src=src alt=""/> }).collect_view()}
+                                </span>
+                            })}
+                            <span class="txt"><b>{c.label}</b><small>{c.hint}</small></span>
+                        </button>
+                    }).collect_view()}
+                </div>
+                <p class="skip" class:gone=done>{move || t(lang.get(), Key::Skip)}</p>
+            </section>
+        </div>
+    }
+}
+
+#[component]
+pub fn SituationStage(
+    s: Situation,
+    fill: Callback<String, String>,
+    lang: RwSignal<Lang>,
+    on_choose: Callback<(String, usize)>,
+) -> impl IntoView {
+    let text =
+        move |x: engine::Text| Signal::derive(move || fill.run(lang.get().pick(&x).to_string()));
+    let speaker = s.speaker.as_deref().and_then(cast::find).map(|m| m.id);
+    let choices = s
+        .choices
+        .iter()
+        .map(|c| StageChoice {
+            label: text(c.label.clone()),
+            hint: text(c.hint.clone()),
+            faces: c.faces.clone(),
+        })
+        .collect();
+    let id = s.id.clone();
+    view! {
+        <Stage speaker title=text(s.title.clone()) body=text(s.body.clone()) choices lang fill
+            on_pick=Callback::new(move |i| on_choose.run((id.clone(), i)))/>
+    }
+}
+
+/// The front page spins in, then Pops makes his pitch.
+#[component]
+pub fn Intro(lang: RwSignal<Lang>, on_done: Callback<()>) -> impl IntoView {
+    let pops = RwSignal::new(false);
+    Effect::new(move |_| {
+        let wait = if reduced_motion() { 900 } else { 2600 };
+        set_timeout(move || pops.set(true), Duration::from_millis(wait));
+    });
+    let tx = move |k: Key| Signal::derive(move || t(lang.get(), k).to_string());
+    move || {
+        if pops.get() {
+            view! {
+                <Stage speaker=Some("pops") title=tx(Key::JoinTitle) body=tx(Key::IntroPops) lang
+                    choices=vec![StageChoice { label: tx(Key::IntroGo), hint: tx(Key::JoinBody), faces: vec![] }]
+                    on_pick=Callback::new(move |_| on_done.run(()))/>
+            }
+            .into_any()
+        } else {
+            view! {
+                <div class="extra" on:click=move |_| pops.set(true)>
+                    <div class="extra-paper">
+                        <span class="extra-kicker">{tx(Key::Extra)}</span>
+                        <div class="extra-mast">"The Daily Ledger"</div>
+                        <h1>{tx(Key::Headline)}</h1>
+                        <p>{tx(Key::Deck)}</p>
+                    </div>
+                </div>
+            }
+            .into_any()
+        }
+    }
+}
+
+/// A result, said out loud by someone from the block.
+#[component]
+pub fn Callout(
+    speaker: &'static str,
+    text: String,
+    tone: Tone,
+    lang: RwSignal<Lang>,
+) -> impl IntoView {
+    let member = cast::find(speaker);
+    let tone = match tone {
+        Tone::Good => "good",
+        Tone::Bad => "bad",
+        Tone::Plain => "plain",
+    };
+    view! {
+        <div class=format!("callout {tone}") role="status">
+            {member.and_then(|m| m.src()).map(|src| view! { <img class="callout-face" src=src alt=""/> })}
+            <div class="callout-bubble">
+                {member.map(|m| view! { <b>{move || m.name(lang.get())}</b> })}
+                <p>{text}</p>
+            </div>
+        </div>
+    }
+}
+
+/// A number that counts to its new value and throws off the difference.
+#[component]
+pub fn Ticker(value: Signal<i64>, #[prop(optional)] money: bool) -> impl IntoView {
+    let shown = RwSignal::new(value.get_untracked());
+    let delta = RwSignal::new(None::<(u32, i64)>);
+    let runs = StoredValue::new(0u32);
+    let timer = StoredValue::new(None::<IntervalHandle>);
+    let step = StoredValue::new(0u32);
+    Effect::new(move |prev: Option<i64>| {
+        let to = value.get();
+        if let Some(from) = prev
+            && from != to
+        {
+            let n = runs.get_value() + 1;
+            runs.set_value(n);
+            delta.set(Some((n, to - from)));
+            if let Some(h) = timer.get_value() {
+                h.clear();
+            }
+            let start = shown.get_untracked();
+            step.set_value(0);
+            let h = set_interval_with_handle(
+                move || {
+                    let k = step.get_value() + 1;
+                    step.set_value(k);
+                    let e = 1.0 - (1.0 - f64::from(k) / 20.0).powi(3);
+                    shown.set(start + ((to - start) as f64 * e).round() as i64);
+                    if k >= 20
+                        && let Some(h) = timer.get_value()
+                    {
+                        h.clear();
+                    }
+                },
+                Duration::from_millis(30),
+            )
+            .ok();
+            timer.set_value(h);
+        }
+        to
+    });
+    on_cleanup(move || {
+        if let Some(Some(h)) = timer.try_get_value() {
+            h.clear();
+        }
+    });
+    let fmt = move |v: i64| if money { i18n::money(v) } else { v.to_string() };
+    view! {
+        <span class="ticker">
+            {move || {
+                let d = delta.get();
+                let class = match d {
+                    Some((_, d)) if d > 0 => "num up",
+                    Some(_) => "num down",
+                    None => "num",
+                };
+                view! {
+                    <span class=class>{move || fmt(shown.get())}</span>
+                    {d.map(|(_, d)| {
+                        let sign = if d > 0 { "+" } else { "\u{2212}" };
+                        view! { <i class="delta" class:neg={d < 0}>{format!("{sign}{}", fmt(d.abs()))}</i> }
+                    })}
+                }
+            }}
+        </span>
+    }
+}

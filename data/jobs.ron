@@ -1,0 +1,18 @@
+// Short goals for the jobs board. {n} is the target, filled in when the job is posted.
+[
+    (kind: Dice, text: (en: "Run {n} dice game{s} on the stoop", fr: "Organiser {n} partie{s} de dés sur le perron")),
+    (kind: Dice, text: (en: "Take the house cut {n} time{s}", fr: "Prendre la part de la maison {n} fois")),
+    (kind: Collect, text: (en: "Make the rounds {n} time{s}", fr: "Faire la tournée {n} fois")),
+    (kind: Collect, text: (en: "Bring Pops {n} stack{s} of envelopes", fr: "Rapporter {n} paquet{s} d'enveloppes à Pops")),
+    (kind: Recruit, text: (en: "Bring someone new into the crew", fr: "Faire entrer quelqu'un de nouveau dans l'équipe")),
+    (kind: TakeCorner, text: (en: "Take one more corner", fr: "Prendre un coin de plus")),
+    (kind: LayLow, text: (en: "Lay low {n} time{s}", fr: "Se faire oublier {n} fois")),
+    (kind: LayLow, text: (en: "Help Pops at the store {n} time{s}", fr: "Donner un coup de main à Pops au magasin {n} fois")),
+    (kind: Decide, text: (en: "Settle a situation on the block", fr: "Régler une affaire dans le quartier")),
+    (kind: Corners, text: (en: "Hold {n} corner{s}", fr: "Tenir {n} coin{s}")),
+    (kind: Cash, text: (en: "Stack ${n}", fr: "Mettre {n} $ de côté")),
+    (kind: Cash, text: (en: "Have ${n} in the coffee can", fr: "Avoir {n} $ dans la boîte de café")),
+    (kind: Crew, text: (en: "Run a crew of {n}", fr: "Diriger une équipe de {n}")),
+    (kind: Respect, text: (en: "Reach {n} respect", fr: "Atteindre {n} de respect")),
+    (kind: Cool, text: (en: "Keep heat under 30 for {n} hour{s}", fr: "Garder la pression sous 30 pendant {n} heures")),
+]

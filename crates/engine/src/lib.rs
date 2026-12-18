@@ -1,0 +1,220 @@
+mod board;
+mod book;
+pub mod calendar;
+mod jobs;
+mod player;
+mod progress;
+mod rng;
+mod world;
+
+pub use board::{Board, Leaderboard, Rank};
+pub use book::{BookSet, Page, book_sets, page, pages};
+pub use calendar::{Era, GameDate, TICKS_PER_WEEK, date_at, era_at, real_day};
+pub use jobs::{JOB_SLOTS, Job, JobKind};
+pub use player::{
+    Act, Choice, CrewMember, Entry, GameError, HUSTLE_MAX, Player, Rung, Situation, Tone, Trait,
+    situation, situations,
+};
+pub use progress::{
+    Event, EventKind, Perk, Recap, SHIFT_CAP, ShiftPreview, Snapshot, Title, level_for, title,
+    titles,
+};
+pub use world::{
+    City, Consequence, DataError, Effect, LedgerEntry, Pattern, Personality, Power, Text,
+    TickReport, World,
+};
+
+pub const POWERS_RON: &str = include_str!("../../../data/factions.ron");
+pub const CITIES_RON: &str = include_str!("../../../data/cities.ron");
+
+pub fn starting_world(seed: u64) -> Result<World, DataError> {
+    World::from_data(seed, POWERS_RON, CITIES_RON)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STATES: [&str; 51] = [
+        "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN",
+        "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH",
+        "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT",
+        "VT", "VA", "WA", "WV", "WI", "WY",
+    ];
+
+    #[test]
+    fn data_files_load_and_cover_every_state_once() {
+        let w = starting_world(1).unwrap();
+        assert_eq!(w.powers.len(), 16);
+        for s in STATES {
+            let homes = w
+                .powers
+                .iter()
+                .filter(|p| p.home_states.iter().any(|h| h == s))
+                .count();
+            assert_eq!(homes, 1, "{s} must have exactly one home power");
+        }
+        assert!(w.cities.len() >= 40);
+    }
+
+    #[test]
+    fn same_seed_same_world() {
+        let mut a = starting_world(42).unwrap();
+        let mut b = starting_world(42).unwrap();
+        for _ in 0..100 {
+            a.tick();
+            b.tick();
+        }
+        assert_eq!(a, b);
+
+        let mut c = starting_world(7).unwrap();
+        for _ in 0..100 {
+            c.tick();
+        }
+        assert_ne!(a.powers, c.powers);
+    }
+
+    #[test]
+    fn catch_up_matches_ticking_one_by_one() {
+        let mut a = starting_world(3).unwrap();
+        let mut b = starting_world(3).unwrap();
+        for _ in 0..50 {
+            a.tick();
+        }
+        assert_eq!(b.catch_up(50), 50);
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn consequences_come_due_on_their_tick() {
+        let mut w = starting_world(5).unwrap();
+        let city = w.cities[0].id.clone();
+        w.schedule(
+            3,
+            Effect::Heat {
+                city: city.clone(),
+                amount: 40,
+            },
+            "Brody remembers.",
+        );
+        w.tick();
+        w.tick();
+        assert!(w.ledger.is_empty());
+        w.tick();
+        assert_eq!(w.ledger.len(), 1);
+        assert!(w.cities[0].heat >= 39);
+        assert!(w.scheduled.is_empty());
+    }
+
+    #[test]
+    fn state_color_follows_city_majority_then_home() {
+        let mut w = starting_world(1).unwrap();
+        assert_eq!(w.state_owner("WY").unwrap().id, "horse");
+        for c in w.cities.iter_mut().filter(|c| c.state == "PA") {
+            c.owner = "saints".into();
+        }
+        assert_eq!(w.state_owner("PA").unwrap().id, "saints");
+    }
+
+    const ID: &str = "player-test-0001";
+
+    fn joined() -> World {
+        let mut w = starting_world(9).unwrap();
+        w.join(ID, "Kid", "Moreau", "philly").unwrap();
+        w
+    }
+
+    #[test]
+    fn situation_catalog_is_consistent() {
+        for s in situations() {
+            assert!(!s.title.en.is_empty() && !s.title.fr.is_empty(), "{}", s.id);
+            assert!(!s.body.fr.is_empty() && !s.choices.is_empty(), "{}", s.id);
+            for c in &s.choices {
+                assert!(
+                    !c.result.fr.is_empty() && !c.label.fr.is_empty(),
+                    "{}",
+                    s.id
+                );
+                if let Some(n) = &c.next {
+                    assert!(situation(n).is_some(), "{} points to missing {n}", s.id);
+                }
+            }
+        }
+        assert!(situation("stash").is_some());
+    }
+
+    #[test]
+    fn join_checks_name_and_city() {
+        let mut w = starting_world(1).unwrap();
+        assert_eq!(
+            w.join("short", "A", "", "philly").unwrap_err(),
+            GameError::BadName
+        );
+        assert_eq!(
+            w.join(ID, " ", "", "philly").unwrap_err(),
+            GameError::BadName
+        );
+        assert_eq!(
+            w.join(ID, "Kid", "", "atlantis").unwrap_err(),
+            GameError::UnknownCity
+        );
+        w.join(ID, "Kid", "", "philly").unwrap();
+        w.join(ID, "Someone else", "", "nyc").unwrap();
+        assert_eq!(w.players.len(), 1);
+        assert_eq!(w.player(ID).unwrap().city, "philly");
+    }
+
+    #[test]
+    fn first_night_then_hustle() {
+        let mut w = joined();
+        assert_eq!(
+            w.act(ID, Act::Dice).unwrap_err(),
+            GameError::FirstNightFirst
+        );
+        w.choose(ID, "stash", 2).unwrap();
+        assert_eq!(
+            w.choose(ID, "stash", 0).unwrap_err(),
+            GameError::NotYourSituation
+        );
+        w.choose(ID, "crew", 1).unwrap();
+        w.choose(ID, "brody", 1).unwrap();
+        let p = w.player(ID).unwrap();
+        assert_eq!(p.crew.len(), 2);
+        assert!(p.situation.is_none());
+        assert_eq!(p.ledger.len(), 3);
+        let cash = p.cash;
+        w.act(ID, Act::Dice).unwrap();
+        assert!(w.player(ID).unwrap().cash != cash || w.player(ID).unwrap().respect != 5);
+    }
+
+    #[test]
+    fn hustle_runs_out_and_refills_on_ticks() {
+        let mut w = joined();
+        for (s, c) in [("stash", 0), ("crew", 0), ("brody", 0)] {
+            w.choose(ID, s, c).unwrap();
+        }
+        while w.player(ID).unwrap().hustle > 0 {
+            w.act(ID, Act::LayLow).unwrap();
+        }
+        assert_eq!(w.act(ID, Act::LayLow).unwrap_err(), GameError::NoHustle);
+        w.tick();
+        assert!(w.act(ID, Act::LayLow).is_ok());
+    }
+
+    #[test]
+    fn choices_come_back_later() {
+        let mut w = joined();
+        w.choose(ID, "stash", 0).unwrap();
+        let after_choice = w.player(ID).unwrap().cash;
+        assert_eq!(after_choice, 440);
+        for _ in 0..36 {
+            w.tick();
+        }
+        let p = w.player(ID).unwrap();
+        assert!(
+            p.ledger
+                .iter()
+                .any(|e| e.text.en.contains("Dutch made bail"))
+        );
+    }
+}
