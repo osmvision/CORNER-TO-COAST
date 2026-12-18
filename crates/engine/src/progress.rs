@@ -341,6 +341,7 @@ impl Player {
     }
 
     pub(crate) fn mark_seen(&mut self, tick: u64) {
+        self.losses = 0;
         self.seen = Some(Snapshot {
             tick,
             cash: self.cash,

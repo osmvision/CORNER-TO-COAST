@@ -44,6 +44,48 @@ fn styles(w: &WorldView) -> String {
 }
 
 #[derive(Serialize)]
+struct PinInk<'a> {
+    id: &'a str,
+    ink: &'a str,
+}
+
+fn pins_json(w: &WorldView) -> String {
+    let list: Vec<PinInk> = w
+        .cities
+        .iter()
+        .filter_map(|c| {
+            Some(PinInk {
+                id: &c.id,
+                ink: &w.power(&c.owner)?.ink,
+            })
+        })
+        .collect();
+    serde_json::to_string(&list).unwrap_or_default()
+}
+
+#[derive(Serialize)]
+struct Move<'a> {
+    from: &'a str,
+    to: &'a str,
+    ink: &'a str,
+}
+
+fn moves_json(w: &WorldView) -> String {
+    let list: Vec<Move> = w
+        .intents
+        .iter()
+        .filter_map(|i| {
+            Some(Move {
+                from: &i.from,
+                to: &i.city,
+                ink: &w.power(&i.power)?.ink,
+            })
+        })
+        .collect();
+    serde_json::to_string(&list).unwrap_or_default()
+}
+
+#[derive(Serialize)]
 struct Shape<'a> {
     abbr: &'a str,
     d: &'a str,
@@ -102,7 +144,7 @@ mod js {
             on_pick: &js_sys::Function,
             on_hover: &js_sys::Function,
         ) -> bool;
-        pub fn update(states: &str);
+        pub fn update(states: &str, cities: &str, moves: &str);
         #[wasm_bindgen(js_name = setPlayer)]
         pub fn set_player(city: &str);
         #[wasm_bindgen(js_name = flyToCity)]
@@ -184,11 +226,13 @@ pub fn Map3D(
                     failed.set(true);
                 }
             }
-            js::update(&styles(&w));
+            js::update(&styles(&w), &pins_json(&w), &moves_json(&w));
         }
         #[cfg(not(feature = "hydrate"))]
         let _ = (
             styles(&w),
+            pins_json(&w),
+            moves_json(&w),
             shapes_json(),
             cities_json(&w),
             on_pick,

@@ -1911,6 +1911,71 @@ button.clock {
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
+
+  .moving {
+    margin-top: 6px;
+    padding: 4px 6px;
+    background: var(--red);
+    color: var(--paper);
+    font: 800 0.7rem/1.3 var(--label);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
+.threat {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+  padding: 6px 8px;
+  border: 2px solid var(--ink);
+  background: var(--red);
+  color: var(--paper);
+  font: 700 0.78rem/1.3 var(--label);
+  box-shadow: 3px 3px 0 var(--ink);
+  animation: pop-in 260ms var(--snap) both, throb 1.4s ease-in-out 260ms infinite;
+
+  b {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--paper);
+    color: var(--red-text);
+    font: 900 0.9rem/1 var(--display);
+  }
+}
+
+.wire {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+
+  li {
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(18, 17, 16, 0.25);
+    font: 600 0.92rem/1.3 var(--body);
+    animation: ledger-in 360ms var(--ease-out) both;
+
+    &.took {
+      font: 800 0.95rem/1.3 var(--label);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    &.took::before {
+      content: "■ ";
+      color: var(--red);
+    }
+  }
+}
+
+.wire-quiet {
+  margin: 0 0 16px;
+  font-style: italic;
 }
 
 .logo {

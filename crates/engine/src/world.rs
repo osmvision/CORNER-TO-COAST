@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::player::{Act, Entry, GameError, Player};
 use crate::progress::{Recap, ShiftPreview};
 use crate::rng::{Rng, fnv};
+use crate::turf::{Intent, WorldEvent};
 
 /// Player-facing text in every supported language.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,12 +99,17 @@ pub struct World {
     pub ledger: Vec<LedgerEntry>,
     #[serde(default)]
     pub players: Vec<Player>,
+    #[serde(default)]
+    pub intents: Vec<Intent>,
+    #[serde(default)]
+    pub news: Vec<WorldEvent>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TickReport {
     pub tick: u64,
     pub consequences_fired: usize,
+    pub news: Vec<WorldEvent>,
 }
 
 #[derive(Debug)]
@@ -146,6 +152,8 @@ impl World {
             scheduled: Vec::new(),
             ledger: Vec::new(),
             players: Vec::new(),
+            intents: Vec::new(),
+            news: Vec::new(),
         })
     }
 
@@ -188,6 +196,9 @@ impl World {
             });
         }
 
+        let news = self.resolve_moves(now, &mut rng);
+        self.plan_moves(now, &mut rng);
+
         for p in &mut self.players {
             p.tick(now, &mut rng);
         }
@@ -195,6 +206,7 @@ impl World {
         TickReport {
             tick: now,
             consequences_fired: fired,
+            news,
         }
     }
 

@@ -5,6 +5,7 @@ mod jobs;
 mod player;
 mod progress;
 mod rng;
+mod turf;
 mod world;
 
 pub use board::{Board, Leaderboard, Rank};
@@ -12,13 +13,14 @@ pub use book::{BookSet, Page, book_sets, page, pages};
 pub use calendar::{Era, GameDate, TICKS_PER_WEEK, date_at, era_at, real_day};
 pub use jobs::{JOB_SLOTS, Job, JobKind};
 pub use player::{
-    Act, Choice, CrewMember, Entry, GameError, HUSTLE_MAX, Player, Rung, Situation, Tone, Trait,
-    situation, situations,
+    Act, Choice, CrewMember, Entry, GameError, HUSTLE_MAX, Player, Rung, Situation, Threat,
+    ThreatKind, Tone, Trait, situation, situations,
 };
 pub use progress::{
     Event, EventKind, Perk, Recap, SHIFT_CAP, ShiftPreview, Snapshot, Title, level_for, title,
     titles,
 };
+pub use turf::{Intent, News, WARNING_TICKS, WorldEvent};
 pub use world::{
     City, Consequence, DataError, Effect, LedgerEntry, Pattern, Personality, Power, Text,
     TickReport, World,

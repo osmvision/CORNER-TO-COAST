@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use engine::{Act, Entry, Event, Recap, ShiftPreview, Tone};
+use engine::{Act, Entry, Event, Recap, ShiftPreview, ThreatKind, Tone};
 use leptos::{prelude::*, task::spawn_local};
 
 use crate::cast;
@@ -528,6 +528,20 @@ fn FilePanel(
                     </div>
                 }
             }}
+            {move || {
+                let (threat, city) = me.with(|m| m.as_ref().map(|m| (m.player.threat, m.player.city.clone())))?;
+                let threat = threat?;
+                let l = lang.get();
+                let key = match threat.kind {
+                    ThreatKind::Raid => Key::ThreatRaid,
+                    ThreatKind::Rivals => Key::ThreatRivals,
+                };
+                let text = world.with(|w| {
+                    let n = threat.due.saturating_sub(w.as_ref().map_or(0, |w| w.tick)).max(1);
+                    fill(t(l, key), l, w.as_ref(), &city).replace("{n}", &n.to_string())
+                });
+                Some(view! { <p class="threat"><b>"!"</b>{text}</p> })
+            }}
             <dl class="stats">
                 <div><dt>{tx(Key::Respect)}</dt><dd><Ticker value=respect/></dd></div>
                 <div><dt>{tx(Key::Standing)}</dt><dd><Ticker value=standing/></dd></div>
@@ -676,6 +690,27 @@ fn HoverCard(
         let mine =
             h.kind == "city" && me.with(|m| m.as_ref().is_some_and(|m| m.player.city == h.id));
         let (name, style) = (p.name.clone(), p.style.clone());
+        let l = lang.get();
+        let moves: Vec<String> = w
+            .intents
+            .iter()
+            .filter(|i| {
+                if h.kind == "city" {
+                    i.city == h.id
+                } else {
+                    w.city(&i.city).is_some_and(|c| c.state == state)
+                }
+            })
+            .filter_map(|i| {
+                let who = w.power(&i.power)?;
+                Some(
+                    t(l, Key::MovingIn)
+                        .replace("{power}", l.pick(&who.name))
+                        .replace("{city}", &w.city(&i.city)?.name)
+                        .replace("{n}", &i.due.saturating_sub(w.tick).max(1).to_string()),
+                )
+            })
+            .collect();
         Some(view! {
             <div class="hovercard" style=format!("left: {}px; top: {}px", h.x + 16.0, h.y + 16.0)>
                 <h4>{title}</h4>
@@ -686,6 +721,7 @@ fn HoverCard(
                 <p>{move || format!("{}: {}", t(lang.get(), Key::Boss), p.boss)}</p>
                 <p class="style">{move || lang.get().pick(&style).to_string()}</p>
                 {mine.then(|| view! { <p class="mine">{move || t(lang.get(), Key::YouAreHere)}</p> })}
+                {moves.into_iter().map(|m| view! { <p class="moving">{m}</p> }).collect_view()}
             </div>
         })
     }

@@ -52,7 +52,7 @@ pub fn Stage(
         }
         let h = set_interval_with_handle(
             move || {
-                typed.update(|n| *n += 2);
+                typed.update(|n| *n = n.saturating_add(2));
                 if typed.get_untracked() >= len.get_untracked()
                     && let Some(h) = timer.get_value()
                 {

@@ -85,12 +85,50 @@ function cityWorld(c) {
 }
 
 let ringGeo = null;
+let dashTex = null;
 
 function dispose(obj) {
   obj.traverse((o) => {
     if (o.geometry && o.geometry !== ringGeo) o.geometry.dispose();
     if (o.material) o.material.dispose();
   });
+}
+
+function dashTexture() {
+  if (dashTex) return dashTex;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 4;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, 38, 4);
+  dashTex = new THREE.CanvasTexture(c);
+  dashTex.wrapS = THREE.RepeatWrapping;
+  return dashTex;
+}
+
+function makeArc(from, to, ink) {
+  const a = cityWorld(from).setY(cityWorld(from).y + 10);
+  const b = cityWorld(to).setY(cityWorld(to).y + 6);
+  const len = a.distanceTo(b);
+  const mid = a.clone().lerp(b, 0.5).setY(Math.max(a.y, b.y) + 18 + len * 0.35);
+  const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+  const tex = dashTexture().clone();
+  tex.repeat.set(Math.max(2, len / 9), 1);
+  const mat = new THREE.MeshBasicMaterial({ color: ink, map: tex, transparent: true, alphaTest: 0.5 });
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 2.2, 6, false), mat);
+  const head = new THREE.Mesh(
+    new THREE.ConeGeometry(5.5, 13, 12),
+    new THREE.MeshBasicMaterial({ color: ink }),
+  );
+  head.position.copy(b);
+  head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangent(1).normalize());
+  head.position.addScaledVector(curve.getTangent(1).normalize(), -5);
+  const target = makeRing(new THREE.Color(ink));
+  target.material = target.material.clone();
+  target.position.copy(cityWorld(to)).setY(cityWorld(to).y + 0.9);
+  const group = new THREE.Group();
+  group.add(tube, head, target);
+  return { group, tex, target };
 }
 
 function makeRing(color) {
@@ -153,7 +191,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     m = {
       container, renderer, scene, camera, controls,
       states: new Map(), cities: new Map(), materials: new Map(),
-      pickables: [], labels: [], pulses: [], flight: null,
+      pickables: [], labels: [], pulses: [], moves: [], flight: null, ready: false,
       hovered: null, player: null, onPick, onHover,
     };
 
@@ -177,7 +215,14 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       const bb = geo.boundingBox;
       const center = new THREE.Vector3((bb.min.x + bb.max.x) / 2, 0, (bb.min.z + bb.max.z) / 2);
       const size = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
-      m.states.set(abbr, { mesh, center, size, height: 6, lift: 0 });
+      const flash = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        color: RED, transparent: true, opacity: 0, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      }));
+      flash.visible = false;
+      flash.renderOrder = 2;
+      mesh.add(flash);
+      m.states.set(abbr, { mesh, center, size, height: 6, lift: 0, key: '', flash, hit: 0 });
       m.pickables.push(mesh);
     }
 
@@ -262,14 +307,27 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       const dt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
       const k = 1 - Math.exp(-dt * 9);
 
+      const now = performance.now();
       for (const st of m.states.values()) {
-        st.mesh.scale.y += (st.height - st.mesh.scale.y) * k;
+        const since = (now - st.hit) / 2400;
+        const punch = since < 1 ? Math.sin(since * Math.PI * 3) * (1 - since) * 0.9 : 0;
+        st.mesh.scale.y += (st.height * (1 + punch) - st.mesh.scale.y) * (since < 1 ? 0.5 : k);
         st.mesh.position.y += (st.lift - st.mesh.position.y) * k;
+        st.flash.visible = since < 1;
+        if (st.flash.visible) st.flash.material.opacity = 0.85 * (1 - since);
       }
       for (const c of m.cities.values()) {
         const p = cityWorld(c);
         const st = m.states.get(c.state);
         c.group.position.set(p.x, p.y + (st ? st.mesh.position.y : 0), p.z);
+        const since = (now - (c.hit ?? 0)) / 900;
+        c.head.scale.setScalar(since < 1 ? 1 + Math.sin(since * Math.PI) * 1.4 : 1);
+      }
+      const beat = (now % 1400) / 1400;
+      for (const mv of m.moves) {
+        mv.tex.offset.x = -now / 900;
+        mv.target.scale.setScalar(1.2 + beat * 1.8);
+        mv.target.material.opacity = 0.9 * (1 - beat);
       }
       if (m.player) {
         const c = m.cities.get(m.player.id);
@@ -331,15 +389,43 @@ function setHovered(abbr) {
   if (abbr && m.states.has(abbr)) m.states.get(abbr).lift = 5;
 }
 
-/** states: [{abbr, ink, pattern, h}] */
-export function update(statesJson) {
+/** states: [{abbr, ink, pattern, h}], cities: [{id, ink}], moves: [{from, to, ink}] */
+export function update(statesJson, citiesJson, movesJson) {
   if (!m) return;
+  const now = performance.now();
   for (const s of JSON.parse(statesJson)) {
     const st = m.states.get(s.abbr);
     if (!st) continue;
+    const key = s.ink + s.pattern;
+    if (m.ready && st.key && st.key !== key) st.hit = now;
+    st.key = key;
     st.mesh.material = materialsFor(s.ink, s.pattern);
     st.height = s.h;
   }
+  for (const c of JSON.parse(citiesJson)) {
+    const pin = m.cities.get(c.id);
+    if (!pin) continue;
+    if (m.ready && pin.ink && pin.ink !== c.ink) {
+      pin.hit = now;
+      pulse(c.id, 'Bad');
+    }
+    pin.ink = c.ink;
+    pin.head.material.color.set(c.ink);
+  }
+  const moves = JSON.parse(movesJson);
+  const sig = moves.map((mv) => mv.from + mv.to + mv.ink).join('|');
+  if (sig !== m.moveSig) {
+    m.moveSig = sig;
+    for (const mv of m.moves) { m.scene.remove(mv.group); dispose(mv.group); mv.tex.dispose(); }
+    m.moves = moves
+      .filter((mv) => m.cities.has(mv.from) && m.cities.has(mv.to) && mv.from !== mv.to)
+      .map((mv) => {
+        const arc = makeArc(m.cities.get(mv.from), m.cities.get(mv.to), mv.ink);
+        m.scene.add(arc.group);
+        return arc;
+      });
+  }
+  m.ready = true;
 }
 
 export function setPlayer(cityId) {

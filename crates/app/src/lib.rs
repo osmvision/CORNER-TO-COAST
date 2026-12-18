@@ -7,7 +7,7 @@ mod paper;
 mod rise;
 mod shapes;
 
-use engine::{City, Era, GameDate, Player, Power, Rung, Situation};
+use engine::{City, Era, GameDate, Intent, Player, Power, Rung, Situation, WorldEvent};
 use leptos::prelude::*;
 use leptos_meta::{MetaTags, Stylesheet, Title, provide_meta_context};
 use leptos_router::{
@@ -25,6 +25,9 @@ pub struct WorldView {
     pub cities: Vec<City>,
     /// State abbreviation → id of the power that colors it.
     pub states: Vec<(String, String)>,
+    pub intents: Vec<Intent>,
+    /// Latest turf news, newest last.
+    pub news: Vec<WorldEvent>,
 }
 
 impl WorldView {
@@ -70,6 +73,8 @@ pub fn view_of(w: &engine::World) -> WorldView {
         powers: w.powers.clone(),
         cities: w.cities.clone(),
         states,
+        intents: w.intents.clone(),
+        news: w.news.iter().rev().take(12).rev().cloned().collect(),
     }
 }
 

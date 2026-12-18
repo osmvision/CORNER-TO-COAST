@@ -158,6 +158,24 @@ pub struct Player {
     pub seen: Option<Snapshot>,
     #[serde(default)]
     pub rolls: u64,
+    #[serde(default)]
+    pub threat: Option<Threat>,
+    /// Losses taken since the player last looked; at most one per absence.
+    #[serde(default)]
+    pub losses: u8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ThreatKind {
+    Raid,
+    Rivals,
+}
+
+/// A loss announced ahead: it lands on `due` unless the player deals with it first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Threat {
+    pub kind: ThreatKind,
+    pub due: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -598,33 +616,7 @@ impl Player {
             self.heat = self.heat.saturating_sub(cool);
         }
 
-        let floor = self.raid_floor();
-        if self.heat >= floor && rng.range(1, 100) <= (self.heat as i64 - floor as i64 + 5) {
-            let seized = self.cash * 4 / 10;
-            self.cash -= seized;
-            self.corners = self.corners.saturating_sub(1);
-            self.heat = 35;
-            self.note(
-                tick,
-                tx(
-                    format!("RAID. The gang unit kicked in the stash house. ${seized} seized, one corner lost."),
-                    format!("DESCENTE. La brigade des gangs a enfoncé la planque. {seized} $ saisis, un coin perdu."),
-                ),
-                Tone::Bad,
-            );
-        }
-
-        if self.corners >= 2 && self.respect < self.corners as i32 * 10 && rng.range(1, 100) <= 8 {
-            self.corners -= 1;
-            self.note(
-                tick,
-                tx(
-                    "{power} soldiers took one of your corners while you slept. Respect keeps corners.",
-                    "Des soldats de {power} t'ont pris un coin pendant ton sommeil. Le respect garde les coins.",
-                ),
-                Tone::Bad,
-            );
-        }
+        self.threats(tick, rng);
 
         let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.scheduled)
             .into_iter()
@@ -647,6 +639,96 @@ impl Player {
         self.progress_tick(tick);
     }
 
+    fn outnumbered(&self) -> bool {
+        self.corners >= 2 && self.respect < self.corners as i32 * 10
+    }
+
+    fn threats(&mut self, tick: u64, rng: &mut Rng) {
+        let floor = self.raid_floor();
+        match self.threat {
+            Some(t) if t.due <= tick => {
+                self.threat = None;
+                let spared = self.losses > 0;
+                match t.kind {
+                    ThreatKind::Raid if self.heat + 10 >= floor && !spared => {
+                        let seized = self.cash * 4 / 10;
+                        self.cash -= seized;
+                        self.corners = self.corners.saturating_sub(1);
+                        self.heat = 35;
+                        self.losses += 1;
+                        self.note(
+                            tick,
+                            tx(
+                                format!("RAID. The gang unit kicked in the stash house. ${seized} seized, one corner lost."),
+                                format!("DESCENTE. La brigade des gangs a enfoncé la planque. {seized} $ saisis, un coin perdu."),
+                            ),
+                            Tone::Bad,
+                        );
+                    }
+                    ThreatKind::Raid => self.note(
+                        tick,
+                        tx(
+                            "The gang unit hit the stash house and found it empty. You moved in time.",
+                            "La brigade a enfoncé la planque et l'a trouvée vide. Tu as bougé à temps.",
+                        ),
+                        Tone::Good,
+                    ),
+                    ThreatKind::Rivals if self.outnumbered() && !spared => {
+                        self.corners -= 1;
+                        self.losses += 1;
+                        self.note(
+                            tick,
+                            tx(
+                                "{power} soldiers took one of your corners. Respect keeps corners.",
+                                "Des soldats de {power} t'ont pris un coin. Le respect garde les coins.",
+                            ),
+                            Tone::Bad,
+                        );
+                    }
+                    ThreatKind::Rivals => self.note(
+                        tick,
+                        tx(
+                            "The {power} soldiers looked at your crew and kept walking.",
+                            "Les soldats de {power} ont regardé ton équipe et ont passé leur chemin.",
+                        ),
+                        Tone::Good,
+                    ),
+                }
+            }
+            None if self.heat >= floor
+                && rng.range(1, 100) <= (self.heat as i64 - floor as i64 + 5) =>
+            {
+                self.threat = Some(Threat {
+                    kind: ThreatKind::Raid,
+                    due: tick + 2,
+                });
+                self.note(
+                    tick,
+                    tx(
+                        "Brody, quietly: the gang unit has your address. Lay low, now.",
+                        "Brody, à voix basse : la brigade a ton adresse. Fais-toi oublier, maintenant.",
+                    ),
+                    Tone::Bad,
+                );
+            }
+            None if self.outnumbered() && rng.range(1, 100) <= 8 => {
+                self.threat = Some(Threat {
+                    kind: ThreatKind::Rivals,
+                    due: tick + 3,
+                });
+                self.note(
+                    tick,
+                    tx(
+                        "{power} soldiers keep walking past your corners, counting. Earn respect before they move.",
+                        "Des soldats de {power} passent devant tes coins et comptent. Gagne du respect avant qu'ils bougent.",
+                    ),
+                    Tone::Bad,
+                );
+            }
+            _ => {}
+        }
+    }
+
     fn pick_situation(&self, rng: &mut Rng) -> Option<String> {
         let eligible: Vec<&Situation> = situations()
             .iter()
@@ -666,5 +748,56 @@ impl Player {
             roll -= s.weight;
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::progress::street_player;
+
+    fn run(p: &mut Player, from: u64, ticks: u64) {
+        for t in from..from + ticks {
+            p.tick(t, &mut Rng::for_tick(7, t));
+        }
+    }
+
+    #[test]
+    fn a_raid_is_announced_before_it_lands() {
+        let mut p = street_player();
+        p.corners = 3;
+        p.respect = 100;
+        p.cash = 1_000;
+        p.heat = 100;
+        let mut t = 1;
+        while p.threat.is_none() {
+            assert_eq!(p.corners, 3, "lost a corner without a warning");
+            p.heat = 100;
+            run(&mut p, t, 1);
+            t += 1;
+        }
+        assert_eq!(p.threat.unwrap().kind, ThreatKind::Raid);
+        p.heat = 20;
+        run(&mut p, t, 3);
+        assert_eq!(p.corners, 3, "cooling off in time should dodge the raid");
+    }
+
+    #[test]
+    fn one_loss_per_absence() {
+        let mut p = street_player();
+        p.corners = 6;
+        p.respect = 0;
+        p.cash = 10_000;
+        for t in 1..200 {
+            p.heat = p.heat.max(90);
+            run(&mut p, t, 1);
+        }
+        assert_eq!(p.corners, 5);
+        p.mark_seen(200);
+        for t in 200..400 {
+            p.heat = p.heat.max(90);
+            run(&mut p, t, 1);
+        }
+        assert_eq!(p.corners, 4);
     }
 }
