@@ -1,3 +1,4 @@
+pub mod auth;
 mod cast;
 mod cutin;
 mod game;
@@ -162,6 +163,9 @@ pub async fn get_world() -> Result<WorldView, ServerFnError> {
 
 #[server]
 pub async fn get_me(id: String) -> Result<Option<PlayerView>, ServerFnError> {
+    let Ok(id) = auth::ssr::player_id(id).await else {
+        return Ok(None);
+    };
     with_world(|w| Ok(w.player(&id).map(player_view)))
 }
 
@@ -172,11 +176,13 @@ pub async fn join_game(
     nickname: String,
     city: String,
 ) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
     with_world(|w| w.join(&id, &name, &nickname, &city).map(player_view))
 }
 
 #[server]
 pub async fn hustle(id: String, act: String) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
     let act = engine::Act::parse(&act).ok_or_else(|| ServerFnError::new("unknown action"))?;
     with_world(|w| {
         w.act(&id, act)?;
@@ -190,6 +196,7 @@ pub async fn decide(
     situation: String,
     choice: usize,
 ) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
     with_world(|w| {
         w.choose(&id, &situation, choice)?;
         Ok(player_view(w.player(&id).expect("chose")))
@@ -239,6 +246,7 @@ pub fn Logo(id: String, #[prop(default = 40)] size: u32) -> impl IntoView {
 
 #[server]
 pub async fn claim_shift(id: String) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let day = engine::real_day(now.unwrap_or_default().as_secs());
     with_world(|w| {
@@ -249,6 +257,7 @@ pub async fn claim_shift(id: String) -> Result<PlayerView, ServerFnError> {
 
 #[server]
 pub async fn shift_preview(id: String) -> Result<engine::ShiftPreview, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let day = engine::real_day(now.unwrap_or_default().as_secs());
     with_world(|w| {
@@ -260,6 +269,7 @@ pub async fn shift_preview(id: String) -> Result<engine::ShiftPreview, ServerFnE
 
 #[server]
 pub async fn recap(id: String) -> Result<engine::Recap, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
     with_world(|w| w.recap(&id))
 }
 
@@ -272,5 +282,6 @@ pub async fn leaderboard(
 ) -> Result<engine::Leaderboard, ServerFnError> {
     let board = engine::Board::parse(&board).ok_or_else(|| ServerFnError::new("unknown board"))?;
     let city = Some(city.as_str()).filter(|c| !c.is_empty());
-    with_world(|w| Ok(w.leaderboard(board, city, Some(&id), 20)))
+    let id = auth::ssr::player_id(id).await.ok();
+    with_world(|w| Ok(w.leaderboard(board, city, id.as_deref(), 20)))
 }

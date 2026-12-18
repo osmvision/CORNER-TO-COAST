@@ -1,20 +1,22 @@
 mod store;
 
 use std::{
+    collections::HashMap,
     convert::Infallible,
     net::SocketAddr,
     sync::{Arc, RwLock},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+use app::auth::ssr::{Auth, AuthConfig, PKCE, PROVIDERS, cookie_value, pkce_pair};
 use app::{SharedWorld, shell};
 use axum::{
     Router,
-    extract::Request,
-    http::{HeaderName, HeaderValue, header},
+    extract::{Path, Query, Request},
+    http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::{
-        Response,
+        IntoResponse, Redirect, Response,
         sse::{Event, KeepAlive, Sse},
     },
     routing::get,
@@ -120,15 +122,39 @@ async fn main() {
         }
     });
 
+    let auth: Auth = AuthConfig::from_env().map(Arc::new);
+    if auth.is_none() {
+        println!(
+            "Accounts are off: set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SESSION_SECRET to turn them on."
+        );
+    }
+
     let router = Router::new()
         .route("/healthz", get(|| async { "ok" }))
+        .route(
+            "/auth/callback",
+            get({
+                let auth = auth.clone();
+                move |q, h| auth_callback(auth.clone(), q, h)
+            }),
+        )
+        .route(
+            "/auth/{provider}",
+            get({
+                let auth = auth.clone();
+                move |p| auth_start(auth.clone(), p)
+            }),
+        )
         .route("/live", get(move || live(ticks.clone())))
         .leptos_routes_with_context(
             &options,
             routes,
             {
-                let shared = shared.clone();
-                move || provide_context(shared.clone())
+                let (shared, auth) = (shared.clone(), auth.clone());
+                move || {
+                    provide_context(shared.clone());
+                    provide_context(auth.clone());
+                }
             },
             {
                 let options = options.clone();
@@ -171,6 +197,51 @@ async fn main() {
 
 fn header_layer(name: HeaderName, value: &'static str) -> SetResponseHeaderLayer<HeaderValue> {
     SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value))
+}
+
+async fn auth_start(auth: Auth, Path(provider): Path<String>) -> Response {
+    let Some(cfg) = auth.filter(|_| PROVIDERS.contains(&provider.as_str())) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let (verifier, challenge) = pkce_pair();
+    let mut res = Redirect::to(&cfg.authorize_url(&provider, &challenge)).into_response();
+    append_cookie(&mut res, cfg.cookie(PKCE, &verifier, 600));
+    res
+}
+
+async fn auth_callback(
+    auth: Auth,
+    Query(query): Query<HashMap<String, String>>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(cfg) = auth else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let verifier = headers
+        .get(header::COOKIE)
+        .and_then(|h| h.to_str().ok())
+        .and_then(|h| cookie_value(h, PKCE));
+    let user = match (query.get("code"), verifier) {
+        (Some(code), Some(verifier)) => cfg.exchange(code, verifier).await.ok(),
+        _ => None,
+    };
+    let mut res = Redirect::to(if user.is_some() {
+        "/"
+    } else {
+        "/?signin=failed"
+    })
+    .into_response();
+    append_cookie(&mut res, cfg.cookie(PKCE, "", 0));
+    if let Some(user) = user {
+        append_cookie(&mut res, cfg.session_cookie(&user));
+    }
+    res
+}
+
+fn append_cookie(res: &mut Response, cookie: String) {
+    if let Ok(v) = HeaderValue::from_str(&cookie) {
+        res.headers_mut().append(header::SET_COOKIE, v);
+    }
 }
 
 /// Vendored libraries never change under the same path; game assets may change with a deploy.

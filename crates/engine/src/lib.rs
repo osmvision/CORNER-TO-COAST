@@ -146,6 +146,18 @@ mod tests {
     }
 
     #[test]
+    fn claim_moves_a_character_once() {
+        let mut w = starting_world(7).unwrap();
+        w.join("browser-id-123", "Ray", "", "philly").unwrap();
+        assert!(w.claim("browser-id-123", "u-account-1"));
+        assert!(w.player("browser-id-123").is_none());
+        assert!(w.player("u-account-1").is_some());
+        w.join("browser-id-456", "Lu", "", "philly").unwrap();
+        assert!(!w.claim("browser-id-456", "u-account-1"));
+        assert!(!w.claim("missing-id-000", "u-account-2"));
+    }
+
+    #[test]
     fn join_checks_name_and_city() {
         let mut w = starting_world(1).unwrap();
         assert_eq!(
@@ -157,12 +169,12 @@ mod tests {
             GameError::BadName
         );
         assert_eq!(
-            w.join("bad id with spaces", "Ray", "", "chicago")
+            w.join("bad id with spaces", "Ray", "", "philly")
                 .unwrap_err(),
             GameError::BadName
         );
         assert_eq!(
-            w.join(&"x".repeat(65), "Ray", "", "chicago").unwrap_err(),
+            w.join(&"x".repeat(65), "Ray", "", "philly").unwrap_err(),
             GameError::BadName
         );
         assert_eq!(

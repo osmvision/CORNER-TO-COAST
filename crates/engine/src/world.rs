@@ -213,6 +213,20 @@ impl World {
         }
     }
 
+    /// Gives the character saved under `old` to `new`, unless `new` already has one.
+    pub fn claim(&mut self, old: &str, new: &str) -> bool {
+        if old == new || self.player(new).is_some() || !crate::player::valid_id(new) {
+            return false;
+        }
+        match self.players.iter_mut().find(|p| p.id == old) {
+            Some(p) => {
+                p.id = new.to_owned();
+                true
+            }
+            None => false,
+        }
+    }
+
     pub fn player(&self, id: &str) -> Option<&Player> {
         self.players.iter().find(|p| p.id == id)
     }

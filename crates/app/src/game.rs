@@ -3,6 +3,7 @@ use std::collections::VecDeque;
 use engine::{Act, Entry, Event, News, Recap, ShiftPreview, ThreatKind, Tone, WorldEvent};
 use leptos::{prelude::*, task::spawn_local};
 
+use crate::auth::{Account, SignIn, SignOut, auth_status, claim_local};
 use crate::cast;
 use crate::cutin::{Callout, Intro, LangPick, SituationStage, Ticker};
 use crate::i18n::{self, Key, Lang, t};
@@ -195,6 +196,7 @@ pub fn GameScreen() -> impl IntoView {
     let situation = Memo::new(move |_| me.with(|m| m.as_ref().and_then(|m| m.situation.clone())));
     let pid = RwSignal::new(None::<String>);
     let ready = RwSignal::new(false);
+    let auth = RwSignal::new(Account::default());
     let intro_done = RwSignal::new(false);
     let paper = RwSignal::new(false);
     let join_city = RwSignal::new(None::<String>);
@@ -278,24 +280,31 @@ pub fn GameScreen() -> impl IntoView {
     };
 
     Effect::new(move |_| {
-        let id = stored_player_id();
-        pid.set(id.clone());
-        match id {
-            Some(id) => spawn_local(async move {
-                if let Ok(Some(v)) = get_me(id.clone()).await {
-                    last_seq.set_value(Some(v.player.event_seq));
-                    me.set(Some(v));
-                    if let Ok(r) = recap(id.clone()).await
-                        && !r.is_quiet()
-                    {
-                        away.set(Some(r));
-                    }
-                    refresh_shift(id);
+        spawn_local(async move {
+            let status = auth_status().await.unwrap_or_default();
+            let mut id = stored_player_id();
+            if status.email.is_some() {
+                if let Some(old) = id.clone() {
+                    let _ = claim_local(old).await;
                 }
-                ready.set(true);
-            }),
-            None => ready.set(true),
-        }
+                id = Some(id.unwrap_or_else(new_player_id));
+            }
+            auth.set(status);
+            pid.set(id.clone());
+            if let Some(id) = id
+                && let Ok(Some(v)) = get_me(id.clone()).await
+            {
+                last_seq.set_value(Some(v.player.event_seq));
+                me.set(Some(v));
+                if let Ok(r) = recap(id.clone()).await
+                    && !r.is_quiet()
+                {
+                    away.set(Some(r));
+                }
+                refresh_shift(id);
+            }
+            ready.set(true);
+        });
         #[cfg(feature = "hydrate")]
         browser::on_tick(move || ticks.update(|t| *t += 1));
     });
@@ -525,10 +534,13 @@ pub fn GameScreen() -> impl IntoView {
                     <div class="rightcol">
                         <JobsPanel me lang/>
                         <LedgerPanel me world lang/>
+                        <SignOut auth lang/>
                     </div>
                     <ActionBar me lang on_act/>
                     {move || situation.get().map(|s| view! { <SituationStage s fill=fill_here lang on_choose/> })}
                 }.into_any()
+            } else if intro_done.get() && auth.get().needs_sign_in() {
+                view! { <SignIn lang/> }.into_any()
             } else if intro_done.get() {
                 view! { <JoinPanel world lang join_city on_join on_enter/> }.into_any()
             } else if lang_chosen.get() {

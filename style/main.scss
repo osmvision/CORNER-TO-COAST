@@ -3147,3 +3147,80 @@ button.clock {
     transition: none !important;
   }
 }
+
+.signin-providers {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.9rem 0 0.4rem;
+}
+
+.provider {
+  display: block;
+  padding: 0.7rem 0.9rem;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--ink);
+  font: 800 0.8rem var(--label);
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
+
+  &:hover,
+  &:focus-visible {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--red);
+  }
+}
+
+.signin-or {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.8rem 0 0.2rem;
+  color: var(--ink-2);
+  font: 600 0.72rem var(--label);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+
+  &::before,
+  &::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--ink-2);
+  }
+}
+
+.signin-error {
+  color: var(--red-text);
+  font: 700 0.85rem var(--body);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0.4rem 0.6rem;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  font: 600 0.72rem var(--label);
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  button {
+    border: 0;
+    background: none;
+    color: var(--red-text);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}
