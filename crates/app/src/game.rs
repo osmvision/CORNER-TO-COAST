@@ -540,7 +540,7 @@ pub fn GameScreen() -> impl IntoView {
                     {move || situation.get().map(|s| view! { <SituationStage s fill=fill_here lang on_choose/> })}
                 }.into_any()
             } else if intro_done.get() && auth.get().needs_sign_in() {
-                view! { <SignIn lang/> }.into_any()
+                view! { <SignIn auth lang/> }.into_any()
             } else if intro_done.get() {
                 view! { <JoinPanel world lang join_city on_join on_enter/> }.into_any()
             } else if lang_chosen.get() {

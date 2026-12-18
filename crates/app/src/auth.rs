@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Account {
     pub enabled: bool,
+    /// Email codes need custom SMTP in Supabase, so they stay hidden until AUTH_EMAIL is set.
+    pub email_codes: bool,
     pub email: Option<String>,
 }
 
@@ -21,20 +23,21 @@ pub async fn auth_status() -> Result<Account, ServerFnError> {
     };
     Ok(Account {
         enabled: true,
+        email_codes: cfg.email_codes(),
         email: ssr::session(&cfg).await.map(|u| u.email),
     })
 }
 
 #[server]
 pub async fn send_code(email: String) -> Result<(), ServerFnError> {
-    let cfg = ssr::config().ok_or_else(|| ServerFnError::new("accounts are off"))?;
+    let cfg = ssr::email_config()?;
     let email = ssr::clean_email(&email).ok_or_else(|| ServerFnError::new("bad email"))?;
     cfg.send_code(&email).await.map_err(ServerFnError::new)
 }
 
 #[server]
 pub async fn verify_code(email: String, code: String) -> Result<(), ServerFnError> {
-    let cfg = ssr::config().ok_or_else(|| ServerFnError::new("accounts are off"))?;
+    let cfg = ssr::email_config()?;
     let email = ssr::clean_email(&email).ok_or_else(|| ServerFnError::new("bad email"))?;
     let code: String = code.chars().filter(char::is_ascii_digit).take(10).collect();
     let user = cfg
@@ -74,7 +77,7 @@ fn reload() {
 }
 
 #[component]
-pub fn SignIn(lang: RwSignal<Lang>) -> impl IntoView {
+pub fn SignIn(auth: RwSignal<Account>, lang: RwSignal<Lang>) -> impl IntoView {
     let tx = move |k: Key| move || t(lang.get(), k);
     let email = RwSignal::new(String::new());
     let code = RwSignal::new(String::new());
@@ -117,6 +120,7 @@ pub fn SignIn(lang: RwSignal<Lang>) -> impl IntoView {
                 <a class="provider" href="/auth/google" rel="external">{tx(Key::WithGoogle)}</a>
                 <a class="provider" href="/auth/discord" rel="external">{tx(Key::WithDiscord)}</a>
             </div>
+            <Show when=move || auth.get().email_codes>
             <p class="signin-or"><span>{tx(Key::OrEmail)}</span></p>
             <form on:submit=submit>
                 <label>
@@ -138,6 +142,7 @@ pub fn SignIn(lang: RwSignal<Lang>) -> impl IntoView {
                     {move || t(lang.get(), if sent.get() { Key::VerifyCode } else { Key::SendCode })}
                 </button>
             </form>
+            </Show>
         </section>
     }
 }
@@ -194,6 +199,7 @@ pub mod ssr {
         site: String,
         secret: Vec<u8>,
         secure: bool,
+        email_codes: bool,
         http: reqwest::Client,
     }
 
@@ -228,6 +234,8 @@ pub mod ssr {
                 .to_owned();
             Some(Self {
                 secure: site.starts_with("https://"),
+                email_codes: var("AUTH_EMAIL")
+                    .is_some_and(|v| matches!(v.trim(), "1" | "true" | "on")),
                 http: reqwest::Client::builder()
                     .timeout(Duration::from_secs(10))
                     .build()
@@ -237,6 +245,10 @@ pub mod ssr {
                 site,
                 secret: secret.into_bytes(),
             })
+        }
+
+        pub fn email_codes(&self) -> bool {
+            self.email_codes
         }
 
         pub fn authorize_url(&self, provider: &str, challenge: &str) -> String {
@@ -380,6 +392,12 @@ pub mod ssr {
         use_context::<Auth>().flatten()
     }
 
+    pub fn email_config() -> Result<Arc<AuthConfig>, ServerFnError> {
+        config()
+            .filter(|c| c.email_codes)
+            .ok_or_else(|| ServerFnError::new("email sign-in is off"))
+    }
+
     pub async fn session(cfg: &AuthConfig) -> Option<User> {
         let headers: http::HeaderMap = leptos_axum::extract().await.ok()?;
         cfg.read_session(headers.get(http::header::COOKIE)?.to_str().ok()?)
@@ -416,6 +434,7 @@ pub mod ssr {
                 site: "https://game.example".into(),
                 secret: b"0123456789abcdef0123456789abcdef".to_vec(),
                 secure: true,
+                email_codes: false,
                 http: reqwest::Client::new(),
             }
         }

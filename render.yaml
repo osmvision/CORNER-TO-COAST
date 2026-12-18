@@ -15,5 +15,7 @@ services:
         sync: false
       - key: SESSION_SECRET
         generateValue: true
+      - key: AUTH_EMAIL
+        sync: false
       - key: TICK_SECONDS
         value: "3600"
