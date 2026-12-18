@@ -1,0 +1,23 @@
+name: Feature idea
+description: Suggest a focused improvement to the game.
+title: "[Idea]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would this improve for players?
+      description: Describe the need or player experience behind the idea.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What do you propose?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Extra context
+      description: Add examples, references, or a rough sketch if useful.
