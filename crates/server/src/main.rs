@@ -2,6 +2,7 @@ mod store;
 
 use std::{
     convert::Infallible,
+    net::SocketAddr,
     sync::{Arc, RwLock},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -9,7 +10,13 @@ use std::{
 use app::{SharedWorld, shell};
 use axum::{
     Router,
-    response::sse::{Event, KeepAlive, Sse},
+    extract::Request,
+    http::{HeaderName, HeaderValue, header},
+    middleware::{self, Next},
+    response::{
+        Response,
+        sse::{Event, KeepAlive, Sse},
+    },
     routing::get,
 };
 use futures::{Stream, StreamExt};
@@ -17,6 +24,19 @@ use leptos::prelude::*;
 use leptos_axum::{LeptosRoutes, generate_route_list};
 use tokio::sync::broadcast;
 use tokio_stream::wrappers::BroadcastStream;
+use tower_governor::{
+    GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
+};
+use tower_http::{
+    compression::CompressionLayer, limit::RequestBodyLimitLayer, set_header::SetResponseHeaderLayer,
+};
+
+const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; \
+    style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; \
+    font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+/// Requests bigger than this are refused: every server function takes a few short strings.
+const BODY_LIMIT: usize = 16 * 1024;
 
 #[tokio::main]
 async fn main() {
@@ -83,7 +103,25 @@ async fn main() {
     let addr = options.site_addr;
     let routes = generate_route_list(app::App);
 
+    let governor = Arc::new(
+        GovernorConfigBuilder::default()
+            .key_extractor(SmartIpKeyExtractor)
+            .per_millisecond(50)
+            .burst_size(240)
+            .finish()
+            .expect("rate limit configuration"),
+    );
+    let limiter = governor.limiter().clone();
+    tokio::spawn(async move {
+        let mut every = tokio::time::interval(Duration::from_secs(60));
+        loop {
+            every.tick().await;
+            limiter.retain_recent();
+        }
+    });
+
     let router = Router::new()
+        .route("/healthz", get(|| async { "ok" }))
         .route("/live", get(move || live(ticks.clone())))
         .leptos_routes_with_context(
             &options,
@@ -98,15 +136,62 @@ async fn main() {
             },
         )
         .fallback(leptos_axum::file_and_error_handler(shell))
-        .with_state(options);
+        .with_state(options)
+        .layer(middleware::from_fn(cache_control))
+        .layer(header_layer(header::CONTENT_SECURITY_POLICY, CSP))
+        .layer(header_layer(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
+        .layer(header_layer(header::X_FRAME_OPTIONS, "DENY"))
+        .layer(header_layer(
+            header::REFERRER_POLICY,
+            "strict-origin-when-cross-origin",
+        ))
+        .layer(header_layer(
+            header::STRICT_TRANSPORT_SECURITY,
+            "max-age=31536000; includeSubDomains",
+        ))
+        .layer(header_layer(
+            HeaderName::from_static("permissions-policy"),
+            "camera=(), microphone=(), geolocation=(), payment=()",
+        ))
+        .layer(CompressionLayer::new())
+        .layer(RequestBodyLimitLayer::new(BODY_LIMIT))
+        .layer(GovernorLayer::new(governor));
 
     let listener = tokio::net::TcpListener::bind(&addr)
         .await
         .expect("cannot bind the address");
     eprintln!("The Daily Ledger is on the stands at http://{addr} (a tick every {tick_every}s)");
-    axum::serve(listener, router.into_make_service())
-        .await
-        .expect("server error");
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .expect("server error");
+}
+
+fn header_layer(name: HeaderName, value: &'static str) -> SetResponseHeaderLayer<HeaderValue> {
+    SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value))
+}
+
+/// Vendored libraries never change under the same path; game assets may change with a deploy.
+async fn cache_control(req: Request, next: Next) -> Response {
+    let path = req.uri().path().to_owned();
+    let mut res = next.run(req).await;
+    let policy = if path.starts_with("/vendor/") {
+        "public, max-age=2592000, immutable"
+    } else if ["/pkg/", "/js/", "/logos/", "/cast/", "/fonts/"]
+        .iter()
+        .any(|p| path.starts_with(p))
+    {
+        "public, max-age=3600"
+    } else {
+        return res;
+    };
+    if res.status().is_success() {
+        res.headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static(policy));
+    }
+    res
 }
 
 async fn run_ticks(

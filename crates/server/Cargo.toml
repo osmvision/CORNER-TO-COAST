@@ -16,3 +16,5 @@ tokio-stream = { version = "0.1", features = ["sync"] }
 futures = "0.3"
 dotenvy = "0.15"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "migrate", "macros", "json"] }
+tower-http = { version = "0.7.1", features = ["compression-br", "compression-gzip", "set-header", "limit"] }
+tower_governor = "0.8.0"

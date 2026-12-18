@@ -14,7 +14,7 @@ pub use calendar::{Era, GameDate, TICKS_PER_WEEK, date_at, era_at, real_day};
 pub use jobs::{JOB_SLOTS, Job, JobKind};
 pub use player::{
     Act, Choice, CrewMember, Entry, GameError, HUSTLE_MAX, Player, Rung, Situation, Threat,
-    ThreatKind, Tone, Trait, situation, situations,
+    ThreatKind, Tone, Trait, situation, situations, valid_id,
 };
 pub use progress::{
     Event, EventKind, Perk, Recap, SHIFT_CAP, ShiftPreview, Snapshot, Title, level_for, title,
@@ -22,8 +22,8 @@ pub use progress::{
 };
 pub use turf::{Intent, News, WARNING_TICKS, WorldEvent};
 pub use world::{
-    City, Consequence, DataError, Effect, LedgerEntry, Pattern, Personality, Power, Text,
-    TickReport, World,
+    City, Consequence, DataError, Effect, LedgerEntry, MAX_PLAYERS, Pattern, Personality, Power,
+    Text, TickReport, World, state_owner,
 };
 
 pub const POWERS_RON: &str = include_str!("../../../data/factions.ron");
@@ -154,6 +154,15 @@ mod tests {
         );
         assert_eq!(
             w.join(ID, " ", "", "philly").unwrap_err(),
+            GameError::BadName
+        );
+        assert_eq!(
+            w.join("bad id with spaces", "Ray", "", "chicago")
+                .unwrap_err(),
+            GameError::BadName
+        );
+        assert_eq!(
+            w.join(&"x".repeat(65), "Ray", "", "chicago").unwrap_err(),
             GameError::BadName
         );
         assert_eq!(

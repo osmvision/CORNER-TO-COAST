@@ -226,6 +226,12 @@ pub enum GameError {
     FirstNightFirst,
     NoHustle,
     AlreadyClaimed,
+    WorldFull,
+}
+
+/// Player ids come from the browser: 8 to 64 letters, digits or dashes.
+pub fn valid_id(id: &str) -> bool {
+    (8..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
 impl std::fmt::Display for GameError {

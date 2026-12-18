@@ -53,6 +53,9 @@ pub struct Power {
     pub cash: i64,
 }
 
+/// A ceiling on sign-ups, so a flood of fake joins cannot exhaust memory or storage.
+pub const MAX_PLAYERS: usize = 50_000;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct City {
     pub id: String,
@@ -234,8 +237,11 @@ impl World {
         }
         let (name, nickname) = (name.trim(), nickname.trim());
         let valid = |s: &str, min: usize| (min..=24).contains(&s.chars().count());
-        if id.len() < 8 || !valid(name, 1) || !valid(nickname, 0) {
+        if !crate::player::valid_id(id) || !valid(name, 1) || !valid(nickname, 0) {
             return Err(GameError::BadName);
+        }
+        if self.players.len() >= MAX_PLAYERS {
+            return Err(GameError::WorldFull);
         }
         if !self.cities.iter().any(|c| c.id == city) {
             return Err(GameError::UnknownCity);
@@ -321,29 +327,30 @@ impl World {
 
     /// The power that colors a state: whoever owns most of its cities, else the state's home power.
     pub fn state_owner(&self, state: &str) -> Option<&Power> {
-        let mut counts: HashMap<&str, usize> = HashMap::new();
-        for c in self.cities.iter().filter(|c| c.state == state) {
-            *counts.entry(c.owner.as_str()).or_default() += 1;
-        }
-        let home = self
-            .powers
-            .iter()
-            .find(|p| p.home_states.iter().any(|s| s == state));
-        let best = counts.values().copied().max();
-        match best {
-            Some(max) => {
-                if let Some(h) = home.filter(|h| counts.get(h.id.as_str()) == Some(&max)) {
-                    return Some(h);
-                }
-                let mut leaders: Vec<&str> = counts
-                    .iter()
-                    .filter(|(_, n)| **n == max)
-                    .map(|(id, _)| *id)
-                    .collect();
-                leaders.sort();
-                self.power(leaders[0])
-            }
-            None => home,
-        }
+        state_owner(&self.powers, &self.cities, state)
     }
+}
+
+/// The power that colors a state: whoever owns most of its cities, else the state's home power.
+pub fn state_owner<'a>(powers: &'a [Power], cities: &[City], state: &str) -> Option<&'a Power> {
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for c in cities.iter().filter(|c| c.state == state) {
+        *counts.entry(c.owner.as_str()).or_default() += 1;
+    }
+    let home = powers
+        .iter()
+        .find(|p| p.home_states.iter().any(|s| s == state));
+    let Some(max) = counts.values().copied().max() else {
+        return home;
+    };
+    if let Some(h) = home.filter(|h| counts.get(h.id.as_str()) == Some(&max)) {
+        return Some(h);
+    }
+    let mut leaders: Vec<&str> = counts
+        .iter()
+        .filter(|(_, n)| **n == max)
+        .map(|(id, _)| *id)
+        .collect();
+    leaders.sort();
+    powers.iter().find(|p| p.id == leaders[0])
 }
