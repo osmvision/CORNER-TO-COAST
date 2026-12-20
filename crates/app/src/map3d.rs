@@ -260,6 +260,28 @@ pub fn dive_json(
     .ok()
 }
 
+/// Required credit for the relief (Copernicus DEM licence) and the borders.
+pub const ATLAS_CREDIT: &str = "Relief: Copernicus DEM GLO-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Borders: Natural Earth.";
+
+#[derive(Serialize)]
+struct WorldLabels<'a> {
+    lang: &'a str,
+    us: &'a str,
+    playable: &'a str,
+    soon: &'a str,
+}
+
+/// What the world view writes on the sheet.
+pub fn world_json(lang: Lang) -> String {
+    serde_json::to_string(&WorldLabels {
+        lang: if lang == Lang::Fr { "fr" } else { "en" },
+        us: lang.of("United States", "États-Unis"),
+        playable: lang.of("Your campaign", "Ta campagne"),
+        soon: lang.of("Coming soon", "Bientôt"),
+    })
+    .unwrap_or_default()
+}
+
 /// What the map shows on top of the same table: who holds what, where the danger is, or where the money is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum MapMode {
@@ -409,6 +431,12 @@ mod js {
         pub fn headline(city: &str, text: &str, tone: &str);
         #[wasm_bindgen(js_name = setMode)]
         pub fn set_mode(mode: &str, extras: &str);
+        #[wasm_bindgen(js_name = enterWorld)]
+        pub fn enter_world(json: &str);
+        #[wasm_bindgen(js_name = leaveWorld)]
+        pub fn leave_world();
+        #[wasm_bindgen(js_name = selectCountry)]
+        pub fn select_country(id: &str);
     }
 }
 
@@ -464,6 +492,25 @@ pub mod fx {
         super::js::headline(city, text, &format!("{tone:?}"));
         #[cfg(not(feature = "hydrate"))]
         let _ = (city, text, tone);
+    }
+
+    pub fn enter_world(json: &str) {
+        #[cfg(feature = "hydrate")]
+        super::js::enter_world(json);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = json;
+    }
+
+    pub fn leave_world() {
+        #[cfg(feature = "hydrate")]
+        super::js::leave_world();
+    }
+
+    pub fn select_country(id: &str) {
+        #[cfg(feature = "hydrate")]
+        super::js::select_country(id);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = id;
     }
 
     pub fn set_mode(mode: super::MapMode, extras: &str) {

@@ -242,6 +242,8 @@ pub fn GameScreen() -> impl IntoView {
     let place = RwSignal::new(None::<String>);
     let sheet = RwSignal::new(None::<String>);
     let mode = RwSignal::new(MapMode::default());
+    let in_world = RwSignal::new(false);
+    let country = RwSignal::new(None::<(String, String)>);
     let ticks = RwSignal::new(0u64);
     let toast = RwSignal::new(None::<Toast>);
     let toasts = StoredValue::new(0u64);
@@ -417,6 +419,22 @@ pub fn GameScreen() -> impl IntoView {
         }
         "place" => place.set(Some(id)),
         "corner" => sheet.set(Some(id)),
+        "world" => {
+            in_world.set(id == "on");
+            country.set(None);
+        }
+        // "ID|Name" from the atlas, or "" for the sea.
+        "country" => match id.split_once('|') {
+            Some(("USA", _)) => fx::leave_world(),
+            Some((code, name)) => {
+                fx::select_country(code);
+                country.set(Some((code.to_string(), name.to_string())));
+            }
+            None => {
+                fx::select_country("");
+                country.set(None);
+            }
+        },
         _ => {}
     });
 
@@ -486,6 +504,11 @@ pub fn GameScreen() -> impl IntoView {
         }
         if sheet.get_untracked().is_some() {
             sheet.set(None);
+        } else if country.get_untracked().is_some() {
+            fx::select_country("");
+            country.set(None);
+        } else if in_world.get_untracked() {
+            fx::leave_world();
         } else if place.get_untracked().is_some() {
             place.set(None);
         } else if dive.get_untracked().is_some() {
@@ -665,11 +688,12 @@ pub fn GameScreen() -> impl IntoView {
     });
 
     view! {
-        <div class="game" class:diving=move || dive.with(Option::is_some)>
+        <div class="game" class:diving=move || dive.with(Option::is_some) class:in-world=move || in_world.get()>
             <Transition>
             <Map3D world=shown animate lang on_pick hover mounted/>
             <PressStrip press world lang/>
-            <TopBar world lang paper/>
+            <TopBar world lang paper in_world/>
+            <WorldCard in_world country lang/>
             {move || ready.get().then(|| if joined.get() {
                 view! {
                     <FilePanel me world lang preview on_claim on_enter/>
@@ -724,6 +748,47 @@ pub fn GameScreen() -> impl IntoView {
     }
 }
 
+/// The world view's card: what the world is for now, and the country under the finger.
+#[component]
+fn WorldCard(
+    in_world: RwSignal<bool>,
+    country: RwSignal<Option<(String, String)>>,
+    lang: RwSignal<Lang>,
+) -> impl IntoView {
+    move || {
+        if !in_world.get() {
+            return None;
+        }
+        let l = lang.get();
+        let (title, body) = match country.get() {
+            Some((_, name)) => (
+                name,
+                l.of(
+                    "Coming soon. A later chapter of the campaign: your story starts in America.",
+                    "Bientôt. Un prochain chapitre de la campagne : ton histoire commence en Amérique.",
+                ),
+            ),
+            None => (
+                l.of("The world", "Le monde").to_string(),
+                l.of(
+                    "Only America can be played for now. Every other country is a chapter still to come. Tap one to see it.",
+                    "Seule l'Amérique se joue pour l'instant. Chaque autre pays est un chapitre à venir. Touche-en un pour le voir.",
+                ),
+            ),
+        };
+        Some(view! {
+            <aside class="world-card" aria-live="polite">
+                <h2>{title}</h2>
+                <p>{body}</p>
+                <button class="primary" on:click=move |_| fx::leave_world()>
+                    {l.of("Back to America", "Retour en Amérique")}
+                </button>
+                <small class="world-credit">{map3d::ATLAS_CREDIT}</small>
+            </aside>
+        })
+    }
+}
+
 #[component]
 fn DiveBar(
     dive: RwSignal<Option<String>>,
@@ -770,7 +835,22 @@ fn TopBar(
     world: Signal<Option<WorldView>>,
     lang: RwSignal<Lang>,
     paper: RwSignal<bool>,
+    in_world: RwSignal<bool>,
 ) -> impl IntoView {
+    let country_view = move |_| {
+        if in_world.get_untracked() {
+            fx::leave_world();
+        } else {
+            fx::reset_view();
+        }
+    };
+    let world_view = move |_| {
+        if in_world.get_untracked() {
+            fx::leave_world();
+        } else {
+            fx::enter_world(&map3d::world_json(lang.get_untracked()));
+        }
+    };
     view! {
         <header class="topbar">
             <span class="brand">"The Daily Ledger"</span>
@@ -784,7 +864,10 @@ fn TopBar(
                 })}
             </div>
             <nav class="topnav">
-                <button on:click=move |_| fx::reset_view()>{move || t(lang.get(), Key::WholeCountry)}</button>
+                <button on:click=world_view aria-pressed=move || in_world.get().to_string()>
+                    {move || lang.get().of("The world", "Le monde")}
+                </button>
+                <button on:click=country_view>{move || t(lang.get(), Key::WholeCountry)}</button>
                 <button on:click=move |_| paper.update(|p| *p = !*p)>{move || t(lang.get(), Key::Paper)}</button>
                 <button on:click=move |_| lang.update(|l| *l = if *l == Lang::En { Lang::Fr } else { Lang::En })>
                     {move || t(lang.get(), Key::SwitchLang)}

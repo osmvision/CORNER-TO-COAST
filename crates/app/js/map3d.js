@@ -6,6 +6,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { makeTurf, MAP_W, MAP_H } from '/js/turf.js';
 import { buildCity } from '/js/dive.js';
+import { buildAtlas } from '/js/atlas.js';
 
 const PAPER = 0xf6f1e3;
 const RED = 0xe0261d;
@@ -471,7 +472,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       return ray.intersectObjects(m.pickables, false)[0]?.object.userData ?? null;
     };
     renderer.domElement.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse' || m.dive) return;
+      if (e.pointerType !== 'mouse' || m.dive || m.world) return;
       const h = hit(e);
       setHovered(h ? h.kind === 'city' ? m.cities.get(h.id).state : h.id : null);
       for (const c of m.cities.values()) c.hover = h?.kind === 'city' && h.id === c.id;
@@ -484,7 +485,11 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     });
     renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
     renderer.domElement.addEventListener('pointerup', (e) => {
-      if (m.dive || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+      if (m.world?.shown && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) <= 6) {
+        pickWorld(e);
+        return;
+      }
+      if (m.dive || m.world || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
       const h = hit(e);
       if (!h) return;
       if (h.kind === 'state') {
@@ -507,9 +512,10 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       camera.updateProjectionMatrix();
       m.size.set(w, h);
       for (const mat of m.lineMats) mat.resolution.set(w, h);
-      if (m.dive) {
-        m.dive.camera.aspect = w / h;
-        m.dive.camera.updateProjectionMatrix();
+      for (const v of [m.dive, m.world]) {
+        if (!v) continue;
+        v.camera.aspect = w / h;
+        v.camera.updateProjectionMatrix();
       }
     };
     new ResizeObserver(resize).observe(container);
@@ -526,6 +532,10 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       const now = performance.now();
       if (m.dive?.shown) {
         drawDive(now, dt);
+        return;
+      }
+      if (m.world?.shown) {
+        drawWorld(now);
         return;
       }
 
@@ -877,7 +887,7 @@ function wipe(cover, title, kicker) {
 
 /** data: see dive.js. Flies in, wipes to the city at night. */
 export async function enterCity(json) {
-  if (!m || m.dive) return;
+  if (!m || m.dive || m.world) return;
   const data = JSON.parse(json);
   const pin = m.cities.get(data.id);
   m.focus = null;
@@ -1088,4 +1098,151 @@ function applyMode() {
     }
   }
   m.dive?.city?.setMode?.(mode);
+}
+
+/**
+ * The world above America. labels: {lang, us, playable, soon}.
+ * Picks come back as onPick('country', 'ID|Name') and onPick('world', 'on' | '').
+ */
+export async function enterWorld(json) {
+  if (!m || m.world) return;
+  if (m.dive) await leaveCity();
+  const labels = JSON.parse(json);
+  const small = Math.min(m.container.clientWidth, m.container.clientHeight) < 700;
+  m.world = { shown: false, camera: null, controls: null, atlas: null, labels, tags: [], flight: null };
+  m.enter.style.display = 'none';
+  m.enterAt = null;
+  m.wipeAt = null;
+  m.focus = null;
+  const [atlas] = await Promise.all([buildAtlas({ lang: labels.lang, small }), wipe(true)]);
+  if (!m.world) { atlas.dispose(); return; }
+  const camera = new THREE.PerspectiveCamera(36, m.camera.aspect, 1, 9000);
+  const narrow = Math.min(Math.max(1 / m.camera.aspect, 1), 2.2);
+  const home = atlas.centre('USA') ?? { pos: new THREE.Vector3(-540, 0, -200), size: 300 };
+  // A wide screen sees America and the Atlantic; a phone starts on America and pans out.
+  const target = home.pos.clone().setY(0).add(new THREE.Vector3(narrow > 1.2 ? 60 : 240, 0, 60));
+  camera.position.copy(target).add(new THREE.Vector3(0, 900, 560).multiplyScalar(Math.min(narrow, 1.5)));
+  const controls = new OrbitControls(camera, m.renderer.domElement);
+  controls.target.copy(target);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.minDistance = 160;
+  controls.maxDistance = 2600 * narrow;
+  controls.minPolarAngle = 0.1;
+  controls.maxPolarAngle = 1.05;
+  controls.minAzimuthAngle = -0.5;
+  controls.maxAzimuthAngle = 0.5;
+  controls.screenSpacePanning = false;
+  controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  controls.addEventListener('change', () => {
+    const t = controls.target;
+    const x = THREE.MathUtils.clamp(t.x, -1000, 1000);
+    const z = THREE.MathUtils.clamp(t.z, -420, 420);
+    if (x !== t.x || z !== t.z) {
+      camera.position.x += x - t.x;
+      camera.position.z += z - t.z;
+      t.set(x, t.y, z);
+    }
+  });
+  Object.assign(m.world, { camera, controls, atlas });
+
+  const tag = (cls, text, pos) => {
+    const el = document.createElement('div');
+    el.className = 'world-tag ' + cls;
+    el.innerHTML = text;
+    m.container.appendChild(el);
+    const t = { el, pos };
+    m.world.tags.push(t);
+    return t;
+  };
+  tag('playable', `<b>${labels.us}</b><span>${labels.playable}</span>`, home.pos.clone());
+  m.world.pickTag = tag('soon', '', new THREE.Vector3());
+  m.world.pickTag.el.style.display = 'none';
+
+  m.controls.enabled = false;
+  controls.enabled = true;
+  m.world.shown = true;
+  m.container.classList.add('in-world');
+  m.onPick('world', 'on');
+  await wipe(false);
+  m.wipe.style.display = 'none';
+}
+
+export async function leaveWorld() {
+  if (!m?.world?.shown) return;
+  const w = m.world;
+  await wipe(true);
+  for (const t of w.tags) t.el.remove();
+  w.controls.dispose();
+  w.atlas.dispose();
+  m.world = null;
+  m.controls.enabled = true;
+  m.container.classList.remove('in-world');
+  m.onPick('world', '');
+  await wipe(false);
+  m.wipe.style.display = 'none';
+}
+
+/** Highlights a country on the sheet, or clears the highlight with ''. */
+export function selectCountry(id) {
+  const w = m?.world;
+  if (!w?.atlas) return;
+  w.atlas.select(id || null);
+  const c = id && id !== 'USA' ? w.atlas.countries.find((x) => x.id === id) : null;
+  const t = w.pickTag;
+  if (!c) { t.el.style.display = 'none'; return; }
+  const at = w.atlas.centre(id);
+  t.pos.copy(at.pos);
+  t.el.innerHTML = '';
+  const b = document.createElement('b');
+  b.textContent = w.atlas.name(c);
+  const s = document.createElement('span');
+  s.textContent = w.labels.soon;
+  t.el.append(b, s);
+  t.el.style.display = 'flex';
+  const d = Math.max(at.size, 120) * 1.6 + 260;
+  const target = at.pos.clone().setY(0);
+  w.flight = {
+    from: { pos: w.camera.position.clone(), target: w.controls.target.clone() },
+    to: { pos: target.clone().add(new THREE.Vector3(0, d * 0.9, d * 0.75)), target },
+    start: performance.now(),
+    ms: reduced() ? 1 : 900,
+  };
+}
+
+function pickWorld(e) {
+  const w = m.world;
+  const r = m.renderer.domElement.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(ndc, w.camera);
+  const hit = ray.intersectObject(w.atlas.mesh, false)[0];
+  const c = hit?.uv ? w.atlas.pick(hit.uv) : null;
+  m.onPick('country', c ? `${c.id}|${w.atlas.name(c)}` : '');
+}
+
+function drawWorld(now) {
+  const w = m.world;
+  if (w.flight) {
+    const f = w.flight;
+    const t = easeOut((now - f.start) / f.ms);
+    w.camera.position.lerpVectors(f.from.pos, f.to.pos, t);
+    w.controls.target.lerpVectors(f.from.target, f.to.target, t);
+    if (t >= 1) w.flight = null;
+  }
+  w.controls.update();
+  const cw = m.container.clientWidth;
+  const ch = m.container.clientHeight;
+  const v = new THREE.Vector3();
+  for (const t of w.tags) {
+    if (t.el.style.display === 'none' && t === w.pickTag) continue;
+    v.copy(t.pos).project(w.camera);
+    const show = v.z < 1;
+    t.el.style.visibility = show ? 'visible' : 'hidden';
+    if (show) {
+      t.el.style.transform = `translate(${Math.round((v.x * 0.5 + 0.5) * cw)}px, ${Math.round((-v.y * 0.5 + 0.5) * ch)}px) translate(-50%, -100%)`;
+    }
+  }
+  m.renderer.render(w.atlas.scene, w.camera);
 }
