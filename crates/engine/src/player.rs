@@ -166,6 +166,9 @@ pub struct Player {
     pub best_streak: u32,
     #[serde(default)]
     pub shift_day: u32,
+    /// Banked nights: ending the day spends one. See `night.rs`.
+    #[serde(default = "crate::night::first_bank")]
+    pub nights: u8,
     #[serde(default)]
     pub pages: Vec<u8>,
     #[serde(default)]
@@ -270,6 +273,7 @@ pub enum GameError {
     CannotTake,
     CannotAfford,
     CannotSpend,
+    NoNight,
 }
 
 /// Player ids come from the browser: 8 to 64 letters, digits or dashes.
@@ -357,6 +361,7 @@ impl Player {
             situation: Some("stash".into()),
             joined: tick,
             last_situation: tick,
+            nights: crate::night::first_bank(),
             ..Player::default()
         }
     }
@@ -662,6 +667,7 @@ impl Player {
     pub fn tick(&mut self, tick: u64, rng: &mut Rng) {
         self.ensure_hood();
         self.hustle = (self.hustle + 1).min(self.hustle_max());
+        self.bank_night(tick);
         if tick.is_multiple_of(2) {
             let cool = 1 + self.perks(Perk::CoolHead) as u8;
             self.heat = self.heat.saturating_sub(cool);

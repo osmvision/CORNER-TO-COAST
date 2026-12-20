@@ -325,6 +325,15 @@ impl World {
         Ok(entry)
     }
 
+    /// Ends the player's day: a banked night for a full crew in the morning.
+    pub fn end_day(&mut self, id: &str) -> Result<Entry, GameError> {
+        let tick = self.tick;
+        let p = self.player_mut(id)?;
+        let entry = p.end_day(tick)?;
+        p.mark_seen(tick);
+        Ok(entry)
+    }
+
     /// Spends cash on a corner, the crew or the Law.
     pub fn spend(
         &mut self,

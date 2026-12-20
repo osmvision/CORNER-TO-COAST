@@ -5,6 +5,7 @@ mod hood;
 mod identity;
 mod jobs;
 mod money;
+mod night;
 mod player;
 mod progress;
 mod rng;
@@ -22,6 +23,7 @@ pub use hood::{
 pub use identity::{Background, Gender, Identity, PORTRAITS, Temperament, gendered};
 pub use jobs::{JOB_SLOTS, Job, JobKind};
 pub use money::{DOCTOR_COST, FRONT_COST, LAWYER_COST, SAFEHOUSE_COST, SCOUT_COST, Spend};
+pub use night::{NIGHT_EVERY, NIGHTS_MAX};
 pub use player::{
     Act, Choice, CrewMember, Entry, GameError, HUSTLE_MAX, Player, RAID_DOOR, RIVALS_DOOR, Rung,
     Situation, Threat, ThreatKind, Tone, Trait, situation, situations, valid_id,
