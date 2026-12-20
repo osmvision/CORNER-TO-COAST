@@ -19,7 +19,7 @@
         reward: (en: "+1 maximum hustle.", fr: "+1 d'énergie maximum.")),
     (rep: 800, perk: Some(CornerIncome),
         name: (en: "Shot Caller", fr: "[Meneur|Meneuse|Meneur·euse]"),
-        reward: (en: "Every corner earns $5 more each hour.", fr: "Chaque coin rapporte 5 $ de plus par heure.")),
+        reward: (en: "Every corner pays 10% more each week.", fr: "Chaque coin rapporte 10 % de plus par semaine.")),
     (rep: 1200, perk: Some(CoolHead),
         name: (en: "Street Boss", fr: "Caïd"),
         reward: (en: "Heat cools twice as fast.", fr: "La pression retombe deux fois plus vite.")),

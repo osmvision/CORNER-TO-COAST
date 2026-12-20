@@ -325,6 +325,20 @@ impl World {
         Ok(entry)
     }
 
+    /// Spends cash on a corner, the crew or the Law.
+    pub fn spend(
+        &mut self,
+        id: &str,
+        what: crate::money::Spend,
+        corner: &str,
+    ) -> Result<Entry, GameError> {
+        let tick = self.tick;
+        let p = self.player_mut(id)?;
+        let entry = p.spend(tick, what, corner)?;
+        p.mark_seen(tick);
+        Ok(entry)
+    }
+
     /// Brings older saves up to date: every player gets their named corners.
     pub fn upgrade(&mut self) {
         for p in &mut self.players {

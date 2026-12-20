@@ -188,8 +188,9 @@ impl Player {
     }
 
     /// Per corner, per tick.
-    pub fn corner_income(&self) -> i64 {
-        30 + 5 * self.perks(Perk::CornerIncome) as i64
+    /// Percent added to every corner's weekly take.
+    pub fn take_bonus(&self) -> i64 {
+        10 * self.perks(Perk::CornerIncome) as i64
     }
 
     pub(crate) fn raid_floor(&self) -> u8 {
@@ -464,15 +465,15 @@ mod tests {
         let mut p = street_player();
         p.corners = 1;
         assert_eq!(
-            (p.recruit_cost(), p.crew_room(), p.corner_income()),
-            (60, 4, 30)
+            (p.recruit_cost(), p.crew_room(), p.take_bonus()),
+            (60, 4, 0)
         );
         p.rep = titles()[2].rep;
         assert_eq!(p.recruit_cost(), 45);
         p.rep = titles()[4].rep;
         assert_eq!(p.crew_room(), 6);
         p.rep = titles()[6].rep;
-        assert_eq!(p.corner_income(), 35);
+        assert_eq!(p.take_bonus(), 10);
         p.rep = titles()[11].rep;
         assert_eq!(p.hustle_max(), HUSTLE_MAX + 4);
         assert_eq!(p.raid_floor(), 80);
@@ -550,15 +551,19 @@ mod tests {
         p.respect = 100;
         w.recap(id).unwrap();
 
-        for _ in 0..10 {
+        // A full week, so the corners pay their take.
+        for _ in 0..crate::calendar::TICKS_PER_WEEK {
             w.tick();
         }
         let p = w.player(id).unwrap();
         let (cash, seen_cash, hustle) = (p.cash, p.seen.as_ref().unwrap().cash, p.hustle);
         let r = w.recap(id).unwrap();
-        assert_eq!(r.ticks, 10);
+        assert_eq!(r.ticks, crate::calendar::TICKS_PER_WEEK);
         assert_eq!(r.cash, cash - seen_cash);
-        assert!(r.cash >= 10 * 2 * 30);
+        assert!(
+            r.cash >= 90 + 120,
+            "the stoop and Kim's Grocery paid their take"
+        );
         assert_eq!(r.hustle, hustle);
         assert!(!r.is_quiet());
 

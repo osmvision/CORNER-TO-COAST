@@ -256,6 +256,22 @@ pub async fn take_corner(
     })
 }
 
+/// Spends cash on a named corner (`Scout`, `Front`, `Safehouse`) or on the crew and the Law
+/// (`Lawyer`, `Doctor`, with an empty corner).
+#[server]
+pub async fn spend_money(
+    id: String,
+    what: String,
+    corner: String,
+) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    let what = engine::Spend::parse(&what).ok_or_else(|| ServerFnError::new("unknown spend"))?;
+    with_world(|w| {
+        w.spend(&id, what, &corner)?;
+        Ok(player_view(w.player(&id).expect("spent")))
+    })
+}
+
 const IMPORT_MAP: &str = r#"{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}"#;
 
 pub fn shell(options: LeptosOptions) -> impl IntoView {

@@ -200,7 +200,7 @@ mod tests {
         let mut bare = p.clone();
         bare.pages.clear();
         assert_eq!(p.hustle_max(), bare.hustle_max() + 1);
-        assert_eq!(p.corner_income(), bare.corner_income() + 5);
+        assert_eq!(p.take_bonus(), bare.take_bonus() + 10);
         assert_eq!(p.raid_floor(), bare.raid_floor() + 5);
         let said = |s: &str| p.ledger.iter().filter(|e| e.text.en.starts_with(s)).count();
         assert_eq!(said("You hold all of"), 4);

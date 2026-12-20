@@ -638,6 +638,9 @@ button.primary {
       gap: 0 8px;
       padding: 5px 0;
       border-bottom: 1px solid rgba(18, 17, 16, 0.18);
+
+      &.hurt .crew-trait { color: var(--red-text); font-weight: 700; }
+      &.hurt img { filter: grayscale(1); }
       animation: slide-left 480ms var(--snap) both;
     }
 
@@ -2932,12 +2935,29 @@ button.clock {
     }
   }
 
-  .approaches {
+  .approaches,
+  .spends {
     display: grid;
     gap: 8px;
   }
 
-  .approach {
+  .spends {
+    margin-bottom: 12px;
+
+    &:empty { display: none; }
+  }
+
+  .corner-built {
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .spend {
+    background: var(--paper-shade);
+  }
+
+  .approach,
+  .spend {
     display: grid;
     gap: 4px;
     min-height: 48px;
@@ -2965,7 +2985,8 @@ button.clock {
     align-items: baseline;
 
     b { font: 900 1rem/1.1 var(--label); text-transform: uppercase; letter-spacing: 0.06em; }
-    .chance { font: 900 1.25rem/1 var(--display); font-style: normal; }
+    .chance,
+    .price { font: 900 1.25rem/1 var(--display); font-style: normal; }
   }
 
   .approach-stats {
@@ -3217,6 +3238,13 @@ button.clock {
 .scene-acts {
   display: grid;
   gap: 8px;
+
+  .price {
+    position: absolute;
+    right: 10px;
+    top: 8px;
+    font: 900 1rem/1 var(--display);
+  }
 
   button {
     position: relative;

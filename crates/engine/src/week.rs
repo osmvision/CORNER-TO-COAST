@@ -38,6 +38,9 @@ pub struct WeekReport {
     pub heat: i64,
     pub respect: i64,
     pub held: u32,
+    /// What the held corners paid when the week closed.
+    #[serde(default)]
+    pub take: i64,
     pub changes: Vec<Change>,
     pub goal: Text,
 }
@@ -67,6 +70,12 @@ impl Player {
             self.week_mark = Some(m);
             return;
         }
+        // Payday: every held corner pays its take, and the hurt crew is back on its feet.
+        let take = self.weekly_take();
+        self.cash += take;
+        for c in self.crew.iter_mut() {
+            c.hurt = false;
+        }
         let changes: Vec<Change> = m
             .hood
             .iter()
@@ -86,6 +95,7 @@ impl Player {
             heat: self.heat as i64 - m.heat as i64,
             respect: (self.respect - m.respect) as i64,
             held: self.corners,
+            take,
             changes,
             goal: self.goal(),
         };
@@ -102,16 +112,20 @@ impl Player {
         let n = m.week;
         let text = if gained + lost == 0 {
             tx(
-                format!("Week {n} is in the paper. No corner changed hands."),
-                format!("La semaine {n} est dans le journal. Aucun coin n'a changé de main."),
+                format!(
+                    "Week {n} is in the paper. No corner changed hands. Your corners paid ${take}."
+                ),
+                format!(
+                    "La semaine {n} est dans le journal. Aucun coin n'a changé de main. Tes coins ont rapporté {take} $."
+                ),
             )
         } else {
             tx(
                 format!(
-                    "Week {n} is in the paper: corners taken {gained}, lost {lost}. Read what changed on the block."
+                    "Week {n} is in the paper: corners taken {gained}, lost {lost}. Your corners paid ${take}."
                 ),
                 format!(
-                    "La semaine {n} est dans le journal : coins pris {gained}, perdus {lost}. Lis ce qui a changé dans le quartier."
+                    "La semaine {n} est dans le journal : coins pris {gained}, perdus {lost}. Tes coins ont rapporté {take} $."
                 ),
             )
         };
@@ -219,6 +233,7 @@ mod tests {
         p.tick(24, &mut rng);
         let r = p.weeks.last().expect("week 1 closed");
         assert_eq!(r.week, 1);
+        assert_eq!(r.take, 120, "Kim's Grocery pays its take at week's end");
         assert!(
             r.changes
                 .iter()

@@ -3,7 +3,7 @@
 //! Phone first: a bottom sheet that scrolls up and down only, big touch rows, and the odds of each
 //! approach shown before the player commits.
 
-use engine::{Approach, Blocker, Holder, Player, TAKE_COST, corners, districts};
+use engine::{Approach, Blocker, Holder, Player, Spend, TAKE_COST, Upgrade, corners, districts};
 use leptos::prelude::*;
 
 use crate::i18n::Lang;
@@ -97,6 +97,7 @@ pub fn CornerSheet(
     lang: RwSignal<Lang>,
     fill: Callback<String, String>,
     on_take: Callback<(String, Approach)>,
+    on_spend: Callback<(Spend, String)>,
 ) -> impl IntoView {
     move || {
         let picked = open.get()?;
@@ -128,13 +129,61 @@ pub fn CornerSheet(
                         };
                         let detail = selected.then(|| {
                             let line = fill.run(l.pick(&c.line).to_string());
-                            let income = (h == Holder::You).then(|| {
+                            let built = p.spot(&c.id).and_then(|s| s.upgrade);
+                            let income = if h == Holder::You {
                                 l.of(
-                                    "Pays you ${n} an hour while you hold it.",
-                                    "Te rapporte {n} $ par heure tant que tu le tiens.",
+                                    "Pays you ${n} at the end of each week.",
+                                    "Te rapporte {n} $ à la fin de chaque semaine.",
                                 )
-                                .replace("{n}", &p.corner_income().to_string())
+                            } else {
+                                l.of(
+                                    "Would pay ${n} a week to whoever holds it.",
+                                    "Rapporterait {n} $ par semaine à qui le tient.",
+                                )
+                            }
+                            .replace("{n}", &p.take_of(&c.id).to_string());
+                            let built_note = built.map(|u| match u {
+                                Upgrade::Front => l.of(
+                                    "Your front: the take is half again as much.",
+                                    "Ta façade : la recette est augmentée de moitié.",
+                                ),
+                                Upgrade::Safehouse => l.of(
+                                    "Your safehouse: a raid takes less and no corner.",
+                                    "Ta cache : une descente prend moins et aucun coin.",
+                                ),
                             });
+                            let cash = p.cash;
+                            let spend_button = |what: Spend, title: &'static str, hint: &'static str| {
+                                p.spend_cost(what, &c.id).map(|cost| {
+                                    let id = id.clone();
+                                    let short = cash < cost;
+                                    view! {
+                                        <button class="spend" disabled=short || busy on:click=move |_| on_spend.run((what, id.clone()))>
+                                            <span class="approach-top"><b>{title}</b><em class="price">{format!("${cost}")}</em></span>
+                                            <small>{hint}</small>
+                                            {short.then(|| view! { <span class="approach-why">{l.of("Not enough cash.", "Pas assez d'argent.")}</span> })}
+                                        </button>
+                                    }
+                                })
+                            };
+                            let spends = if h == Holder::You {
+                                view! {
+                                    <div class="spends">
+                                        {spend_button(Spend::Front, l.of("Open a front", "Ouvrir une façade"), l.of("A real shop out front. The weekly take is half again as much. Lost with the corner.", "Une vraie boutique en façade. La recette de la semaine augmente de moitié. Perdue avec le coin."))}
+                                        {spend_button(Spend::Safehouse, l.of("Set up a safehouse", "Installer une cache"), l.of("A second stash. A raid takes less cash and no corner. Lost with the corner.", "Une deuxième planque. Une descente prend moins d'argent et aucun coin. Perdue avec le coin."))}
+                                    </div>
+                                }
+                                .into_any()
+                            } else {
+                                let scouted = p.spot(&c.id).is_some_and(|s| s.scouted);
+                                view! {
+                                    <div class="spends">
+                                        {spend_button(Spend::Scout, l.of("Ask around first", "Se renseigner d'abord"), l.of("Who stands here, and when they sleep. +15% on your next try.", "Qui tient le coin, et quand ils dorment. +15 % à ta prochaine tentative."))}
+                                        {scouted.then(|| view! { <p class="corner-income">{fill.run(l.of("You asked around: +15% on your next try here.", "Tu t'es renseigné[|e] : +15 % à ta prochaine tentative ici.").to_string())}</p> })}
+                                    </div>
+                                }
+                                .into_any()
+                            };
                             let warn = contested.then(|| {
                                 l.of(
                                     "They want it back. Expect a visit.",
@@ -188,8 +237,10 @@ pub fn CornerSheet(
                             view! {
                                 <div class="corner-detail">
                                     <p>{line}</p>
-                                    {income.map(|t| view! { <p class="corner-income">{t}</p> })}
+                                    <p class="corner-income">{income}</p>
+                                    {built_note.map(|t| view! { <p class="corner-built">{t}</p> })}
                                     {warn.map(|t| view! { <p class="corner-warn"><b>"!"</b>{t}</p> })}
+                                    {spends}
                                     {options}
                                 </div>
                             }

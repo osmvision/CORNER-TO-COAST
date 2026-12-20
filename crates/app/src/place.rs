@@ -1,4 +1,4 @@
-use engine::{Act, ThreatKind};
+use engine::{Act, Spend, ThreatKind};
 use leptos::prelude::*;
 
 use crate::i18n::{self, Key, Lang, t};
@@ -99,6 +99,7 @@ pub fn PlaceScene(
     me: RwSignal<Option<PlayerView>>,
     lang: RwSignal<Lang>,
     on_act: Callback<Act>,
+    on_spend: Callback<(Spend, String)>,
 ) -> impl IntoView {
     move || {
         let id = place.get()?;
@@ -196,6 +197,39 @@ pub fn PlaceScene(
             }
         });
 
+        // What money buys here: a lawyer at the precinct, a doctor through Pops.
+        let spend = match id.as_str() {
+            "precinct" => Some((
+                Spend::Lawyer,
+                l.of("Hire a lawyer", "Prendre un avocat"),
+                l.of("Sol Brenner makes the raid warrant go away.", "Sol Brenner fait disparaître le mandat de perquisition."),
+            )),
+            "store" => Some((
+                Spend::Doctor,
+                l.of("Call the doctor", "Appeler le médecin"),
+                l.of("Doc Abernathy patches up your hurt crew.", "Doc Abernathy soigne ton équipe blessée."),
+            )),
+            _ => None,
+        }
+        .filter(|_| mine)
+        .and_then(|(what, name, hint)| {
+            let (cost, cash, busy) = me.with(|m| {
+                m.as_ref().map(|m| {
+                    (m.player.spend_cost(what, ""), m.player.cash, m.situation.is_some())
+                })
+            })?;
+            let cost = cost?;
+            Some(view! {
+                <div class="scene-acts">
+                    <button disabled=cash < cost || busy on:click=move |_| on_spend.run((what, String::new()))>
+                        <b>{name}</b>
+                        <small>{hint}</small>
+                        <span class="price">{format!("${cost}")}</span>
+                    </button>
+                </div>
+            })
+        });
+
         let list = acts(&id);
         let buttons = (!list.is_empty()).then(|| {
             if !mine {
@@ -235,6 +269,7 @@ pub fn PlaceScene(
                     <p class="scene-line">{text}</p>
                     {precinct}
                     {gang_card}
+                    {spend}
                     {buttons}
                     <button class="scene-out" on:click=move |_| place.set(None)>{t(l, Key::StepOutside)}</button>
                 </section>

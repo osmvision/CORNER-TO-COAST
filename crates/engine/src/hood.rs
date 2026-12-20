@@ -39,6 +39,8 @@ pub struct Corner {
     pub holder: Holder,
     /// How hard it is to take: 0 for an open corner.
     pub guard: i64,
+    /// What it pays the holder at the end of each week.
+    pub take: i64,
 }
 
 #[derive(Deserialize)]
@@ -77,7 +79,25 @@ pub struct Spot {
     /// The tick the player took it.
     #[serde(default)]
     pub since: u64,
+    /// What the player built here. Lost with the corner.
+    #[serde(default)]
+    pub upgrade: Option<Upgrade>,
+    /// The player paid to ask around: the next attempt here is easier.
+    #[serde(default)]
+    pub scouted: bool,
 }
+
+/// What the player can build on a corner they hold.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Upgrade {
+    /// A legitimate business out front: the corner's weekly take is half again as much.
+    Front,
+    /// A second place to keep the money: a raid takes less and no corner.
+    Safehouse,
+}
+
+/// How much easier asking around makes the next attempt on a corner.
+pub const SCOUT_BONUS: i64 = 15;
 
 /// How the player goes after a corner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,6 +154,8 @@ impl Player {
                         holder: c.holder,
                         was: c.holder,
                         since: 0,
+                        upgrade: None,
+                        scouted: false,
                     })
                 })
                 .collect();
@@ -184,8 +206,8 @@ impl Player {
                 blocker: Some(Blocker::Yours),
             };
         };
-        let crew = self.crew.len() as i64;
-        let has = |t: Trait| self.crew.iter().any(|m| m.trait_ == t);
+        let crew = self.crew.iter().filter(|m| !m.hurt).count() as i64;
+        let has = |t: Trait| self.crew.iter().any(|m| m.trait_ == t && !m.hurt);
         let temper = self.identity.temperament;
         let guard = if self.holder(id) == Holder::Open {
             0
@@ -221,6 +243,12 @@ impl Player {
                 (c.clamp(5, 85), 0, 1)
             }
         };
+        let chance = if self.spot(id).is_some_and(|s| s.scouted) {
+            chance + SCOUT_BONUS
+        } else {
+            chance
+        }
+        .min(95);
         let blocker = if self.holder(id) == Holder::You {
             Some(Blocker::Yours)
         } else if self.in_first_night() {
@@ -263,6 +291,9 @@ impl Player {
         self.actions += 1;
         let held = self.holder(id);
         let won = rng.range(1, 100) <= odds.chance as i64;
+        if let Some(s) = self.hood.iter_mut().find(|s| s.id == id) {
+            s.scouted = false;
+        }
         let (en, fr) = (&c.name.en, &c.name.fr);
         let (text, tone) = if won {
             self.cash -= odds.cash;
@@ -274,6 +305,7 @@ impl Player {
             s.was = held;
             s.holder = Holder::You;
             s.since = tick;
+            s.upgrade = None;
             self.sync_corners();
             let effects: &[(i32, i16, i32)] = match approach {
                 Approach::Force => &[(6, 8, -1)],
@@ -364,10 +396,11 @@ impl Player {
                         let i = rng.range(0, crew - 1) as usize;
                         let m = &mut self.crew[i];
                         m.loyalty = m.loyalty.saturating_sub(20);
+                        m.hurt = true;
                         text.en
-                            .push_str(&format!(" {} got hurt and blames you.", m.name));
+                            .push_str(&format!(" {} got hurt and blames you: out until a doctor sees them or the week ends.", m.name));
                         text.fr
-                            .push_str(&format!(" {} a été blessé·e et t'en veut.", m.name));
+                            .push_str(&format!(" {} a été blessé·e et t'en veut : hors jeu jusqu'au médecin ou à la fin de la semaine.", m.name));
                         if m.loyalty == 0 {
                             let gone = self.crew.remove(i);
                             text.en.push_str(&format!(" {} walked.", gone.name));
@@ -461,6 +494,7 @@ impl Player {
         };
         let s = &mut self.hood[i];
         s.holder = to.unwrap_or(s.was);
+        s.upgrade = None;
         let id = s.id.clone();
         if self.contested.as_deref() == Some(id.as_str()) {
             self.settle();
@@ -476,6 +510,7 @@ impl Player {
         s.was = Holder::Open;
         s.holder = Holder::You;
         s.since = tick;
+        s.upgrade = None;
         let id = s.id.clone();
         self.sync_corners();
         corner(&id)
@@ -485,6 +520,32 @@ impl Player {
     pub(crate) fn settle(&mut self) {
         self.contested = None;
         self.flags.retain(|f| f != PUSHBACK);
+    }
+
+    /// What a corner pays this player at the end of a week, perks and front included.
+    pub fn take_of(&self, id: &str) -> i64 {
+        let Some(c) = corner(id) else { return 0 };
+        let base = c.take * (100 + self.take_bonus()) / 100;
+        if self.spot(id).and_then(|s| s.upgrade) == Some(Upgrade::Front) {
+            base * 3 / 2
+        } else {
+            base
+        }
+    }
+
+    /// The whole neighbourhood's take this week: what the held corners will pay at week's end.
+    pub fn weekly_take(&self) -> i64 {
+        self.hood
+            .iter()
+            .filter(|s| s.holder == Holder::You)
+            .map(|s| self.take_of(&s.id))
+            .sum()
+    }
+
+    pub fn has_safehouse(&self) -> bool {
+        self.hood
+            .iter()
+            .any(|s| s.holder == Holder::You && s.upgrade == Some(Upgrade::Safehouse))
     }
 
     /// Fills `{corner}` with the corner at stake: the contested one, else the weakest one held.
@@ -611,6 +672,7 @@ mod tests {
             name: "Tommy".into(),
             trait_: Trait::Muscle,
             loyalty: 60,
+            hurt: false,
         });
         let odds = p.odds("dock9", Approach::Force);
         assert_eq!(odds.blocker, None);

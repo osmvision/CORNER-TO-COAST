@@ -16,7 +16,7 @@ use crate::place::PlaceScene;
 use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar, ShiftCard};
 use crate::{
     JoinForm, Logo, PlayerView, WorldView, claim_shift, decide, get_me, get_world, hustle,
-    join_game, recap, shift_preview, take_corner,
+    join_game, recap, shift_preview, spend_money, take_corner,
 };
 
 /// Fills {city}, {power}, {boss} and {rival} from the player's city.
@@ -496,6 +496,23 @@ pub fn GameScreen() -> impl IntoView {
         });
     });
 
+    let on_spend = Callback::new(move |(what, corner): (engine::Spend, String)| {
+        let Some(id) = pid.get_untracked() else {
+            return;
+        };
+        voice.set_value(match what {
+            engine::Spend::Lawyer => "brody",
+            engine::Spend::Doctor => "pops",
+            _ => "you",
+        });
+        spawn_local(async move {
+            match spend_money(id, format!("{what:?}"), corner).await {
+                Ok(v) => apply(v),
+                Err(e) => fail(e),
+            }
+        });
+    });
+
     let on_claim = Callback::new(move |_| {
         let Some(id) = pid.get_untracked() else {
             return;
@@ -624,8 +641,8 @@ pub fn GameScreen() -> impl IntoView {
             <Celebration queue=celebrations lang/>
             <HoverCard hover world me lang/>
             <DiveBar dive place world lang/>
-            <PlaceScene place city=dive world me lang on_act/>
-            {move || joined.get().then(|| view! { <CornerSheet open=sheet me world lang fill=fill_here on_take/> })}
+            <PlaceScene place city=dive world me lang on_act on_spend/>
+            {move || joined.get().then(|| view! { <CornerSheet open=sheet me world lang fill=fill_here on_take on_spend/> })}
             {move || toast.get().map(|(_, text, tone, who)| view! { <Callout speaker=who text tone lang/> })}
             {move || paper.get().then(|| world.get().map(|w| {
                 let city = my_city();
@@ -1036,15 +1053,23 @@ fn FilePanel(
                             let tr = c.trait_;
                             let face = cast::crew(&c.name).and_then(|m| m.src());
                             let key = c.name.clone();
+                            let hurt = {
+                                let key = key.clone();
+                                Memo::new(move |_| crew.with(|cr| cr.iter().any(|x| x.name == key && x.hurt)))
+                            };
                             let loyalty = move || crew.with(|cr| cr.iter().find(|x| x.name == key).map_or(0, |x| x.loyalty));
                             view! {
-                                <li>
+                                <li class:hurt=hurt>
                                     {match face {
                                         Some(src) => view! { <img src=src alt=""/> }.into_any(),
                                         None => view! { <span class="initial">{c.name.chars().next().unwrap_or('?').to_string()}</span> }.into_any(),
                                     }}
                                     <span class="crew-name">{c.name.clone()}</span>
-                                    <span class="crew-trait">{move || i18n::trait_name(lang.get(), tr)}</span>
+                                    <span class="crew-trait">{move || if hurt.get() {
+                                        lang.get().of("hurt", "blessé·e").to_string()
+                                    } else {
+                                        i18n::trait_name(lang.get(), tr).to_string()
+                                    }}</span>
                                     <span class="loyalty" title="loyalty"><span style=move || format!("width: {}%", loyalty())></span></span>
                                 </li>
                             }

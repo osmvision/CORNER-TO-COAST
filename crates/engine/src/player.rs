@@ -29,6 +29,9 @@ pub struct CrewMember {
     pub name: String,
     pub trait_: Trait,
     pub loyalty: u8,
+    /// Hurt in a fight: no use in a Force attempt until a doctor sees them or the week ends.
+    #[serde(default)]
+    pub hurt: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -266,6 +269,7 @@ pub enum GameError {
     NoSuchCorner,
     CannotTake,
     CannotAfford,
+    CannotSpend,
 }
 
 /// Player ids come from the browser: 8 to 64 letters, digits or dashes.
@@ -311,6 +315,7 @@ fn first_night_member(name: &str) -> Option<CrewMember> {
         name: name.into(),
         trait_,
         loyalty: 70,
+        hurt: false,
     })
 }
 
@@ -440,6 +445,7 @@ impl Player {
                         name: name.clone(),
                         trait_: Trait::Loyal,
                         loyalty: 60,
+                        hurt: false,
                     });
                     if !self.crew.iter().any(|c| c.name == m.name) {
                         self.crew.push(m);
@@ -568,8 +574,9 @@ impl Player {
                         tone: Tone::Plain,
                     });
                 }
+                // Small change on the side: the real money is each corner's weekly take.
                 let take = self.corners as i64
-                    * rng.range(25, 45)
+                    * rng.range(10, 20)
                     * (4 + self.perks(Perk::CollectBonus) as i64)
                     / 4;
                 self.cash += take;
@@ -617,6 +624,7 @@ impl Player {
                     name: name.clone(),
                     trait_,
                     loyalty: 50,
+                    hurt: false,
                 });
                 (
                     tx(
@@ -654,7 +662,6 @@ impl Player {
     pub fn tick(&mut self, tick: u64, rng: &mut Rng) {
         self.ensure_hood();
         self.hustle = (self.hustle + 1).min(self.hustle_max());
-        self.cash += self.corners as i64 * self.corner_income();
         if tick.is_multiple_of(2) {
             let cool = 1 + self.perks(Perk::CoolHead) as u8;
             self.heat = self.heat.saturating_sub(cool);
@@ -694,6 +701,21 @@ impl Player {
                     "La brigade a fouillé la planque et repart les mains vides.",
                 ),
                 Tone::Good,
+            );
+            return;
+        }
+        if self.has_safehouse() {
+            let seized = self.cash * 15 / 100;
+            self.cash -= seized;
+            self.heat = 35;
+            self.losses += 1;
+            self.note(
+                tick,
+                tx(
+                    format!("RAID. The gang unit found the stash house, not the safehouse. ${seized} seized, every corner kept."),
+                    format!("DESCENTE. La brigade a trouvé la planque, pas la cache. {seized} $ saisis, tous tes coins gardés."),
+                ),
+                Tone::Bad,
             );
             return;
         }

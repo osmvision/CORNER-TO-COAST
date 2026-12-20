@@ -8,7 +8,7 @@
             bonus: (en: "Cops who owe you: heat cools faster.", fr: "Des flics qui te doivent tout : la pression retombe plus vite.")),
         (perk: CornerIncome,
             name: (en: "The Families", fr: "Les Familles"),
-            bonus: (en: "Bosses who'd rather pay you: every corner earns $5 more each hour.", fr: "Des patrons qui préfèrent te payer : chaque coin rapporte 5 $ de plus par heure.")),
+            bonus: (en: "Bosses who'd rather pay you: every corner pays 10% more each week.", fr: "Des patrons qui préfèrent te payer : chaque coin rapporte 10 % de plus par semaine.")),
         (perk: HustleMax,
             name: (en: "The Last Night", fr: "La Dernière Nuit"),
             bonus: (en: "You know who was at table 9: +1 maximum hustle.", fr: "Tu sais qui était à la table 9 : +1 d'énergie maximum.")),

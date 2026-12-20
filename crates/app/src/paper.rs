@@ -23,7 +23,7 @@ pub fn Paper(
     let neighbourhood = goal.map(|goal| {
         let changes = week.as_ref().map(|r| r.changes.clone()).unwrap_or_default();
         let quiet = changes.is_empty();
-        let stats = week.as_ref().map(|r| (r.week, r.cash, r.heat, r.respect, r.held));
+        let stats = week.as_ref().map(|r| (r.week, r.cash, r.heat, r.respect, r.held, r.take));
         view! {
             <section class="paper-week">
                 <h3 class="rule-title"><span>{move || {
@@ -33,12 +33,13 @@ pub fn Paper(
                         None => l.of("Your block", "Ton quartier").to_string(),
                     }
                 }}</span></h3>
-                {stats.map(|(_, cash, heat, respect, held)| view! {
+                {stats.map(|(_, cash, heat, respect, held, take)| view! {
                     <p class="week-stats">{move || {
                         let l = lang.get();
                         let sign = |v: i64| if v >= 0 { format!("+{v}") } else { format!("\u{2212}{}", v.abs()) };
                         format!(
-                            "{} {} · {} {} · {} {} · {} {held}",
+                            "{} +{take} · {} {} · {} {} · {} {} · {} {held}",
+                            l.of("Corners paid", "Recette des coins"),
                             l.of("Cash", "Argent"), sign(cash),
                             l.of("Heat", "Pression"), sign(heat),
                             l.of("Respect", "Respect"), sign(respect),

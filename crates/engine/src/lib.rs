@@ -4,6 +4,7 @@ pub mod calendar;
 mod hood;
 mod identity;
 mod jobs;
+mod money;
 mod player;
 mod progress;
 mod rng;
@@ -15,11 +16,12 @@ pub use board::{Board, Leaderboard, Rank};
 pub use book::{BookSet, Page, book_sets, page, pages};
 pub use calendar::{Era, GameDate, TICKS_PER_WEEK, date_at, era_at, real_day};
 pub use hood::{
-    Approach, Blocker, Corner, District, Holder, Odds, PUSHBACK, Spot, TAKE_COST, corner, corners,
-    districts,
+    Approach, Blocker, Corner, District, Holder, Odds, PUSHBACK, SCOUT_BONUS, Spot, TAKE_COST,
+    Upgrade, corner, corners, districts,
 };
 pub use identity::{Background, Gender, Identity, PORTRAITS, Temperament, gendered};
 pub use jobs::{JOB_SLOTS, Job, JobKind};
+pub use money::{DOCTOR_COST, FRONT_COST, LAWYER_COST, SAFEHOUSE_COST, SCOUT_COST, Spend};
 pub use player::{
     Act, Choice, CrewMember, Entry, GameError, HUSTLE_MAX, Player, RAID_DOOR, RIVALS_DOOR, Rung,
     Situation, Threat, ThreatKind, Tone, Trait, situation, situations, valid_id,

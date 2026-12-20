@@ -442,7 +442,7 @@ pub fn error(lang: Lang, message: &str) -> &'static str {
         Key::ErrName
     } else if message.contains("UnknownCity") {
         Key::ErrCity
-    } else if message.contains("CannotAfford") {
+    } else if message.contains("CannotAfford") || message.contains("CannotSpend") {
         Key::ErrCash
     } else if message.contains("AlreadyClaimed") {
         Key::ErrClaimed
