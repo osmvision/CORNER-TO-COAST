@@ -629,8 +629,12 @@ struct CityPin<'a> {
     id: &'a str,
     name: &'a str,
     state: &'a str,
+    /// The city on the board's texture (us-atlas pixels).
     x: f32,
     y: f32,
+    /// The city on the globe: where its pin stands on the world map.
+    lat: f64,
+    lon: f64,
     big: bool,
     income: i64,
 }
@@ -658,6 +662,8 @@ fn cities_json(w: &WorldView) -> String {
                 state: &c.state,
                 x: *x,
                 y: *y,
+                lat: c.lat,
+                lon: c.lon,
                 big: c.income >= 2400,
                 income: c.income,
             })
@@ -700,6 +706,8 @@ mod js {
         pub fn set_mode(mode: &str, extras: &str);
         #[wasm_bindgen(js_name = enterWorld)]
         pub fn enter_world(json: &str);
+        #[wasm_bindgen(js_name = setWorld)]
+        pub fn set_world(json: &str);
         #[wasm_bindgen(js_name = leaveWorld)]
         pub fn leave_world();
         #[wasm_bindgen(js_name = selectCountry)]
@@ -772,6 +780,14 @@ pub mod fx {
     pub fn leave_world() {
         #[cfg(feature = "hydrate")]
         super::js::leave_world();
+    }
+
+    /// The world's words (country names, "Coming soon") in the player's language.
+    pub fn set_world(json: &str) {
+        #[cfg(feature = "hydrate")]
+        super::js::set_world(json);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = json;
     }
 
     pub fn select_country(id: &str) {

@@ -386,6 +386,13 @@ pub fn GameScreen() -> impl IntoView {
         }
     });
 
+    // The world around America speaks the player's language.
+    Effect::new(move |_| {
+        if mounted.get() {
+            fx::set_world(&map3d::world_json(lang.get()));
+        }
+    });
+
     let flown = StoredValue::new(false);
     Effect::new(move |_| {
         if !mounted.get() {
@@ -442,10 +449,8 @@ pub fn GameScreen() -> impl IntoView {
         }
         "place" => place.set(Some(id)),
         "corner" => sheet.set(Some(id)),
-        "world" => {
-            in_world.set(id == "on");
-            country.set(None);
-        }
+        // The camera crossed into (or out of) world scale: one map, no change of scene.
+        "world" => in_world.set(id == "on"),
         // "ID|Name" from the atlas, or "" for the sea.
         "country" => match id.split_once('|') {
             Some(("USA", _)) => fx::leave_world(),
@@ -835,7 +840,7 @@ fn WorldCard(
     lang: RwSignal<Lang>,
 ) -> impl IntoView {
     move || {
-        if !in_world.get() {
+        if !in_world.get() && country.with(Option::is_none) {
             return None;
         }
         let l = lang.get();

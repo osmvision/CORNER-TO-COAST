@@ -1,5 +1,6 @@
-// The world atlas: a flat world sheet with raised relief, lying on the table under a lamp.
-// Only the United States can be played; every other country sits under fog, marked Coming Soon.
+// The world under the American board: one map. The world sheet lies in the board's own scene and
+// projection, America is open, and every other country sits under a drifting fog, marked Coming Soon,
+// the way an open-world map stays clouded until a region opens.
 //
 // Inputs are processed assets served by the app (tools/atlas/build_atlas.py):
 //   /atlas/countries.json  Natural Earth outlines with English and French names
@@ -7,13 +8,7 @@
 //   /atlas/relief.png      Copernicus DEM GLO-90 elevation, equirectangular. Optional: flat without it.
 import * as THREE from 'three';
 
-const SHEET_W = 2000;
-const SHEET_H = 1000;
 const PLAYABLE = 'USA';
-const RELIEF = 26;
-
-const lonX = (lon) => (lon / 360) * SHEET_W;
-const latZ = (lat) => (-lat / 180) * SHEET_H;
 
 function inRing(ring, lon, lat) {
   let inside = false;
@@ -78,65 +73,126 @@ function hatch(g) {
   return g.createPattern(p, 'repeat');
 }
 
+/** A soft, tiling cloud texture: a few octaves of smoothed noise. */
+function cloudTexture() {
+  const N = 256;
+  const out = document.createElement('canvas');
+  out.width = out.height = N;
+  const g = out.getContext('2d');
+  g.fillStyle = '#808080';
+  g.fillRect(0, 0, N, N);
+  for (const [cells, alpha] of [[4, 0.55], [8, 0.4], [16, 0.3], [32, 0.2]]) {
+    const small = document.createElement('canvas');
+    small.width = small.height = cells;
+    const sg = small.getContext('2d');
+    const img = sg.createImageData(cells, cells);
+    for (let i = 0; i < cells * cells; i++) {
+      const v = Math.floor(Math.random() * 256);
+      img.data.set([v, v, v, 255], i * 4);
+    }
+    sg.putImageData(img, 0, 0);
+    // Tile 3x3 before scaling so the smoothing wraps and the texture repeats without seams.
+    const tiled = document.createElement('canvas');
+    tiled.width = tiled.height = cells * 3;
+    const tg = tiled.getContext('2d');
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) tg.drawImage(small, x * cells, y * cells);
+    g.globalAlpha = alpha;
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(tiled, cells, cells, cells, cells, 0, 0, N, N);
+  }
+  g.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(out);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+const FOG_VERTEX = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+const FOG_FRAGMENT = `
+uniform sampler2D uMask;
+uniform sampler2D uNoise;
+uniform sampler2D uLand;
+uniform float uTime;
+uniform vec2 uScale;
+varying vec2 vUv;
+void main() {
+  float m = texture2D(uMask, vUv).a;
+  if (m < 0.004) discard;
+  vec2 p = vUv * uScale;
+  float n1 = texture2D(uNoise, p + vec2(uTime * 0.004, uTime * 0.0015)).r;
+  float n2 = texture2D(uNoise, p * 2.3 + vec2(-uTime * 0.007, uTime * 0.002)).r;
+  float n = n1 * 0.8 + n2 * 0.2;
+  float cloud = smoothstep(0.38, 0.75, n);
+  // The closed world: soft banks of cloud drifting over it, the land a darker shape beneath,
+  // so the coasts still read, as on a map not yet opened.
+  float land = texture2D(uLand, vUv).r;
+  vec3 col = mix(vec3(0.6, 0.63, 0.63), vec3(0.92, 0.91, 0.87), cloud);
+  col = mix(col, col * vec3(0.78, 0.76, 0.72), land * (1.0 - cloud * 0.7));
+  gl_FragColor = vec4(col, m * mix(0.5, 0.88, cloud));
+  #include <colorspace_fragment>
+}`;
+
 /**
- * opts: {lang: 'en'|'fr', small: bool}
- * Returns {scene, mesh, countries, pick(uv), select(id), centre(id), dispose}.
+ * opts: {lang: 'en'|'fr', small: bool, proj: {lon0, lat0, k, kx}}: the board's projection, so the
+ * world lines up with America. Returns {group, mesh, fog, countries, names, pick(uv), select(id),
+ * centre(id), name(c), setLang(lang), tick(seconds), dispose}.
  */
 export async function buildAtlas(opts) {
+  const { lon0, lat0, k, kx } = opts.proj;
+  const lonX = (lon) => (lon - lon0) * kx;
+  const latZ = (lat) => -(lat - lat0) * k;
   const json = (url) => fetch(url).then((r) => (r.ok ? r.json() : [])).catch(() => []);
   const [countries, rivers, relief] = await Promise.all([
     json('/atlas/countries.json'),
     json('/atlas/rivers.json'),
     loadImage('/atlas/relief.png'),
   ]);
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b0907);
-  scene.fog = new THREE.Fog(0x0b0907, 4200, 9000);
+  let lang = opts.lang;
 
-  // The colour sheet: pale sea, fogged countries, America in clean paper.
+  // The colour sheet: slate sea, land under the fog, America dark under the board.
   const W = opts.small ? 2048 : 4096;
   const H = W / 2;
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
   const g = canvas.getContext('2d');
-  const fog = hatch(g);
+  const land = hatch(g);
   const px = (lon) => ((lon + 180) / 360) * W;
   const py = (lat) => ((90 - lat) / 180) * H;
-  const paths = new Map(countries.map((c) => {
+  const pathOf = (c, sx, sy) => {
     const p = new Path2D();
     for (const rings of c.polys) {
       for (const r of rings) {
-        p.moveTo(px(r[0]), py(r[1]));
-        for (let i = 2; i < r.length; i += 2) p.lineTo(px(r[i]), py(r[i + 1]));
+        p.moveTo(sx(r[0]), sy(r[1]));
+        for (let i = 2; i < r.length; i += 2) p.lineTo(sx(r[i]), sy(r[i + 1]));
         p.closePath();
       }
     }
-    return [c.id, p];
-  }));
+    return p;
+  };
+  const paths = new Map(countries.map((c) => [c.id, pathOf(c, px, py)]));
   const line = W / 2048;
   function paint(selected) {
-    g.fillStyle = '#cfd5cb';
+    g.fillStyle = '#34505c';
     g.fillRect(0, 0, W, H);
-    g.strokeStyle = 'rgba(40, 60, 70, 0.12)';
+    g.strokeStyle = 'rgba(220, 230, 230, 0.1)';
     g.lineWidth = line;
     for (let lon = -180; lon <= 180; lon += 15) { g.beginPath(); g.moveTo(px(lon), 0); g.lineTo(px(lon), H); g.stroke(); }
     for (let lat = -75; lat <= 75; lat += 15) { g.beginPath(); g.moveTo(0, py(lat)); g.lineTo(W, py(lat)); g.stroke(); }
     for (const c of countries) {
-      if (c.id === PLAYABLE) continue;
       const p = paths.get(c.id);
-      g.fillStyle = c.id === selected ? '#a49d8c' : fog;
+      g.fillStyle = c.id === PLAYABLE ? '#2a2620' : c.id === selected ? '#b3ab98' : land;
       g.fill(p, 'evenodd');
-      g.strokeStyle = c.id === selected ? '#121110' : 'rgba(40, 36, 30, 0.55)';
+      g.strokeStyle = c.id === selected ? '#121110' : 'rgba(30, 27, 22, 0.6)';
       g.lineWidth = (c.id === selected ? 2.4 : 0.8) * line;
       g.stroke(p);
     }
-    const us = paths.get(PLAYABLE);
-    if (us) {
-      g.fillStyle = '#f6efda';
-      g.fill(us, 'evenodd');
-    }
-    // Rivers orient the eye; thin and quiet so borders stay the stronger line.
-    g.strokeStyle = 'rgba(52, 86, 104, 0.6)';
+    g.strokeStyle = 'rgba(52, 86, 104, 0.7)';
     g.lineCap = 'round';
     g.lineJoin = 'round';
     for (const r of rivers) {
@@ -146,11 +202,6 @@ export async function buildAtlas(opts) {
       for (let i = 2; i < r.pts.length; i += 2) g.lineTo(px(r.pts[i]), py(r.pts[i + 1]));
       g.stroke();
     }
-    if (us) {
-      g.strokeStyle = '#c8201a';
-      g.lineWidth = 3 * line;
-      g.stroke(us);
-    }
     tex.needsUpdate = true;
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -158,43 +209,82 @@ export async function buildAtlas(opts) {
   tex.anisotropy = 8;
   paint(null);
 
-  const seg = opts.small ? [256, 128] : [512, 256];
-  const geo = new THREE.PlaneGeometry(SHEET_W, SHEET_H, seg[0], seg[1]);
+  const SW = 360 * kx;
+  const SH = 180 * k;
+  const geo = new THREE.PlaneGeometry(SW, SH);
   geo.rotateX(-Math.PI / 2);
+  geo.translate(lonX(0), 0, latZ(0));
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 });
-  let heightTex = null;
   let normalTex = null;
   if (relief) {
-    heightTex = new THREE.Texture(relief);
-    heightTex.needsUpdate = true;
     normalTex = normalsFrom(relief);
-    Object.assign(mat, { displacementMap: heightTex, displacementScale: RELIEF, normalMap: normalTex });
-    mat.normalScale.set(1.6, 1.6);
+    mat.normalMap = normalTex;
+    mat.normalScale.set(2.2, 2.2);
   }
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.y = 3;
+  mesh.position.y = -0.6;
   mesh.receiveShadow = true;
-  scene.add(mesh);
 
-  // The sheet's edge and the felt under it.
-  const backing = new THREE.Mesh(
-    new THREE.BoxGeometry(SHEET_W + 24, 4, SHEET_H + 24),
-    new THREE.MeshStandardMaterial({ color: 0x2a2520, roughness: 0.8 }),
-  );
-  backing.position.y = 0;
-  scene.add(backing);
-  const felt = new THREE.Mesh(
-    new THREE.PlaneGeometry(8000, 8000),
-    new THREE.MeshStandardMaterial({ color: 0x1d4a32, roughness: 1 }),
-  );
-  felt.rotation.x = -Math.PI / 2;
-  felt.position.y = -2;
-  scene.add(felt);
+  // The fog: thick over every country but America, thinner over the seas along its coasts.
+  const F = opts.small ? 1024 : 2048;
+  const maskCanvas = document.createElement('canvas');
+  maskCanvas.width = F; maskCanvas.height = F / 2;
+  const mg = maskCanvas.getContext('2d');
+  mg.fillStyle = '#fff';
+  mg.fillRect(0, 0, F, F / 2);
+  const us = countries.find((c) => c.id === PLAYABLE);
+  if (us) {
+    const fx = (lon) => ((lon + 180) / 360) * F;
+    const fy = (lat) => ((90 - lat) / 180) * (F / 2);
+    const usPath = pathOf(us, fx, fy);
+    mg.globalCompositeOperation = 'destination-out';
+    mg.filter = `blur(${F / 90}px)`;
+    mg.globalAlpha = 0.55;
+    mg.lineWidth = F / 70;
+    mg.stroke(usPath);
+    mg.fill(usPath, 'evenodd');
+    mg.filter = `blur(${F / 600}px)`;
+    mg.globalAlpha = 1;
+    mg.fill(usPath, 'evenodd');
+    mg.filter = 'none';
+  }
+  const mask = new THREE.CanvasTexture(maskCanvas);
+  // Land in white on black, softened: lets the fog shade the continents it hides.
+  const landCanvas = document.createElement('canvas');
+  landCanvas.width = F; landCanvas.height = F / 2;
+  const lg = landCanvas.getContext('2d');
+  lg.fillStyle = '#000';
+  lg.fillRect(0, 0, F, F / 2);
+  lg.fillStyle = '#fff';
+  lg.filter = `blur(${F / 1400}px)`;
+  {
+    const fx = (lon) => ((lon + 180) / 360) * F;
+    const fy = (lat) => ((90 - lat) / 180) * (F / 2);
+    for (const c of countries) lg.fill(pathOf(c, fx, fy), 'evenodd');
+  }
+  lg.filter = 'none';
+  const landTex = new THREE.CanvasTexture(landCanvas);
+  const noise = cloudTexture();
+  const fogUniforms = {
+    uMask: { value: mask },
+    uNoise: { value: noise },
+    uLand: { value: landTex },
+    uTime: { value: 0 },
+    uScale: { value: new THREE.Vector2(3.2, 1.6) },
+  };
+  const fogMat = new THREE.ShaderMaterial({
+    uniforms: fogUniforms,
+    vertexShader: FOG_VERTEX,
+    fragmentShader: FOG_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+  });
+  const fog = new THREE.Mesh(geo, fogMat);
+  fog.position.y = 7;
+  fog.renderOrder = 4;
 
-  scene.add(new THREE.HemisphereLight(0xffe8c8, 0x140f0a, 0.7));
-  const lamp = new THREE.DirectionalLight(0xffe2b8, 2.4);
-  lamp.position.set(-700, 900, -500);
-  scene.add(lamp);
+  const group = new THREE.Group();
+  group.add(mesh, fog);
 
   function pick(uv) {
     const lon = uv.x * 360 - 180;
@@ -219,28 +309,16 @@ export async function buildAtlas(opts) {
     }
     const [w, s, e, n] = best;
     return {
-      pos: new THREE.Vector3(lonX((w + e) / 2), 3 + RELIEF * 0.4, latZ((s + n) / 2)),
+      pos: new THREE.Vector3(lonX((w + e) / 2), 9, latZ((s + n) / 2)),
       size: Math.max(lonX(e) - lonX(w), latZ(s) - latZ(n)),
     };
   }
 
   function name(c) {
-    return (opts.lang === 'fr' ? c.fr : c.en) ?? c.id;
+    return (lang === 'fr' ? c.fr : c.en) ?? c.id;
   }
 
-  function dispose() {
-    geo.dispose();
-    mat.dispose();
-    tex.dispose();
-    heightTex?.dispose();
-    normalTex?.dispose();
-    backing.geometry.dispose();
-    backing.material.dispose();
-    felt.geometry.dispose();
-    felt.material.dispose();
-  }
-
-  // Names to show as the camera comes closer: the most important first, then the biggest.
+  // Names over the fog, revealed as the camera comes closer: the most important first, then the biggest.
   const area = (c) => {
     let a = 0;
     for (const rings of c.polys) {
@@ -253,12 +331,33 @@ export async function buildAtlas(opts) {
     .filter((c) => c.id !== PLAYABLE && c.label && c.rank <= 5)
     .map((c) => ({
       id: c.id,
+      country: c,
       text: name(c),
       rank: c.rank,
       size: area(c),
-      pos: new THREE.Vector3(lonX(c.label[0]), 3 + RELIEF * 0.5, latZ(c.label[1])),
+      pos: new THREE.Vector3(lonX(c.label[0]), 9, latZ(c.label[1])),
     }))
     .sort((a, b) => a.rank - b.rank || b.size - a.size);
 
-  return { scene, mesh, countries, names, pick, select: paint, centre, name, dispose, hasRelief: !!relief };
+  function setLang(l) {
+    lang = l;
+    for (const n of names) n.text = name(n.country);
+  }
+
+  function tick(seconds) {
+    fogUniforms.uTime.value = seconds;
+  }
+
+  function dispose() {
+    geo.dispose();
+    mat.dispose();
+    tex.dispose();
+    normalTex?.dispose();
+    fogMat.dispose();
+    mask.dispose();
+    noise.dispose();
+    landTex.dispose();
+  }
+
+  return { group, mesh, fog, countries, names, pick, select: paint, centre, name, setLang, tick, dispose, hasRelief: !!relief };
 }

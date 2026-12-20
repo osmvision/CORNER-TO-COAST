@@ -25,6 +25,51 @@ const FLAT = 2.5;
 // Counters are wider than tall, like the pieces of a war game.
 const COUNTER = 1.6;
 
+// One map for the whole world. America's board (us-atlas pixels, Albers USA) is put back on the
+// globe: a board point goes to its longitude and latitude, then to an equirectangular world whose
+// parallels are true at 38.7°N and whose scale is the board's, so America keeps its size and shape
+// and the rest of the world lies around it.
+const DEG = Math.PI / 180;
+const LON0 = -96.6;
+const LAT0 = 38.7;
+const K = 1300 * DEG;
+const KX = K * Math.cos(LAT0 * DEG);
+const PROJ = { lon0: LON0, lat0: LAT0, k: K, kx: KX };
+const project = (lon, lat) => [(lon - LON0) * KX, -(lat - LAT0) * K];
+// Past this camera distance the map shows the world rather than the board.
+const WORLD_AT = 2800;
+
+/** The inverse of one of d3's conic equal-area projections, as us-atlas used them. */
+function conicInvert(p0, p1, rot, cLon, cLat, k, tx, ty) {
+  const s0 = Math.sin(p0 * DEG);
+  const n = (s0 + Math.sin(p1 * DEG)) / 2;
+  const c = 1 + s0 * (2 * n - s0);
+  const r0 = Math.sqrt(c) / n;
+  const r = Math.sqrt(c - 2 * n * Math.sin(cLat * DEG)) / n;
+  const cx = r * Math.sin(cLon * DEG * n);
+  const cy = r0 - r * Math.cos(cLon * DEG * n);
+  return (x, y) => {
+    const px = (x - tx) / k + cx;
+    const py = -(y - ty) / k + cy;
+    const r0y = r0 - py;
+    let l = Math.atan2(px, Math.abs(r0y)) * Math.sign(r0y);
+    if (r0y * n < 0) l -= Math.PI * Math.sign(px) * Math.sign(r0y);
+    const phi = Math.asin(Math.max(-1, Math.min(1, (c - (px * px + r0y * r0y) * n * n) / (2 * n))));
+    return [l / n / DEG - rot, phi / DEG];
+  };
+}
+// d3.geoAlbersUsa().scale(1300).translate([487.5, 305]): the lower 48 and the two insets.
+const LOWER48 = conicInvert(29.5, 45.5, 96, -0.6, 38.7, 1300, 487.5, 305);
+const ALASKA = conicInvert(55, 65, 154, -2, 58.5, 1300 * 0.35, 487.5 - 0.307 * 1300, 305 + 0.201 * 1300);
+const HAWAII = conicInvert(8, 18, 157, -3, 19.9, 1300, 487.5 - 0.205 * 1300, 305 + 0.212 * 1300);
+
+/** A board point to its place on the world map, in scene coordinates. */
+function boardToWorld(bx, by, abbr) {
+  const inv = abbr === 'AK' ? ALASKA : abbr === 'HI' ? HAWAII : LOWER48;
+  const [lon, lat] = inv(bx, by);
+  return project(lon, lat);
+}
+
 let m = null;
 let ringGeo = null;
 let dashTex = null;
@@ -174,22 +219,6 @@ function money(n) {
   return n >= 1000 ? `$${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : `$${n}`;
 }
 
-/** The sea around the board: a quiet slate blue, like the water on a political map. */
-function feltTexture() {
-  const t = canvasTexture(64, 64, (g) => {
-    g.fillStyle = '#34505c';
-    g.fillRect(0, 0, 64, 64);
-    for (let i = 0; i < 700; i++) {
-      g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.04)';
-      g.fillRect(Math.random() * 64, Math.random() * 64, 1, 1);
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(140, 140);
-  t.anisotropy = 8;
-  return t;
-}
-
 function fly(target, pos, ms = 1100) {
   m.flight = {
     from: { pos: m.camera.position.clone(), target: m.controls.target.clone() },
@@ -301,13 +330,14 @@ function makeArc(from, to, ink) {
   return { group, tex, target, token, curve, phase: Math.random() };
 }
 
-function outline(shapes, material) {
+function outline(shapes, material, abbr) {
   const pos = [];
   const ring = (pts) => {
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i];
-      const b = pts[(i + 1) % pts.length];
-      pos.push(a.x - CX, 1, a.y - CZ, b.x - CX, 1, b.y - CZ);
+    const w = pts.map((p) => boardToWorld(p.x, p.y, abbr));
+    for (let i = 0; i < w.length; i++) {
+      const a = w[i];
+      const b = w[(i + 1) % w.length];
+      pos.push(a[0], 1, a[1], b[0], 1, b[1]);
     }
   };
   for (const sh of shapes) {
@@ -334,7 +364,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
 
-    const camera = new THREE.PerspectiveCamera(36, 1, 1, 6000);
+    const camera = new THREE.PerspectiveCamera(36, 1, 1, 26000);
     camera.position.copy(HOME.pos);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -342,7 +372,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 120;
-    controls.maxDistance = 2400;
+    controls.maxDistance = 7200;
     controls.minPolarAngle = 0.15;
     controls.maxPolarAngle = 1.2;
     controls.minAzimuthAngle = -0.7;
@@ -353,8 +383,9 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     controls.panSpeed = 1.2;
     controls.addEventListener('change', () => {
       const t = controls.target;
-      const x = THREE.MathUtils.clamp(t.x, -520, 520);
-      const z = THREE.MathUtils.clamp(t.z, -360, 380);
+      // Anywhere on the world sheet.
+      const x = THREE.MathUtils.clamp(t.x, -1500, 4900);
+      const z = THREE.MathUtils.clamp(t.z, -1150, 2300);
       if (x !== t.x || z !== t.z) {
         camera.position.x += x - t.x;
         camera.position.z += z - t.z;
@@ -371,13 +402,10 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     lamp.shadow.bias = -0.0006;
     scene.add(lamp, lamp.target);
 
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(6000, 6000),
-      new THREE.MeshStandardMaterial({ map: feltTexture(), roughness: 1 }),
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
+    // The world beyond the lamp: a soft daylight so the world sheet and its relief read.
+    const sun = new THREE.DirectionalLight(0xfff0dc, 1.1);
+    sun.position.set(-1200, 2400, -900);
+    scene.add(sun);
 
     m = {
       container, renderer, scene, camera, controls, lineMats: [],
@@ -397,7 +425,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     container.appendChild(m.wipe);
     m.edge = lineMaterial({ color: EDGE, linewidth: 1, transparent: true, opacity: 0.5 });
     m.edgeHot = lineMaterial({ color: GOLD, linewidth: 3.2 });
-    m.turf = makeTurf(states, cities);
+    m.turf = makeTurf(states, cities.map((c) => ({ ...c })));
     const blank = turfTexture(canvasTexture(1, 1, (g) => { g.fillStyle = '#555'; g.fillRect(0, 0, 1, 1); }).image);
     m.turfUniforms = {
       uOld: { value: blank }, uCenter: { value: new THREE.Vector2() }, uRadius: { value: 1e5 }, uMute: { value: 0 },
@@ -430,12 +458,19 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       });
       geo.rotateX(Math.PI / 2);
       geo.translate(-CX, 1, -CZ);
+      // Put the state back where it lies on the globe; its texture still reads the board.
+      const at = geo.attributes.position;
+      for (let i = 0; i < at.count; i++) {
+        const [wx, wz] = boardToWorld(at.getX(i) + CX, at.getZ(i) + CZ, abbr);
+        at.setX(i, wx);
+        at.setZ(i, wz);
+      }
       geo.computeBoundingBox();
       const mesh = new THREE.Mesh(geo, [m.top, sideMaterial('#555555')]);
       mesh.scale.y = still ? 6 : 0.05;
       mesh.userData = { kind: 'state', id: abbr };
       mesh.castShadow = mesh.receiveShadow = true;
-      const line = outline(shapes, m.edge);
+      const line = outline(shapes, m.edge, abbr);
       mesh.add(line);
       const flash = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
         color: RED, transparent: true, opacity: 0, depthWrite: false,
@@ -458,6 +493,12 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     poleGeo.translate(0, 0.5, 0);
     const poleMat = new THREE.MeshBasicMaterial({ color: EDGE, transparent: true, opacity: 0.7 });
     for (const c of cities) {
+      // Keep the board point for the turf texture; the pin goes to the city's place on the globe.
+      c.bx = c.x;
+      c.by = c.y;
+      const [wx, wz] = c.lat != null ? project(c.lon, c.lat) : boardToWorld(c.x, c.y, c.state);
+      c.x = wx + CX;
+      c.y = wz + CZ;
       const group = new THREE.Group();
       const head = new THREE.Mesh(headGeo, new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.35, metalness: 0.2 }));
       head.position.y = 2;
@@ -522,9 +563,9 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       return ray.intersectObjects(m.pickables, false)[0]?.object.userData ?? null;
     };
     renderer.domElement.addEventListener('pointermove', (e) => {
-      if (m.world) { hoverWorld(e); return; }
       if (e.pointerType !== 'mouse' || m.dive) return;
       const h = hit(e);
+      hoverWorld(h ? null : e);
       setHovered(h ? h.kind === 'city' ? m.cities.get(h.id).state : h.id : null);
       for (const c of m.cities.values()) c.hover = h?.kind === 'city' && h.id === c.id;
       container.style.cursor = h ? 'pointer' : 'grab';
@@ -536,13 +577,9 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     });
     renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
     renderer.domElement.addEventListener('pointerup', (e) => {
-      if (m.world?.shown && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) <= 6) {
-        pickWorld(e);
-        return;
-      }
-      if (m.dive || m.world || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+      if (m.dive || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
       const h = hit(e);
-      if (!h) return;
+      if (!h) { pickWorld(e); return; }
       if (h.kind === 'state') {
         setHovered(h.id);
         flyToState(h.id);
@@ -563,7 +600,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       camera.updateProjectionMatrix();
       m.size.set(w, h);
       for (const mat of m.lineMats) mat.resolution.set(w, h);
-      for (const v of [m.dive, m.world]) {
+      for (const v of [m.dive]) {
         if (!v) continue;
         v.camera.aspect = w / h;
         v.camera.updateProjectionMatrix();
@@ -583,10 +620,6 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       const now = performance.now();
       if (m.dive?.shown) {
         drawDive(now, dt);
-        return;
-      }
-      if (m.world?.shown) {
-        drawWorld(now);
         return;
       }
 
@@ -687,6 +720,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
         if (t >= 1) m.flight = null;
       }
       controls.update();
+      drawGlobe(now);
 
       const w = container.clientWidth;
       const h = container.clientHeight;
@@ -737,6 +771,15 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       }
 
       renderer.render(scene, camera);
+    });
+
+    // The world around America, in the same scene: loaded after the board so the board comes first.
+    m.globe = { labels: null, names: [], tags: [], out: false, selected: '' };
+    buildAtlas({ lang: 'en', small: Math.min(innerWidth, innerHeight) < 700, proj: PROJ }).then((atlas) => {
+      if (!m) { atlas.dispose(); return; }
+      m.atlas = atlas;
+      scene.add(atlas.group);
+      makeGlobeLabels();
     });
 
     window.__ctcRenderer = renderer;
@@ -819,7 +862,7 @@ export function update(statesJson, citiesJson, movesJson, animate = true) {
     if (m.spread && u.uOld.value !== m.top.map) u.uOld.value.dispose();
     if (live && m.turfSig && flipped) {
       u.uOld.value = m.top.map;
-      u.uCenter.value.set(flipped.x, flipped.y);
+      u.uCenter.value.set(flipped.bx ?? flipped.x, flipped.by ?? flipped.y);
       u.uRadius.value = 0;
       m.spread = now;
     } else {
@@ -973,7 +1016,7 @@ function wipe(cover, title, kicker) {
 
 /** data: see dive.js. Flies in, wipes to the city at night. */
 export async function enterCity(json) {
-  if (!m || m.dive || m.world) return;
+  if (!m || m.dive) return;
   const data = JSON.parse(json);
   const pin = m.cities.get(data.id);
   m.focus = null;
@@ -1196,67 +1239,25 @@ function applyMode() {
   m.dive?.city?.setMode?.(mode);
 }
 
-/**
- * The world above America. labels: {lang, us, playable, soon}.
- * Picks come back as onPick('country', 'ID|Name') and onPick('world', 'on' | '').
- */
-export async function enterWorld(json) {
-  if (!m || m.world) return;
-  if (m.dive) await leaveCity();
-  const labels = JSON.parse(json);
-  const small = Math.min(m.container.clientWidth, m.container.clientHeight) < 700;
-  m.world = { shown: false, camera: null, controls: null, atlas: null, labels, tags: [], flight: null };
-  m.enter.style.display = 'none';
-  m.enterAt = null;
-  m.wipeAt = null;
-  m.focus = null;
-  const [atlas] = await Promise.all([buildAtlas({ lang: labels.lang, small }), wipe(true)]);
-  if (!m.world) { atlas.dispose(); return; }
-  const camera = new THREE.PerspectiveCamera(36, m.camera.aspect, 1, 9000);
-  const narrow = Math.min(Math.max(1 / m.camera.aspect, 1), 2.2);
-  const home = atlas.centre('USA') ?? { pos: new THREE.Vector3(-540, 0, -200), size: 300 };
-  // A wide screen sees America and the Atlantic; a phone starts on America and pans out.
-  const target = home.pos.clone().setY(0).add(new THREE.Vector3(narrow > 1.2 ? 60 : 240, 0, 60));
-  camera.position.copy(target).add(new THREE.Vector3(0, 900, 560).multiplyScalar(Math.min(narrow, 1.5)));
-  const controls = new OrbitControls(camera, m.renderer.domElement);
-  controls.target.copy(target);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.08;
-  controls.minDistance = 160;
-  controls.maxDistance = 2600 * narrow;
-  controls.minPolarAngle = 0.1;
-  controls.maxPolarAngle = 1.05;
-  controls.minAzimuthAngle = -0.5;
-  controls.maxAzimuthAngle = 0.5;
-  controls.screenSpacePanning = false;
-  controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
-  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
-  controls.addEventListener('change', () => {
-    const t = controls.target;
-    const x = THREE.MathUtils.clamp(t.x, -1000, 1000);
-    const z = THREE.MathUtils.clamp(t.z, -420, 420);
-    if (x !== t.x || z !== t.z) {
-      camera.position.x += x - t.x;
-      camera.position.z += z - t.z;
-      t.set(x, t.y, z);
-    }
-  });
-  Object.assign(m.world, { camera, controls, atlas });
-
-  const tag = (cls, text, pos) => {
+/** The names over the fog, the "your campaign" tag on America and the tag of a picked country. */
+function makeGlobeLabels() {
+  const g = m.globe;
+  const a = m.atlas;
+  if (!a || g.names.length) return;
+  if (g.labels) a.setLang(g.labels.lang);
+  const tag = (cls, pos) => {
     const el = document.createElement('div');
     el.className = 'world-tag ' + cls;
-    el.innerHTML = text;
+    el.style.display = 'none';
     m.container.appendChild(el);
     const t = { el, pos };
-    m.world.tags.push(t);
+    g.tags.push(t);
     return t;
   };
-  tag('playable', `<b>${labels.us}</b><span>${labels.playable}</span>`, home.pos.clone());
-  m.world.pickTag = tag('soon', '', new THREE.Vector3());
-  m.world.pickTag.el.style.display = 'none';
-  // Country names, revealed as the camera comes closer.
-  m.world.names = atlas.names.map((n) => {
+  const home = a.centre('USA');
+  g.playable = tag('playable', home ? home.pos.clone() : new THREE.Vector3());
+  g.pickTag = tag('soon', new THREE.Vector3());
+  g.names = a.names.map((n) => {
     const el = document.createElement('div');
     el.className = 'world-name rank-' + Math.min(n.rank, 5);
     el.textContent = n.text;
@@ -1264,134 +1265,154 @@ export async function enterWorld(json) {
     m.container.appendChild(el);
     return { ...n, el, shown: false, w: 0 };
   });
-  // On a mouse, hovering a country already says what it is.
   const hover = document.createElement('div');
   hover.className = 'world-hover';
   hover.style.display = 'none';
   m.container.appendChild(hover);
-  m.world.hover = hover;
-
-  m.controls.enabled = false;
-  controls.enabled = true;
-  m.world.shown = true;
-  m.container.classList.add('in-world');
-  m.onPick('world', 'on');
-  await wipe(false);
-  m.wipe.style.display = 'none';
+  g.hover = hover;
+  writeGlobeLabels();
 }
 
-export async function leaveWorld() {
-  if (!m?.world?.shown) return;
-  const w = m.world;
-  await wipe(true);
-  for (const t of w.tags) t.el.remove();
-  for (const n of w.names) n.el.remove();
-  w.hover.remove();
-  w.controls.dispose();
-  w.atlas.dispose();
-  m.world = null;
-  m.controls.enabled = true;
-  m.container.classList.remove('in-world');
-  m.onPick('world', '');
-  await wipe(false);
-  m.wipe.style.display = 'none';
+function writeGlobeLabels() {
+  const g = m.globe;
+  if (!g.labels || !g.playable) return;
+  g.playable.el.innerHTML = '';
+  const b = document.createElement('b');
+  b.textContent = g.labels.us;
+  const s = document.createElement('span');
+  s.textContent = g.labels.playable;
+  g.playable.el.append(b, s);
+  for (const n of g.names) {
+    n.el.textContent = m.atlas.name(n.country);
+    n.w = 0;
+  }
 }
 
-/** Highlights a country on the sheet, or clears the highlight with ''. */
+/** labels: {lang, us, playable, soon}, in the player's language. */
+export function setWorld(json) {
+  if (!m) return;
+  const labels = JSON.parse(json);
+  m.globe.labels = labels;
+  if (m.atlas) {
+    m.atlas.setLang(labels.lang);
+    writeGlobeLabels();
+  }
+}
+
+/** Zooms out until the whole world is on the screen. labels as setWorld. */
+export async function enterWorld(json) {
+  if (!m) return;
+  setWorld(json);
+  if (m.dive) await leaveCity();
+  m.focus = null;
+  const narrow = Math.min(Math.max(1 / m.camera.aspect, 1), 2.2);
+  const target = new THREE.Vector3(project(0, 20)[0] - 400, 0, project(0, 20)[1]);
+  const d = 5600 * Math.min(narrow, 1.25);
+  fly(target, target.clone().add(new THREE.Vector3(0, d * 0.82, d * 0.58)), 1500);
+}
+
+/** Back to America. */
+export function leaveWorld() {
+  if (!m) return;
+  selectCountry('');
+  resetView();
+}
+
+/** Highlights a country under the fog and names it Coming Soon, or clears it with ''. */
 export function selectCountry(id) {
-  const w = m?.world;
-  if (!w?.atlas) return;
-  w.atlas.select(id || null);
-  const c = id && id !== 'USA' ? w.atlas.countries.find((x) => x.id === id) : null;
-  const t = w.pickTag;
+  const g = m?.globe;
+  const a = m?.atlas;
+  if (!g || !a) return;
+  g.selected = id && id !== 'USA' ? id : '';
+  a.select(g.selected || null);
+  const c = g.selected ? a.countries.find((x) => x.id === g.selected) : null;
+  const t = g.pickTag;
   if (!c) { t.el.style.display = 'none'; return; }
-  const at = w.atlas.centre(id);
+  const at = a.centre(g.selected);
   t.pos.copy(at.pos);
   t.el.innerHTML = '';
   const b = document.createElement('b');
-  b.textContent = w.atlas.name(c);
+  b.textContent = a.name(c);
   const s = document.createElement('span');
-  s.textContent = w.labels.soon;
+  s.textContent = g.labels?.soon ?? 'Coming soon';
   t.el.append(b, s);
   t.el.style.display = 'flex';
-  const d = Math.max(at.size, 120) * 1.6 + 260;
+  const d = Math.max(at.size, 300) * 1.5 + 500;
   const target = at.pos.clone().setY(0);
-  w.flight = {
-    from: { pos: w.camera.position.clone(), target: w.controls.target.clone() },
-    to: { pos: target.clone().add(new THREE.Vector3(0, d * 0.9, d * 0.75)), target },
-    start: performance.now(),
-    ms: reduced() ? 1 : 900,
-  };
+  fly(target, target.clone().add(new THREE.Vector3(0, d * 0.85, d * 0.7)), 1000);
 }
 
 function countryAt(e) {
-  const w = m.world;
+  if (!m.atlas) return null;
   const r = m.renderer.domElement.getBoundingClientRect();
   const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   const ray = new THREE.Raycaster();
-  ray.setFromCamera(ndc, w.camera);
-  const hit = ray.intersectObject(w.atlas.mesh, false)[0];
-  return hit?.uv ? w.atlas.pick(hit.uv) : null;
+  ray.setFromCamera(ndc, m.camera);
+  const hit = ray.intersectObject(m.atlas.mesh, false)[0];
+  return hit?.uv ? m.atlas.pick(hit.uv) : null;
 }
 
 function pickWorld(e) {
   const c = countryAt(e);
-  m.onPick('country', c ? `${c.id}|${m.world.atlas.name(c)}` : '');
+  if (c && c.id !== 'USA') m.onPick('country', `${c.id}|${m.atlas.name(c)}`);
+  else if (m.globe.selected) m.onPick('country', '');
 }
 
+/** On a mouse, a country under the pointer says what it is. e = null hides the tag. */
 function hoverWorld(e) {
-  const w = m.world;
-  if (!w?.shown || e.pointerType !== 'mouse') return;
-  const c = countryAt(e);
-  const el = w.hover;
-  if (!c) {
+  const el = m.globe?.hover;
+  if (!el) return;
+  const c = e && countryAt(e);
+  if (!c || c.id === 'USA') {
     el.style.display = 'none';
-    m.container.style.cursor = 'grab';
     return;
   }
-  const playable = c.id === 'USA';
-  el.className = 'world-hover' + (playable ? ' playable' : '');
-  el.textContent = `${w.atlas.name(c)} · ${playable ? w.labels.playable : w.labels.soon}`;
+  const soon = m.globe.labels?.soon ?? 'Coming soon';
+  el.className = 'world-hover';
+  el.textContent = `${m.atlas.name(c)} · ${soon}`;
   const r = m.container.getBoundingClientRect();
   el.style.transform = `translate(${Math.round(e.clientX - r.left + 14)}px, ${Math.round(e.clientY - r.top + 14)}px)`;
   el.style.display = 'block';
-  m.container.style.cursor = 'pointer';
 }
 
-function drawWorld(now) {
-  const w = m.world;
-  if (w.flight) {
-    const f = w.flight;
-    const t = easeOut((now - f.start) / f.ms);
-    w.camera.position.lerpVectors(f.from.pos, f.to.pos, t);
-    w.controls.target.lerpVectors(f.from.target, f.to.target, t);
-    if (t >= 1) w.flight = null;
+/** Every frame: the fog drifts, country names come and go with the zoom, the world mode follows the camera. */
+function drawGlobe(now) {
+  const dist = m.camera.position.distanceTo(m.controls.target);
+  m.scene.fog.near = Math.max(1700, dist * 1.4);
+  m.scene.fog.far = Math.max(3200, dist * 3.4);
+  const g = m.globe;
+  const a = m.atlas;
+  if (!g || !a) return;
+  a.tick(now / 1000);
+  const out = dist > WORLD_AT;
+  if (out !== g.out) {
+    g.out = out;
+    m.onPick('world', out ? 'on' : '');
   }
-  w.controls.update();
   const cw = m.container.clientWidth;
   const ch = m.container.clientHeight;
   const v = new THREE.Vector3();
-  for (const t of w.tags) {
-    if (t.el.style.display === 'none' && t === w.pickTag) continue;
-    v.copy(t.pos).project(w.camera);
-    const show = v.z < 1;
-    t.el.style.visibility = show ? 'visible' : 'hidden';
-    if (show) {
-      t.el.style.transform = `translate(${Math.round((v.x * 0.5 + 0.5) * cw)}px, ${Math.round((-v.y * 0.5 + 0.5) * ch)}px) translate(-50%, -100%)`;
+  for (const t of g.tags) {
+    const wanted = t === g.playable ? out : t === g.pickTag ? !!g.selected : false;
+    if (!wanted) {
+      if (t.el.style.display !== 'none') t.el.style.display = 'none';
+      continue;
     }
+    v.copy(t.pos).project(m.camera);
+    t.el.style.display = 'flex';
+    t.el.style.visibility = v.z < 1 ? 'visible' : 'hidden';
+    t.el.style.transform = `translate(${Math.round((v.x * 0.5 + 0.5) * cw)}px, ${Math.round((-v.y * 0.5 + 0.5) * ch)}px) translate(-50%, -100%)`;
   }
-  // Big countries are named from afar, small ones only up close; never under the selected tag.
-  const dist = w.camera.position.distanceTo(w.controls.target);
-  const reach = [0, 2200, 1700, 1250, 900, 650];
-  // Bigger countries are placed first; a name that would overlap one already placed waits for a closer look.
+  // Big countries are named from afar, small ones only up close; a name that would overlap one
+  // already placed waits for a closer look.
+  const reach = [0, 9000, 7000, 5200, 3800, 2700];
   const placed = [];
-  const picked = w.pickTag.el.querySelector('b')?.textContent;
-  for (const n of w.names) {
-    let show = dist < reach[Math.min(n.rank, 5)] && n.el.textContent !== picked;
+  for (const n of g.names) {
+    let show = dist < reach[Math.min(n.rank, 5)] && n.id !== g.selected;
     let x = 0;
     let y = 0;
     if (show) {
-      v.copy(n.pos).project(w.camera);
+      v.copy(n.pos).project(m.camera);
       show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       x = (v.x * 0.5 + 0.5) * cw;
       y = (-v.y * 0.5 + 0.5) * ch;
@@ -1415,7 +1436,6 @@ function drawWorld(now) {
       n.shown = show;
     }
   }
-  m.renderer.render(w.atlas.scene, w.camera);
 }
 
 /** Highways, rail lines and ports, built once from the mode data and shown in the Money mode. */

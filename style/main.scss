@@ -4652,3 +4652,12 @@ button.back-ink {
     top: 118px;
   }
 }
+
+/* One map: the world's names and tags belong to it, not to a city seen from the street. */
+.diving {
+  .world-name,
+  .world-tag,
+  .world-hover {
+    display: none !important;
+  }
+}
