@@ -133,6 +133,29 @@ function emblemTexture(owner, ink) {
   return tex;
 }
 
+let contestG = null;
+let stripeTex = null;
+function contestGeo() {
+  contestG ??= new THREE.RingGeometry(6.5, 10.5, 48);
+  return contestG;
+}
+/** Red and paper diagonal stripes: a contested place, readable without colour alone. */
+function stripeTexture() {
+  stripeTex ??= (() => {
+    const t = canvasTexture(64, 64, (g) => {
+      g.fillStyle = '#f6f1e3';
+      g.fillRect(0, 0, 64, 64);
+      g.strokeStyle = '#c8201a';
+      g.lineWidth = 9;
+      for (let i = -64; i < 128; i += 18) { g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 64, 0); g.stroke(); }
+    });
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(3, 3);
+    return t;
+  })();
+  return stripeTex;
+}
+
 let coinG = null;
 let coinM = null;
 function coinGeo() {
@@ -446,10 +469,16 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       watch.position.y = 0.7;
       watch.scale.setScalar(2.6);
       watch.visible = false;
-      group.add(halo, coin, watch);
+      const contest = new THREE.Mesh(contestGeo(), new THREE.MeshBasicMaterial({
+        map: stripeTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      }));
+      contest.rotation.x = -Math.PI / 2;
+      contest.position.y = 0.9;
+      contest.visible = false;
+      group.add(halo, coin, watch, contest);
       scene.add(group);
       m.cities.set(c.id, {
-        ...c, group, head, emblem, size, tall, crowd, crowdCount: 0, halo, coin, watch,
+        ...c, group, head, emblem, size, tall, crowd, crowdCount: 0, halo, coin, watch, contest,
         owner: '', heat: 0, phase: Math.random() * 6.3,
       });
       m.pickables.push(head, emblem);
@@ -472,7 +501,8 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       return ray.intersectObjects(m.pickables, false)[0]?.object.userData ?? null;
     };
     renderer.domElement.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse' || m.dive || m.world) return;
+      if (m.world) { hoverWorld(e); return; }
+      if (e.pointerType !== 'mouse' || m.dive) return;
       const h = hit(e);
       setHovered(h ? h.kind === 'city' ? m.cities.get(h.id).state : h.id : null);
       for (const c of m.cities.values()) c.hover = h?.kind === 'city' && h.id === c.id;
@@ -498,7 +528,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       } else {
         flyToCity(h.id);
       }
-      onHover(h.kind, h.id, e.clientX, e.clientY);
+      onHover('', '', 0, 0);
       onPick(h.kind, h.id);
     });
 
@@ -580,6 +610,9 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       const mu = m.turfUniforms.uMute;
       if (Math.abs(mu.value - mute) > 0.002) mu.value += (mute - mu.value) * k;
       else mu.value = mute;
+      for (const c of m.cities.values()) {
+        if (c.contest.visible && !still) c.contest.rotation.z = now / 4000;
+      }
       if (m.mode === 'pressure') {
         for (const c of m.cities.values()) {
           if (!c.halo.visible) continue;
@@ -639,7 +672,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
         v.copy(c.group.position);
         v.y += c.tall + c.size + 3;
         v.project(camera);
-        const show = v.z < 1 && (c.big || zoomedIn || m.player?.id === l.id);
+        const show = v.z < 1 && (c.big || zoomedIn || m.player?.id === l.id || (m.mode === 'pressure' && c.probe));
         if (show !== l.shown) {
           l.el.style.display = show ? 'block' : 'none';
           l.shown = show;
@@ -655,7 +688,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       }
 
       m.slips = m.slips.filter((sl) => {
-        if (now - sl.born > 5200) { sl.el.remove(); return false; }
+        if (now - sl.born > 9000) { sl.el.remove(); return false; }
         const c = m.cities.get(sl.id);
         v.copy(c.group.position);
         v.y += c.tall + c.size + 6;
@@ -1079,6 +1112,8 @@ function applyMode() {
   }
   const moved = new Set(m.moves.length ? JSON.parse(m.last?.[2] ?? '[]').map((mv) => mv.to) : []);
   const watch = new Set(m.extras.watch ?? []);
+  const probes = new Set(m.extras.probes ?? []);
+  ensureRoutes();
   for (const c of m.cities.values()) {
     const home = c.id === m.extras.home;
     c.threat = home && !!m.extras.threat;
@@ -1088,9 +1123,17 @@ function applyMode() {
     c.halo.scale.setScalar(c.haloSize);
     c.coin.visible = mode === 'money';
     c.watch.visible = mode === 'pressure' && watch.has(c.id) && !moved.has(c.id);
+    c.contest.visible = mode !== 'money' && moved.has(c.id);
+    c.probe = probes.has(c.id);
+    const label = m.labels.find((l) => l.id === c.id)?.el;
+    if (label) {
+      label.classList.toggle('probe', c.probe);
+      label.dataset.probe = m.extras.probe ?? 'File';
+    }
     c.emblem.material.color.set(mode === 'control' || home ? 0xffffff : 0x9a9488);
   }
   for (const mv of m.moves) mv.group.visible = mode !== 'money';
+  if (m.corridors) m.corridors.visible = mode === 'money';
   if (m.routes) {
     m.routes.group.visible = mode !== 'pressure';
     for (const o of m.routes.group.children) {
@@ -1159,6 +1202,21 @@ export async function enterWorld(json) {
   tag('playable', `<b>${labels.us}</b><span>${labels.playable}</span>`, home.pos.clone());
   m.world.pickTag = tag('soon', '', new THREE.Vector3());
   m.world.pickTag.el.style.display = 'none';
+  // Country names, revealed as the camera comes closer.
+  m.world.names = atlas.names.map((n) => {
+    const el = document.createElement('div');
+    el.className = 'world-name rank-' + Math.min(n.rank, 5);
+    el.textContent = n.text;
+    el.style.display = 'none';
+    m.container.appendChild(el);
+    return { ...n, el, shown: false, w: 0 };
+  });
+  // On a mouse, hovering a country already says what it is.
+  const hover = document.createElement('div');
+  hover.className = 'world-hover';
+  hover.style.display = 'none';
+  m.container.appendChild(hover);
+  m.world.hover = hover;
 
   m.controls.enabled = false;
   controls.enabled = true;
@@ -1174,6 +1232,8 @@ export async function leaveWorld() {
   const w = m.world;
   await wipe(true);
   for (const t of w.tags) t.el.remove();
+  for (const n of w.names) n.el.remove();
+  w.hover.remove();
   w.controls.dispose();
   w.atlas.dispose();
   m.world = null;
@@ -1211,15 +1271,38 @@ export function selectCountry(id) {
   };
 }
 
-function pickWorld(e) {
+function countryAt(e) {
   const w = m.world;
   const r = m.renderer.domElement.getBoundingClientRect();
   const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   const ray = new THREE.Raycaster();
   ray.setFromCamera(ndc, w.camera);
   const hit = ray.intersectObject(w.atlas.mesh, false)[0];
-  const c = hit?.uv ? w.atlas.pick(hit.uv) : null;
-  m.onPick('country', c ? `${c.id}|${w.atlas.name(c)}` : '');
+  return hit?.uv ? w.atlas.pick(hit.uv) : null;
+}
+
+function pickWorld(e) {
+  const c = countryAt(e);
+  m.onPick('country', c ? `${c.id}|${m.world.atlas.name(c)}` : '');
+}
+
+function hoverWorld(e) {
+  const w = m.world;
+  if (!w?.shown || e.pointerType !== 'mouse') return;
+  const c = countryAt(e);
+  const el = w.hover;
+  if (!c) {
+    el.style.display = 'none';
+    m.container.style.cursor = 'grab';
+    return;
+  }
+  const playable = c.id === 'USA';
+  el.className = 'world-hover' + (playable ? ' playable' : '');
+  el.textContent = `${w.atlas.name(c)} · ${playable ? w.labels.playable : w.labels.soon}`;
+  const r = m.container.getBoundingClientRect();
+  el.style.transform = `translate(${Math.round(e.clientX - r.left + 14)}px, ${Math.round(e.clientY - r.top + 14)}px)`;
+  el.style.display = 'block';
+  m.container.style.cursor = 'pointer';
 }
 
 function drawWorld(now) {
@@ -1244,5 +1327,95 @@ function drawWorld(now) {
       t.el.style.transform = `translate(${Math.round((v.x * 0.5 + 0.5) * cw)}px, ${Math.round((-v.y * 0.5 + 0.5) * ch)}px) translate(-50%, -100%)`;
     }
   }
+  // Big countries are named from afar, small ones only up close; never under the selected tag.
+  const dist = w.camera.position.distanceTo(w.controls.target);
+  const reach = [0, 2200, 1700, 1250, 900, 650];
+  // Bigger countries are placed first; a name that would overlap one already placed waits for a closer look.
+  const placed = [];
+  const picked = w.pickTag.el.querySelector('b')?.textContent;
+  for (const n of w.names) {
+    let show = dist < reach[Math.min(n.rank, 5)] && n.el.textContent !== picked;
+    let x = 0;
+    let y = 0;
+    if (show) {
+      v.copy(n.pos).project(w.camera);
+      show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+      x = (v.x * 0.5 + 0.5) * cw;
+      y = (-v.y * 0.5 + 0.5) * ch;
+    }
+    if (show) {
+      if (!n.w) {
+        n.el.style.display = 'block';
+        n.w = n.el.offsetWidth + 8;
+        n.h = n.el.offsetHeight + 6;
+        if (!n.shown) n.el.style.display = 'none';
+      }
+      const r = [x - n.w / 2, y - n.h / 2, x + n.w / 2, y + n.h / 2];
+      show = !placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+      if (show) {
+        placed.push(r);
+        n.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+      }
+    }
+    if (show !== n.shown) {
+      n.el.style.display = show ? 'block' : 'none';
+      n.shown = show;
+    }
+  }
   m.renderer.render(w.atlas.scene, w.camera);
+}
+
+/** Highways, rail lines and ports, built once from the mode data and shown in the Money mode. */
+function ensureRoutes() {
+  const routes = m.extras.routes;
+  if (m.corridors || !routes?.length) return;
+  const group = new THREE.Group();
+  const at = (id) => {
+    const c = m.cities.get(id);
+    if (!c) return null;
+    const st = m.states.get(c.state);
+    return new THREE.Vector3(c.x - CX, (st?.height ?? 8) + 1.4, c.y - CZ);
+  };
+  const road = lineMaterial({ color: 0x121110, linewidth: 4.5 });
+  const lane = lineMaterial({ color: 0xf6f1e3, linewidth: 1.6 });
+  const rail = lineMaterial({ color: 0x121110, linewidth: 2 });
+  const ties = lineMaterial({ color: 0x121110, linewidth: 5, dashed: true, dashSize: 1.2, gapSize: 3.2 });
+  for (const r of routes) {
+    const pos = [];
+    for (let i = 0; i + 1 < r.cities.length; i++) {
+      const a = at(r.cities[i]);
+      const b = at(r.cities[i + 1]);
+      if (!a || !b) continue;
+      if (r.kind === 'rail') { a.y += 0.6; b.y += 0.6; a.x += 1.6; b.x += 1.6; }
+      pos.push(a.x, a.y, a.z, b.x, b.y, b.z);
+    }
+    if (!pos.length) continue;
+    const mats = r.kind === 'road' ? [road, lane] : [rail, ties];
+    for (const mat of mats) {
+      const line = new LineSegments2(new LineSegmentsGeometry().setPositions(pos), mat);
+      if (mat.dashed) line.computeLineDistances();
+      line.renderOrder = 1;
+      group.add(line);
+    }
+  }
+  const anchor = canvasTexture(64, 64, (g) => {
+    g.fillStyle = '#121110';
+    g.beginPath(); g.arc(32, 32, 30, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f6f1e3';
+    g.font = 'bold 40px serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('⚓', 32, 35);
+  });
+  for (const id of m.extras.ports ?? []) {
+    const p = at(id);
+    if (!p) continue;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: anchor, depthWrite: false }));
+    s.scale.setScalar(9);
+    s.position.copy(p).add(new THREE.Vector3(-9, 5, 4));
+    group.add(s);
+  }
+  group.visible = false;
+  m.scene.add(group);
+  m.corridors = group;
 }

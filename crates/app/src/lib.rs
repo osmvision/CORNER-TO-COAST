@@ -4,6 +4,7 @@ mod cutin;
 mod game;
 mod hood;
 pub mod i18n;
+mod inspect;
 mod map3d;
 mod modes;
 mod paper;
@@ -271,6 +272,16 @@ pub async fn spend_money(
     with_world(|w| {
         w.spend(&id, what, &corner)?;
         Ok(player_view(w.player(&id).expect("spent")))
+    })
+}
+
+/// Ends the day: spends a banked night, and the crew is ready again in the morning.
+#[server]
+pub async fn end_day(id: String) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    with_world(|w| {
+        w.end_day(&id)?;
+        Ok(player_view(w.player(&id).expect("slept")))
     })
 }
 

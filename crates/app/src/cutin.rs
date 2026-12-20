@@ -243,6 +243,10 @@ pub fn Callout(
     text: String,
     tone: Tone,
     lang: RwSignal<Lang>,
+    /// How long it stays, in milliseconds; the bar under it drains over that time.
+    life: u64,
+    /// A tap closes it early.
+    on_close: Callback<()>,
 ) -> impl IntoView {
     let member = cast::find(speaker);
     let tone = match tone {
@@ -251,9 +255,9 @@ pub fn Callout(
         Tone::Plain => "plain",
     };
     view! {
-        <div class=format!("callout {tone}") role="status">
+        <div class=format!("callout {tone}") role="status" style=format!("--life: {life}ms")>
             {member.and_then(|m| m.src()).map(|src| view! { <img class="callout-face" src=src alt=""/> })}
-            <div class="callout-bubble">
+            <div class="callout-bubble" on:click=move |_| on_close.run(())>
                 {member.map(|m| view! { <b>{move || m.name(lang.get())}</b> })}
                 <p>{text}</p>
             </div>

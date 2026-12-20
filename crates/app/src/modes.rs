@@ -44,6 +44,13 @@ fn legend(l: Lang, m: MapMode, p: Option<&PlayerView>, inside: bool) -> Vec<Line
                     "Flèche : une attaque annoncée sur une ville",
                 )),
             ),
+            (
+                "sw-stripe",
+                s(l.of(
+                    "Striped ring: a contested city",
+                    "Anneau rayé : une ville disputée",
+                )),
+            ),
         ],
         (MapMode::Control, true) => vec![
             ("sw-you", s(l.of("Red: yours", "Rouge : à toi"))),
@@ -69,6 +76,13 @@ fn legend(l: Lang, m: MapMode, p: Option<&PlayerView>, inside: bool) -> Vec<Line
                 s(l.of(
                     "Arrow: a move announced. Known.",
                     "Flèche : une attaque annoncée. C'est sûr.",
+                )),
+            ),
+            (
+                "sw-probe",
+                s(l.of(
+                    "File tag: the Law has an investigation open",
+                    "Étiquette dossier : la police a ouvert une enquête",
                 )),
             ),
             (
@@ -105,6 +119,13 @@ fn legend(l: Lang, m: MapMode, p: Option<&PlayerView>, inside: bool) -> Vec<Line
                 s(l.of(
                     "Dashed road: a gang's supply route",
                     "Route pointillée : l'approvisionnement d'un gang",
+                )),
+            ),
+            (
+                "sw-highway",
+                s(l.of(
+                    "Highway, rail line (ties), ⚓ port",
+                    "Autoroute, voie ferrée (traverses), ⚓ port",
                 )),
             ),
         ],
@@ -159,7 +180,34 @@ pub fn MapModes(
     me: RwSignal<Option<PlayerView>>,
     dive: RwSignal<Option<String>>,
     lang: RwSignal<Lang>,
+    before: RwSignal<bool>,
+    has_before: Signal<bool>,
 ) -> impl IntoView {
+    // Once the changes are read, the toggle goes away with them.
+    Effect::new(move |_| {
+        if !has_before.get() {
+            before.set(false);
+        }
+    });
+    let past = move || {
+        (has_before.get() && dive.with(Option::is_none)).then(|| {
+            view! {
+                <button
+                    type="button"
+                    class="mode-before"
+                    aria-pressed=move || before.get().to_string()
+                    on:click=move |_| before.update(|b| *b = !*b)
+                >
+                    {move || match (before.get(), lang.get()) {
+                        (true, l) => l.of("Showing: before · back to now", "Avant · revenir à maintenant"),
+                        (false, l) => l.of("See the map before the latest changes", "Voir la carte avant les derniers changements"),
+                    }}
+                </button>
+            }
+        })
+    };
+    // The legend folds away so the map keeps the room; choosing a mode opens it.
+    let open = RwSignal::new(false);
     let chips = move || {
         let l = lang.get();
         MapMode::ALL
@@ -170,7 +218,10 @@ pub fn MapModes(
                         type="button"
                         class=format!("mode-{}", m.id())
                         aria-pressed=move || (mode.get() == m).to_string()
-                        on:click=move |_| mode.set(m)
+                        on:click=move |_| {
+                            mode.set(m);
+                            open.set(true);
+                        }
                     >
                         {name(l, m)}
                     </button>
@@ -195,8 +246,22 @@ pub fn MapModes(
     };
     view! {
         <section class="map-modes" aria-label=move || lang.get().of("Map", "Carte")>
-            <div class="mode-chips" role="group">{chips}</div>
-            <ul class="mode-legend">{lines}</ul>
+            {past}
+            <div class="mode-chips" role="group">
+                {chips}
+                <button
+                    type="button"
+                    class="mode-key"
+                    aria-expanded=move || open.get().to_string()
+                    aria-label=move || lang.get().of("Legend", "Légende")
+                    on:click=move |_| open.update(|o| *o = !*o)
+                >
+                    {move || if open.get() { "×".to_string() } else { "?".to_string() }}
+                </button>
+            </div>
+            <Show when=move || open.get()>
+                <ul class="mode-legend">{lines}</ul>
+            </Show>
         </section>
     }
 }

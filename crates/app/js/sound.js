@@ -3,6 +3,8 @@
 // keys motif and vinyl crackle. Silent until the player turns it on; the game never needs it.
 //
 // Scenes: 'table' (the strategy map), 'street' (inside a city), 'world' (the atlas).
+// Places add a quiet ambience under the music: street, store, precinct, laundromat.
+// Eras change the palette: early electro, then harder boom-bap, then darker and slower.
 
 const BPM = { table: 88, street: 92, world: 80 };
 const SWING = 0.12;
@@ -39,12 +41,28 @@ const PATTERNS = {
   },
 };
 
+// The palette of each era: tempo shift, swing, busier hats, claps, scratches, darker chords.
+const ERAS = {
+  Vacuum: { bpm: 6, swing: 0.04, hats: false, clap: true, scratch: 0, dark: 0 },
+  WhiteWave: { bpm: 8, swing: 0.06, hats: true, clap: true, scratch: 0.05, dark: 0 },
+  Crackdown: { bpm: 0, swing: 0.12, hats: false, clap: false, scratch: 0.1, dark: 0 },
+  Wars: { bpm: -2, swing: 0.16, hats: false, clap: false, scratch: 0.18, dark: -1 },
+  Reckoning: { bpm: -6, swing: 0.14, hats: false, clap: false, scratch: 0.08, dark: -1 },
+  Millennium: { bpm: -2, swing: 0.1, hats: true, clap: false, scratch: 0.04, dark: 0 },
+};
+
 let ctx = null;
 let master = null;
 let bus = null;
+let musicGain = null;
+let ambGain = null;
+let ambBus = null;
+let amb = null;
+let era = ERAS.Vacuum;
+let place = '';
 let crackle = null;
 let noise = null;
-let state = { on: false, volume: 0.5, scene: 'table' };
+let state = { on: false, music: 0.5, ambience: 0.5, scene: 'table' };
 let step = 0;
 let bar = 0;
 let next = 0;
@@ -65,7 +83,12 @@ function setup() {
   warm.type = 'lowpass';
   warm.frequency.value = 7000;
   bus = ctx.createGain();
-  bus.connect(warm).connect(comp).connect(master).connect(ctx.destination);
+  musicGain = ctx.createGain();
+  ambGain = ctx.createGain();
+  ambBus = ctx.createGain();
+  master.connect(ctx.destination);
+  bus.connect(warm).connect(comp).connect(musicGain).connect(master);
+  ambBus.connect(ambGain).connect(master);
   const len = ctx.sampleRate;
   noise = ctx.createBuffer(1, len, ctx.sampleRate);
   const d = noise.getChannelData(0);
@@ -93,7 +116,7 @@ function makeCrackle() {
   return src;
 }
 
-function noiseHit(t, { freq, type, q = 1, dur, gain }) {
+function noiseHit(t, { freq, type, q = 1, dur, gain, out = bus }) {
   const src = ctx.createBufferSource();
   src.buffer = noise;
   const f = ctx.createBiquadFilter();
@@ -103,8 +126,27 @@ function noiseHit(t, { freq, type, q = 1, dur, gain }) {
   const g = ctx.createGain();
   g.gain.setValueAtTime(gain, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(f).connect(g).connect(bus);
+  src.connect(f).connect(g).connect(out);
   src.start(t, Math.random() * 0.5, dur + 0.05);
+}
+
+// A turntable scratch: a noise burst whose pitch is dragged back and forth.
+function scratch(t, len) {
+  const src = ctx.createBufferSource();
+  src.buffer = noise;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 6;
+  f.frequency.setValueAtTime(500, t);
+  f.frequency.exponentialRampToValueAtTime(2400, t + len * 0.45);
+  f.frequency.exponentialRampToValueAtTime(400, t + len);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.32, t + 0.02);
+  g.gain.setValueAtTime(0.32, t + len * 0.5);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  src.connect(f).connect(g).connect(bus);
+  src.start(t, Math.random() * 0.5, len + 0.05);
 }
 
 function kick(t) {
@@ -175,13 +217,18 @@ function keys(t, midi, dur, gain = 0.07) {
 
 function schedule() {
   const p = PATTERNS[state.scene] ?? PATTERNS.table;
-  const sixteenth = 60 / (BPM[state.scene] ?? 88) / 4;
+  const sixteenth = 60 / ((BPM[state.scene] ?? 88) + era.bpm) / 4;
   while (next < ctx.currentTime + LOOK) {
-    const t = next + (step % 2 ? sixteenth * SWING : 0);
+    const t = next + (step % 2 ? sixteenth * (era.swing ?? SWING) : 0);
     if (p.k[step] === 'x') kick(t);
-    if (p.s[step] === 'x') snare(t);
+    if (p.s[step] === 'x') {
+      snare(t);
+      if (era.clap) noiseHit(t + 0.012, { freq: 1200, type: 'bandpass', q: 1.4, dur: 0.12, gain: 0.3 });
+    }
     if (p.h[step] === 'x' || p.h[step] === 'o') hat(t, p.h[step] === 'o');
-    const chord = p.chords[bar % p.chords.length];
+    else if (era.hats && step % 2 === 1) hat(t, false);
+    if (step === 14 && bar % 4 === 3 && Math.random() < era.scratch * 4) scratch(t, sixteenth * 2);
+    const chord = p.chords[bar % p.chords.length].map((n) => n + era.dark);
     const b = p.bass[step];
     if (b !== null && b !== undefined) bass(t, p.root + b + chord[0], sixteenth * 2.6);
     if (step === 0) for (const n of chord) keys(t, p.root + 24 + n, sixteenth * 14, 0.035);
@@ -202,12 +249,16 @@ function fade(to, secs = 1.2) {
   master.gain.linearRampToValueAtTime(to, now + secs);
 }
 
-/** Turn the music on or off and set its volume (0..1). Must first be called from a tap. */
-export function setSound(on, volume) {
+/** Sound on or off, music and ambience levels (0..1). Must first be called from a tap. */
+export function setSound(on, music, ambience) {
   state.on = !!on;
-  state.volume = Math.min(Math.max(volume, 0), 1);
+  state.music = Math.min(Math.max(music, 0), 1);
+  state.ambience = Math.min(Math.max(ambience ?? music, 0), 1);
   if (!state.on && !ctx) return;
   setup();
+  const now = ctx.currentTime;
+  musicGain.gain.setTargetAtTime(state.music * state.music * 0.6, now, 0.2);
+  ambGain.gain.setTargetAtTime(state.ambience * state.ambience * 0.9, now, 0.2);
   if (state.on) {
     ctx.resume();
     if (!timer) {
@@ -215,16 +266,133 @@ export function setSound(on, volume) {
       step = 0;
       timer = setInterval(schedule, 25);
     }
-    fade(state.volume * state.volume * 0.6);
+    fade(1);
+    startAmbience();
   } else {
     fade(0, 0.5);
     setTimeout(() => {
       if (state.on) return;
       clearInterval(timer);
       timer = null;
+      stopAmbience();
       ctx.suspend();
     }, 600);
   }
+}
+
+/** The era of the campaign: the palette shifts at the next bar. */
+export function setEra(name) {
+  era = ERAS[name] ?? ERAS.Vacuum;
+}
+
+/** Where the player stands: '' (the map), street, store, precinct or suds. */
+export function setPlace(name) {
+  if (name === place) return;
+  place = name;
+  if (state.on && ctx) startAmbience();
+}
+
+// A continuous bed for the place, plus a few sounds now and then. Quiet by design.
+function startAmbience() {
+  stopAmbience();
+  if (!place) return;
+  const nodes = [];
+  const loop = (gain, freq, type = 'lowpass') => {
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    src.connect(f).connect(g).connect(ambBus);
+    src.start();
+    nodes.push(src);
+    return g;
+  };
+  const hum = (hzv, gain, type = 'sine') => {
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.value = hzv;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    o.connect(g).connect(ambBus);
+    o.start();
+    nodes.push(o);
+  };
+  const tone = (t, f, dur, gain, type = 'sine') => {
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.value = f;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(ambBus);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  };
+  let events = () => {};
+  if (place === 'street') {
+    loop(0.35, 320);
+    events = (t) => {
+      if (Math.random() < 0.5) {
+        tone(t, 392, 0.28, 0.05, 'square');
+        tone(t, 494, 0.28, 0.04, 'square');
+      } else {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.frequency.setValueAtTime(700, t);
+        o.frequency.linearRampToValueAtTime(1000, t + 1.2);
+        o.frequency.linearRampToValueAtTime(700, t + 2.4);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.025, t + 0.6);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+        o.connect(g).connect(ambBus);
+        o.start(t);
+        o.stop(t + 2.7);
+      }
+    };
+  } else if (place === 'store') {
+    hum(60, 0.03);
+    hum(120, 0.015);
+    loop(0.05, 900);
+    events = (t) => { tone(t, 1318, 0.9, 0.05); tone(t + 0.22, 1046, 1.2, 0.05); };
+  } else if (place === 'precinct') {
+    hum(120, 0.012, 'sawtooth');
+    loop(0.04, 700);
+    events = (t) => {
+      if (Math.random() < 0.7) noiseHit(t, { freq: 1600, type: 'bandpass', q: 3, dur: 0.5, gain: 0.08, out: ambBus });
+      else for (let i = 0; i < 4; i++) { tone(t + i * 0.05, i % 2 ? 480 : 440, 0.05, 0.03); }
+    };
+  } else if (place === 'suds') {
+    const g = loop(0.12, 260);
+    const lfo = ctx.createOscillator();
+    const depth = ctx.createGain();
+    lfo.frequency.value = 0.5;
+    depth.gain.value = 0.08;
+    lfo.connect(depth).connect(g.gain);
+    lfo.start();
+    nodes.push(lfo);
+    events = (t) => tone(t, 880, 0.15, 0.02, 'triangle');
+  }
+  let alive = true;
+  const tickle = () => {
+    if (!alive) return;
+    events(ctx.currentTime + 0.05);
+    amb.timer = setTimeout(tickle, 5000 + Math.random() * 7000);
+  };
+  amb = { nodes, stop: () => { alive = false; } };
+  amb.timer = setTimeout(tickle, 2500 + Math.random() * 3000);
+}
+
+function stopAmbience() {
+  if (!amb) return;
+  amb.stop();
+  clearTimeout(amb.timer);
+  for (const n of amb.nodes) { try { n.stop(); } catch { /* already stopped */ } }
+  amb = null;
 }
 
 /** Where the player is: the groove changes at the next bar. */

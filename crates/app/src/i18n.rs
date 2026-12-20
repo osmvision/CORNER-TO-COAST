@@ -158,6 +158,7 @@ pub enum Key {
     Hint,
     ErrNoHustle,
     ErrFirstNight,
+    ErrNoNight,
     ErrName,
     ErrCity,
     ErrCash,
@@ -393,10 +394,14 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
             "Glisse pour déplacer la carte, clic droit ou deux doigts pour la tourner, molette ou pincement pour zoomer, clique une ville pour y aller.",
         ),
         ErrNoHustle => l.of(
-            "Out of hustle. You get one back every tick.",
-            "Plus d'énergie. Tu en récupères une à chaque tour.",
+            "Out of energy. One comes back every hour, or end your day to sleep it off.",
+            "Plus d'énergie. Elle revient d'un point par heure, ou finis ta journée pour dormir.",
         ),
         ErrFirstNight => l.of("Finish the First Night first.", "Termine d'abord la première nuit."),
+        ErrNoNight => l.of(
+            "No night left in reserve. You earn one every four hours.",
+            "Plus de nuit en réserve. Tu en gagnes une toutes les quatre heures.",
+        ),
         ErrName => l.of("Pick a name (1 to 24 letters).", "Choisis un nom (1 à 24 lettres)."),
         ErrCity => l.of("Pick a city first.", "Choisis d'abord une ville."),
         ErrCash => l.of("Not enough cash for that.", "Pas assez d'argent pour ça."),
@@ -462,6 +467,8 @@ pub fn error(lang: Lang, message: &str) -> &'static str {
         Key::ErrCity
     } else if message.contains("CannotAfford") || message.contains("CannotSpend") {
         Key::ErrCash
+    } else if message.contains("NoNight") {
+        Key::ErrNoNight
     } else if message.contains("AlreadyClaimed") {
         Key::ErrClaimed
     } else {

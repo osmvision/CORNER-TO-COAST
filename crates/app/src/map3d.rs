@@ -307,19 +307,255 @@ impl MapMode {
     }
 }
 
+/// The roads, rail lines and ports that make a city worth holding. Approximate 1980 corridors,
+/// drawn city to city in the Money mode and named in the city inspector.
+#[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum RouteKind {
+    Road,
+    Rail,
+}
+
+#[derive(Serialize)]
+pub struct Route {
+    pub kind: RouteKind,
+    pub name: &'static str,
+    pub cities: &'static [&'static str],
+}
+
+pub static ROUTES: &[Route] = &[
+    Route {
+        kind: RouteKind::Road,
+        name: "I-95",
+        cities: &[
+            "boston",
+            "providence",
+            "nyc",
+            "newark",
+            "philly",
+            "baltimore",
+            "dc",
+            "miami",
+        ],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-10",
+        cities: &[
+            "la",
+            "phoenix",
+            "elpaso",
+            "sanantonio",
+            "houston",
+            "neworleans",
+        ],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-80",
+        cities: &["oakland", "saltlake", "chicago", "cleveland", "newark"],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-90",
+        cities: &["seattle", "chicago", "cleveland", "buffalo", "boston"],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-5",
+        cities: &["seattle", "portland", "oakland", "la", "sandiego"],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-35",
+        cities: &["sanantonio", "dallas", "okc", "kansascity", "minneapolis"],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-40",
+        cities: &["albuquerque", "okc", "memphis", "nashville", "charlotte"],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-75",
+        cities: &["detroit", "cincinnati", "atlanta", "tampa", "miami"],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-70",
+        cities: &[
+            "denver",
+            "kansascity",
+            "stlouis",
+            "indianapolis",
+            "pittsburgh",
+            "baltimore",
+        ],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-15",
+        cities: &["sandiego", "vegas", "saltlake"],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-25",
+        cities: &["albuquerque", "denver"],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-65",
+        cities: &[
+            "chicago",
+            "indianapolis",
+            "louisville",
+            "nashville",
+            "birmingham",
+        ],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-94",
+        cities: &["minneapolis", "milwaukee", "chicago", "detroit"],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-20",
+        cities: &["dallas", "birmingham", "atlanta"],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-55",
+        cities: &["chicago", "stlouis", "memphis", "neworleans"],
+    },
+    Route {
+        kind: RouteKind::Road,
+        name: "I-64",
+        cities: &["stlouis", "louisville", "charleston_wv"],
+    },
+    Route {
+        kind: RouteKind::Rail,
+        name: "Northeast Corridor",
+        cities: &["boston", "providence", "nyc", "philly", "baltimore", "dc"],
+    },
+    Route {
+        kind: RouteKind::Rail,
+        name: "Overland Route",
+        cities: &["oakland", "saltlake", "denver", "chicago"],
+    },
+    Route {
+        kind: RouteKind::Rail,
+        name: "Santa Fe",
+        cities: &["la", "albuquerque", "kansascity", "chicago"],
+    },
+    Route {
+        kind: RouteKind::Rail,
+        name: "Sunset Route",
+        cities: &["la", "elpaso", "sanantonio", "houston", "neworleans"],
+    },
+    Route {
+        kind: RouteKind::Rail,
+        name: "Empire Builder",
+        cities: &["seattle", "minneapolis", "milwaukee", "chicago"],
+    },
+    Route {
+        kind: RouteKind::Rail,
+        name: "Lake Shore",
+        cities: &["chicago", "cleveland", "buffalo", "nyc"],
+    },
+    Route {
+        kind: RouteKind::Rail,
+        name: "Crescent",
+        cities: &[
+            "nyc",
+            "dc",
+            "charlotte",
+            "atlanta",
+            "birmingham",
+            "neworleans",
+        ],
+    },
+    Route {
+        kind: RouteKind::Rail,
+        name: "City of New Orleans",
+        cities: &["chicago", "memphis", "neworleans"],
+    },
+    Route {
+        kind: RouteKind::Rail,
+        name: "Coast Starlight",
+        cities: &["seattle", "portland", "oakland", "la"],
+    },
+];
+
+/// Cities with a working port: the sea, the Gulf or the Great Lakes.
+pub static PORTS: &[&str] = &[
+    "boston",
+    "newark",
+    "philly",
+    "baltimore",
+    "miami",
+    "tampa",
+    "neworleans",
+    "houston",
+    "la",
+    "oakland",
+    "seattle",
+    "portland",
+    "sandiego",
+    "chicago",
+    "detroit",
+    "cleveland",
+    "buffalo",
+];
+
+/// The routes through a city, and whether it has a port.
+pub fn city_routes(id: &str) -> (Vec<&'static Route>, bool) {
+    (
+        ROUTES.iter().filter(|r| r.cities.contains(&id)).collect(),
+        PORTS.contains(&id),
+    )
+}
+
+/// Above this heat the Law has a file open on a city: an investigation the Pressure mode shows.
+pub const PROBE_HEAT: u8 = 40;
+
 #[derive(Serialize)]
 struct ModeExtras<'a> {
     home: &'a str,
     threat: bool,
     watch: Vec<&'a str>,
+    /// Cities where the Law has opened a file, the player's own when a raid is announced.
+    probes: Vec<&'a str>,
+    /// The word on an investigation tag.
+    probe: &'static str,
+    routes: &'static [Route],
+    ports: &'static [&'static str],
 }
 
 /// The player's side of the Pressure mode: their city, whether a threat stands, and the rival
 /// cities nearby that could move on them without having announced anything.
-pub fn mode_json(w: &WorldView, p: Option<&Player>) -> String {
-    let Some(p) = p else {
-        return "{}".into();
+pub fn mode_json(w: &WorldView, p: Option<&Player>, lang: Lang) -> String {
+    let probe = lang.of("File", "Dossier");
+    let probes = |home: Option<&str>| -> Vec<&str> {
+        w.cities
+            .iter()
+            .filter(|c| c.heat >= PROBE_HEAT || Some(c.id.as_str()) == home)
+            .map(|c| c.id.as_str())
+            .collect()
     };
+    let Some(p) = p else {
+        return serde_json::to_string(&ModeExtras {
+            home: "",
+            threat: false,
+            watch: Vec::new(),
+            probes: probes(None),
+            probe,
+            routes: ROUTES,
+            ports: PORTS,
+        })
+        .unwrap_or_default();
+    };
+    let raid = p.threat.is_some_and(|t| t.kind == engine::ThreatKind::Raid);
     let watch = rivals(w, &p.city)
         .iter()
         .filter_map(|r| {
@@ -334,6 +570,10 @@ pub fn mode_json(w: &WorldView, p: Option<&Player>) -> String {
         home: &p.city,
         threat: p.threat.is_some(),
         watch,
+        probes: probes(raid.then_some(p.city.as_str())),
+        probe,
+        routes: ROUTES,
+        ports: PORTS,
     })
     .unwrap_or_default()
 }

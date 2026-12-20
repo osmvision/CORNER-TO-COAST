@@ -192,7 +192,7 @@ pub fn Celebration(queue: RwSignal<VecDeque<Event>>, lang: RwSignal<Lang>) -> im
                 }
                 .into_any(),
                 "job",
-                2800,
+                6000,
             ),
             EventKind::Shift { streak, cash, rep, grace } => small(
                 view! {
@@ -204,7 +204,7 @@ pub fn Celebration(queue: RwSignal<VecDeque<Event>>, lang: RwSignal<Lang>) -> im
                 }
                 .into_any(),
                 "shift-done",
-                3000,
+                6000,
             ),
         })
     }
