@@ -355,7 +355,8 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     const cities = JSON.parse(citiesJson);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    // Past 1.25 the board looks the same and an integrated GPU drops frames.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -372,7 +373,8 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 120;
-    controls.maxDistance = 7200;
+    // Far enough to see the world around America, not so far it shrinks into the dark.
+    controls.maxDistance = 5000;
     controls.minPolarAngle = 0.15;
     controls.maxPolarAngle = 1.2;
     controls.minAzimuthAngle = -0.7;
@@ -613,9 +615,25 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     const timer = new THREE.Timer();
     timer.connect(document);
     const v = new THREE.Vector3();
+    // A GPU that cannot keep up gets fewer pixels rather than a stuttering map.
+    const pace = { frames: 0, spent: 0, low: false };
     renderer.setAnimationLoop(() => {
       timer.update();
-      const dt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
+      const raw = Math.max(timer.getDelta(), 0);
+      const dt = Math.min(raw, 0.1);
+      if (!pace.low && raw < 0.25 && document.visibilityState === 'visible') {
+        pace.frames += 1;
+        pace.spent += raw;
+        if (pace.frames === 90) {
+          if (pace.spent / pace.frames > 0.02 && renderer.getPixelRatio() > 1) {
+            pace.low = true;
+            renderer.setPixelRatio(1);
+            resize();
+          }
+          pace.frames = 0;
+          pace.spent = 0;
+        }
+      }
       const k = 1 - Math.exp(-dt * 9);
       const now = performance.now();
       if (m.dive?.shown) {
@@ -1299,18 +1317,6 @@ export function setWorld(json) {
   }
 }
 
-/** Zooms out until the whole world is on the screen. labels as setWorld. */
-export async function enterWorld(json) {
-  if (!m) return;
-  setWorld(json);
-  if (m.dive) await leaveCity();
-  m.focus = null;
-  const narrow = Math.min(Math.max(1 / m.camera.aspect, 1), 2.2);
-  const target = new THREE.Vector3(project(0, 20)[0] - 400, 0, project(0, 20)[1]);
-  const d = 5600 * Math.min(narrow, 1.25);
-  fly(target, target.clone().add(new THREE.Vector3(0, d * 0.82, d * 0.58)), 1500);
-}
-
 /** Back to America. */
 export function leaveWorld() {
   if (!m) return;
@@ -1380,6 +1386,8 @@ function drawGlobe(now) {
   const dist = m.camera.position.distanceTo(m.controls.target);
   m.scene.fog.near = Math.max(1700, dist * 1.4);
   m.scene.fog.far = Math.max(3200, dist * 3.4);
+  // The further out, the more the camera looks straight down: the horizon never comes into view.
+  m.controls.maxPolarAngle = THREE.MathUtils.lerp(1.2, 0.7, THREE.MathUtils.smoothstep(dist, 1200, 4600));
   const g = m.globe;
   const a = m.atlas;
   if (!g || !a) return;
@@ -1399,13 +1407,15 @@ function drawGlobe(now) {
       continue;
     }
     v.copy(t.pos).project(m.camera);
-    t.el.style.display = 'flex';
-    t.el.style.visibility = v.z < 1 ? 'visible' : 'hidden';
-    t.el.style.transform = `translate(${Math.round((v.x * 0.5 + 0.5) * cw)}px, ${Math.round((-v.y * 0.5 + 0.5) * ch)}px) translate(-50%, -100%)`;
+    const at = `translate(${Math.round((v.x * 0.5 + 0.5) * cw)}px, ${Math.round((-v.y * 0.5 + 0.5) * ch)}px) translate(-50%, -100%)`;
+    const vis = v.z < 1 ? 'visible' : 'hidden';
+    if (t.el.style.display !== 'flex') t.el.style.display = 'flex';
+    if (t.el.style.visibility !== vis) t.el.style.visibility = vis;
+    if (at !== t.at) { t.el.style.transform = at; t.at = at; }
   }
   // Big countries are named from afar, small ones only up close; a name that would overlap one
   // already placed waits for a closer look.
-  const reach = [0, 9000, 7000, 5200, 3800, 2700];
+  const reach = [0, 9000, 9000, 5200, 3800, 2700];
   const placed = [];
   for (const n of g.names) {
     let show = dist < reach[Math.min(n.rank, 5)] && n.id !== g.selected;
@@ -1428,7 +1438,9 @@ function drawGlobe(now) {
       show = !placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
       if (show) {
         placed.push(r);
-        n.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+        // Only touch the page when the name moved: a still map costs no layout.
+        const at = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+        if (at !== n.at) { n.el.style.transform = at; n.at = at; }
       }
     }
     if (show !== n.shown) {

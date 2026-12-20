@@ -120,21 +120,40 @@ uniform sampler2D uNoise;
 uniform sampler2D uLand;
 uniform float uTime;
 uniform vec2 uScale;
+uniform vec2 uSpan;
 varying vec2 vUv;
+
+float fbm(vec2 p) {
+  float s = texture2D(uNoise, p).r * 0.6;
+  s += texture2D(uNoise, p * 2.03 + vec2(0.37, 0.71)).r * 0.28;
+  s += texture2D(uNoise, p * 4.07 + vec2(0.13, 0.29)).r * 0.12;
+  return s;
+}
+
 void main() {
-  float m = texture2D(uMask, vUv).a;
+  // The fog plane reaches past the world sheet; w is the position on the sheet itself.
+  vec2 w = (vUv - 0.5) * uSpan + 0.5;
+  bool inside = w.x >= 0.0 && w.x <= 1.0 && w.y >= 0.0 && w.y <= 1.0;
+  float m = inside ? texture2D(uMask, w).a : 1.0;
   if (m < 0.004) discard;
-  vec2 p = vUv * uScale;
-  float n1 = texture2D(uNoise, p + vec2(uTime * 0.004, uTime * 0.0015)).r;
-  float n2 = texture2D(uNoise, p * 2.3 + vec2(-uTime * 0.007, uTime * 0.002)).r;
-  float n = n1 * 0.8 + n2 * 0.2;
-  float cloud = smoothstep(0.38, 0.75, n);
-  // The closed world: soft banks of cloud drifting over it, the land a darker shape beneath,
-  // so the coasts still read, as on a map not yet opened.
-  float land = texture2D(uLand, vUv).r;
-  vec3 col = mix(vec3(0.6, 0.63, 0.63), vec3(0.92, 0.91, 0.87), cloud);
-  col = mix(col, col * vec3(0.78, 0.76, 0.72), land * (1.0 - cloud * 0.7));
-  gl_FragColor = vec4(col, m * mix(0.5, 0.88, cloud));
+  vec2 p = w * uScale;
+  vec2 drift = vec2(uTime * 0.0035, uTime * 0.0012);
+  // Warp the clouds by a slower field: billows instead of speckle.
+  vec2 q = vec2(texture2D(uNoise, p * 0.5 + drift * 0.6).r, texture2D(uNoise, p * 0.5 + vec2(0.52, 0.13) - drift * 0.4).r);
+  vec2 at = p + (q - 0.5) * 0.16 + drift;
+  float n = fbm(at);
+  // A wall of cloud where the open land ends, as on a map still being uncovered.
+  float rim = smoothstep(0.0, 0.5, m) * smoothstep(1.0, 0.55, m);
+  float dens = smoothstep(0.4, 0.62, n + rim * 0.25);
+  // Light from the north-west: tops bright, the side away from it in soft shadow.
+  float behind = texture2D(uNoise, at + vec2(0.035, -0.025)).r * 0.6 + n * 0.4;
+  float shade = clamp(0.6 + (n - behind) * 3.5, 0.0, 1.0);
+  vec3 shadow = vec3(0.5, 0.55, 0.6);
+  vec3 lit = vec3(0.98, 0.97, 0.94);
+  vec3 col = mix(shadow, lit, mix(0.35, 1.0, shade) * mix(0.55, 1.0, dens));
+  float land = inside ? texture2D(uLand, w).r : 0.0;
+  col = mix(col, col * vec3(0.8, 0.77, 0.72), land * (1.0 - dens * 0.75));
+  gl_FragColor = vec4(col, m * mix(0.3, 0.94, dens));
   #include <colorspace_fragment>
 }`;
 
@@ -206,7 +225,7 @@ export async function buildAtlas(opts) {
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
   paint(null);
 
   const SW = 360 * kx;
@@ -214,7 +233,8 @@ export async function buildAtlas(opts) {
   const geo = new THREE.PlaneGeometry(SW, SH);
   geo.rotateX(-Math.PI / 2);
   geo.translate(lonX(0), 0, latZ(0));
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 });
+  // Lambert: the same lamp and relief as a standard material, at a fraction of the cost.
+  const mat = new THREE.MeshLambertMaterial({ map: tex });
   let normalTex = null;
   if (relief) {
     normalTex = normalsFrom(relief);
@@ -223,7 +243,17 @@ export async function buildAtlas(opts) {
   }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.y = -0.6;
-  mesh.receiveShadow = true;
+  // The lamp's shadows fall on America only; sampling them across the whole world cost frames.
+
+  // Past the poles and the date line, more fogged sea: the map never ends in a void.
+  const apronGeo = new THREE.PlaneGeometry(SW * 3, SH * 4);
+  apronGeo.rotateX(-Math.PI / 2);
+  apronGeo.translate(lonX(0), 0, latZ(0));
+  // Drawn first and leaving no depth, so it never flickers against the sheet.
+  const apronMat = new THREE.MeshLambertMaterial({ color: 0x34505c, depthWrite: false });
+  const apron = new THREE.Mesh(apronGeo, apronMat);
+  apron.renderOrder = -1;
+  apron.position.y = -1.2;
 
   // The fog: thick over every country but America, thinner over the seas along its coasts.
   const F = opts.small ? 1024 : 2048;
@@ -270,7 +300,8 @@ export async function buildAtlas(opts) {
     uNoise: { value: noise },
     uLand: { value: landTex },
     uTime: { value: 0 },
-    uScale: { value: new THREE.Vector2(3.2, 1.6) },
+    uScale: { value: new THREE.Vector2(2.2, 1.1) },
+    uSpan: { value: new THREE.Vector2(3, 4) },
   };
   const fogMat = new THREE.ShaderMaterial({
     uniforms: fogUniforms,
@@ -279,12 +310,12 @@ export async function buildAtlas(opts) {
     transparent: true,
     depthWrite: false,
   });
-  const fog = new THREE.Mesh(geo, fogMat);
+  const fog = new THREE.Mesh(apronGeo, fogMat);
   fog.position.y = 7;
   fog.renderOrder = 4;
 
   const group = new THREE.Group();
-  group.add(mesh, fog);
+  group.add(apron, mesh, fog);
 
   function pick(uv) {
     const lon = uv.x * 360 - 180;
@@ -351,6 +382,8 @@ export async function buildAtlas(opts) {
   function dispose() {
     geo.dispose();
     mat.dispose();
+    apronGeo.dispose();
+    apronMat.dispose();
     tex.dispose();
     normalTex?.dispose();
     fogMat.dispose();

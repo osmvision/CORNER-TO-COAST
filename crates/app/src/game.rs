@@ -572,8 +572,6 @@ pub fn GameScreen() -> impl IntoView {
         } else if country.get_untracked().is_some() {
             fx::select_country("");
             country.set(None);
-        } else if in_world.get_untracked() {
-            fx::leave_world();
         } else if place.get_untracked().is_some() {
             place.set(None);
         } else if dive.get_untracked().is_some() {
@@ -771,8 +769,8 @@ pub fn GameScreen() -> impl IntoView {
             <Transition>
             <Map3D world=shown animate lang on_pick hover mounted/>
             <PressStrip press world lang/>
-            <TopBar me world lang paper in_world/>
-            <WorldCard in_world country lang/>
+            <TopBar me world lang paper/>
+            <WorldCard country lang/>
             {move || ready.get().then(|| if joined.get() {
                 view! {
                     <FilePanel me world lang preview on_claim on_enter on_sleep/>
@@ -832,34 +830,16 @@ pub fn GameScreen() -> impl IntoView {
     }
 }
 
-/// The world view's card: what the world is for now, and the country under the finger.
+/// A country still under the fog, tapped on the map: what it is and when it opens.
 #[component]
-fn WorldCard(
-    in_world: RwSignal<bool>,
-    country: RwSignal<Option<(String, String)>>,
-    lang: RwSignal<Lang>,
-) -> impl IntoView {
+fn WorldCard(country: RwSignal<Option<(String, String)>>, lang: RwSignal<Lang>) -> impl IntoView {
     move || {
-        if !in_world.get() && country.with(Option::is_none) {
-            return None;
-        }
+        let (_, title) = country.get()?;
         let l = lang.get();
-        let (title, body) = match country.get() {
-            Some((_, name)) => (
-                name,
-                l.of(
-                    "Coming soon. A later chapter of the campaign: your story starts in America.",
-                    "Bientôt. Un prochain chapitre de la campagne : ton histoire commence en Amérique.",
-                ),
-            ),
-            None => (
-                l.of("The world", "Le monde").to_string(),
-                l.of(
-                    "Only America can be played for now. Every other country is a chapter still to come. Tap one to see it.",
-                    "Seule l'Amérique se joue pour l'instant. Chaque autre pays est un chapitre à venir. Touche-en un pour le voir.",
-                ),
-            ),
-        };
+        let body = l.of(
+            "Coming soon. A later chapter of the campaign: your story starts in America.",
+            "Bientôt. Un prochain chapitre de la campagne : ton histoire commence en Amérique.",
+        );
         Some(view! {
             <aside class="world-card" aria-live="polite">
                 <h2>{title}</h2>
@@ -920,22 +900,9 @@ fn TopBar(
     world: Signal<Option<WorldView>>,
     lang: RwSignal<Lang>,
     paper: RwSignal<bool>,
-    in_world: RwSignal<bool>,
 ) -> impl IntoView {
-    let country_view = move |_| {
-        if in_world.get_untracked() {
-            fx::leave_world();
-        } else {
-            fx::reset_view();
-        }
-    };
-    let world_view = move |_| {
-        if in_world.get_untracked() {
-            fx::leave_world();
-        } else {
-            fx::enter_world(&map3d::world_json(lang.get_untracked()));
-        }
-    };
+    // One map: this flies back over America and closes a fogged country's card.
+    let country_view = move |_| fx::leave_world();
     view! {
         <header class="topbar">
             <span class="brand">"The Daily Ledger"</span>
@@ -949,9 +916,6 @@ fn TopBar(
                 })}
             </div>
             <nav class="topnav">
-                <button on:click=world_view aria-pressed=move || in_world.get().to_string()>
-                    {move || lang.get().of("The world", "Le monde")}
-                </button>
                 <button on:click=country_view>{move || t(lang.get(), Key::WholeCountry)}</button>
                 <button on:click=move |_| paper.update(|p| *p = !*p)>{move || t(lang.get(), Key::Paper)}</button>
                 <button on:click=move |_| lang.update(|l| *l = if *l == Lang::En { Lang::Fr } else { Lang::En })>

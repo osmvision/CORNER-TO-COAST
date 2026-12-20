@@ -171,6 +171,7 @@ pub fn Paper(
                     </section>
                 </div>
                 {pid.is_some().then(|| view! { <StreetBoard pid city world lang/> })}
+                <small class="paper-credit">{crate::map3d::ATLAS_CREDIT}</small>
             </article>
         </div>
     }

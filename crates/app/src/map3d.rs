@@ -690,8 +690,6 @@ mod js {
         pub fn set_player(city: &str, crew: u32, label: &str);
         #[wasm_bindgen(js_name = flyToCity)]
         pub fn fly_to_city(city: &str);
-        #[wasm_bindgen(js_name = resetView)]
-        pub fn reset_view();
         pub fn pulse(city: &str, tone: &str);
         #[wasm_bindgen(js_name = enterCity)]
         pub fn enter_city(json: &str);
@@ -704,8 +702,6 @@ mod js {
         pub fn headline(city: &str, text: &str, tone: &str);
         #[wasm_bindgen(js_name = setMode)]
         pub fn set_mode(mode: &str, extras: &str);
-        #[wasm_bindgen(js_name = enterWorld)]
-        pub fn enter_world(json: &str);
         #[wasm_bindgen(js_name = setWorld)]
         pub fn set_world(json: &str);
         #[wasm_bindgen(js_name = leaveWorld)]
@@ -730,11 +726,6 @@ pub mod fx {
         super::js::fly_to_city(city);
         #[cfg(not(feature = "hydrate"))]
         let _ = city;
-    }
-
-    pub fn reset_view() {
-        #[cfg(feature = "hydrate")]
-        super::js::reset_view();
     }
 
     pub fn enter_city(json: &str) {
@@ -768,13 +759,6 @@ pub mod fx {
         super::js::headline(city, text, &format!("{tone:?}"));
         #[cfg(not(feature = "hydrate"))]
         let _ = (city, text, tone);
-    }
-
-    pub fn enter_world(json: &str) {
-        #[cfg(feature = "hydrate")]
-        super::js::enter_world(json);
-        #[cfg(not(feature = "hydrate"))]
-        let _ = json;
     }
 
     pub fn leave_world() {
