@@ -248,13 +248,17 @@ fn append_cookie(res: &mut Response, cookie: String) {
     }
 }
 
-/// Vendored libraries never change under the same path; game assets may change with a deploy.
+/// Vendored libraries never change under the same path. Code keeps its name across deploys, so the
+/// browser asks again each time (a cheap 304 when nothing changed) instead of running last week's
+/// scripts. Pictures and fonts may change with a deploy, but stale ones break nothing.
 async fn cache_control(req: Request, next: Next) -> Response {
     let path = req.uri().path().to_owned();
     let mut res = next.run(req).await;
     let policy = if path.starts_with("/vendor/") {
         "public, max-age=2592000, immutable"
-    } else if ["/pkg/", "/js/", "/logos/", "/cast/", "/fonts/"]
+    } else if ["/pkg/", "/js/"].iter().any(|p| path.starts_with(p)) {
+        "no-cache"
+    } else if ["/logos/", "/cast/", "/fonts/", "/atlas/"]
         .iter()
         .any(|p| path.starts_with(p))
     {
