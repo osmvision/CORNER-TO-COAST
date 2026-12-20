@@ -183,7 +183,7 @@ pub fn CornerSheet(
                                         }
                                     })
                                     .collect_view();
-                                view! { <div class="approaches">{buttons}</div> }
+                                view! { <div class="approaches">{buttons}</div> }.into_any()
                             });
                             view! {
                                 <div class="corner-detail">
@@ -193,6 +193,7 @@ pub fn CornerSheet(
                                     {options}
                                 </div>
                             }
+                            .into_any()
                         });
                         view! {
                             <li class="corner" class:selected=selected class:contested=contested>
@@ -208,6 +209,7 @@ pub fn CornerSheet(
                                 {detail}
                             </li>
                         }
+                        .into_any()
                     })
                     .collect_view();
                 view! {

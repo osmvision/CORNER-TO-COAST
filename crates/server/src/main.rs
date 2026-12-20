@@ -1,3 +1,6 @@
+// The page's view types nest deep enough to need more room in release builds.
+#![recursion_limit = "256"]
+
 mod store;
 
 use std::{
