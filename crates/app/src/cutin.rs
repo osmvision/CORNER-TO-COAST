@@ -11,6 +11,8 @@ pub struct StageChoice {
     pub label: Signal<String>,
     pub hint: Signal<String>,
     pub faces: Vec<String>,
+    /// Shown greyed out with the reason in place of the hint, and cannot be picked.
+    pub locked: Option<Signal<String>>,
 }
 
 fn reduced_motion() -> bool {
@@ -43,6 +45,12 @@ pub fn Stage(
     let len = Memo::new(move |_| body.with(|b| b.chars().count()));
     let done = Memo::new(move |_| typed.get() >= len.get());
     let count = choices.len();
+    let locked = StoredValue::new(
+        choices
+            .iter()
+            .map(|c| c.locked.is_some())
+            .collect::<Vec<_>>(),
+    );
 
     let timer = StoredValue::new(None::<IntervalHandle>);
     Effect::new(move |_| {
@@ -71,7 +79,7 @@ pub fn Stage(
     });
 
     let pick = move |i: usize| {
-        if leaving.get_untracked() {
+        if leaving.get_untracked() || locked.with_value(|l| l.get(i).copied().unwrap_or(false)) {
             return;
         }
         leaving.set(true);
@@ -138,7 +146,8 @@ pub fn Stage(
                 </p>
                 <div class="choices" class:ready=done>
                     {choices.into_iter().enumerate().map(|(i, c)| view! {
-                        <button style=format!("--i: {i}") disabled=move || !done.get()
+                        <button style=format!("--i: {i}") disabled={ let off = c.locked.is_some(); move || off || !done.get() }
+                            class:locked=c.locked.is_some()
                             on:click=move |ev| { ev.stop_propagation(); pick(i); }>
                             <kbd>{i + 1}</kbd>
                             {(!c.faces.is_empty()).then(|| view! {
@@ -146,7 +155,7 @@ pub fn Stage(
                                     {c.faces.iter().filter_map(|f| cast::find(f)?.src()).map(|src| view! { <img src=src alt=""/> }).collect_view()}
                                 </span>
                             })}
-                            <span class="txt"><b>{c.label}</b><small>{c.hint}</small></span>
+                            <span class="txt"><b>{c.label}</b><small>{move || c.locked.map_or_else(|| c.hint.get(), |w| w.get())}</small></span>
                         </button>
                     }).collect_view()}
                 </div>
@@ -159,6 +168,8 @@ pub fn Stage(
 #[component]
 pub fn SituationStage(
     s: Situation,
+    /// Cash on hand: choices that cost more are shown but locked.
+    cash: i64,
     fill: Callback<String, String>,
     lang: RwSignal<Lang>,
     on_choose: Callback<(String, usize)>,
@@ -169,10 +180,20 @@ pub fn SituationStage(
     let choices = s
         .choices
         .iter()
-        .map(|c| StageChoice {
-            label: text(c.label.clone()),
-            hint: text(c.hint.clone()),
-            faces: c.faces.clone(),
+        .map(|c| {
+            let cost = c.cost;
+            StageChoice {
+                label: text(c.label.clone()),
+                hint: text(c.hint.clone()),
+                faces: c.faces.clone(),
+                locked: (cash < cost).then(|| {
+                    Signal::derive(move || {
+                        lang.get()
+                            .of("Needs ${n} on hand.", "Il faut {n} $ en poche.")
+                            .replace("{n}", &cost.to_string())
+                    })
+                }),
+            }
         })
         .collect();
     let id = s.id.clone();
@@ -195,7 +216,7 @@ pub fn Intro(lang: RwSignal<Lang>, on_done: Callback<()>) -> impl IntoView {
         if pops.get() {
             view! {
                 <Stage speaker=Some("pops") title=tx(Key::JoinTitle) body=tx(Key::IntroPops) lang
-                    choices=vec![StageChoice { label: tx(Key::IntroGo), hint: tx(Key::JoinBody), faces: vec![] }]
+                    choices=vec![StageChoice { label: tx(Key::IntroGo), hint: tx(Key::JoinBody), faces: vec![], locked: None }]
                     on_pick=Callback::new(move |_| on_done.run(()))/>
             }
             .into_any()

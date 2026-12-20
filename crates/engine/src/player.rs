@@ -7,6 +7,7 @@ use crate::identity::{Background, Identity, Temperament, gendered};
 use crate::jobs::Job;
 use crate::progress::{Event, Perk, Snapshot};
 use crate::rng::Rng;
+use crate::week::{WeekMark, WeekReport};
 use crate::world::Text;
 
 pub const HUSTLE_MAX: u8 = 6;
@@ -59,6 +60,14 @@ pub enum PEffect {
     Page,
     /// The fight over a contested corner is over: the gang stops pushing.
     Settle,
+    /// The gang unit kicks in the door: a seizure and a lost corner, unless the heat has cooled.
+    Raid,
+    /// Rival soldiers move on your weakest corner: it falls if you are outnumbered.
+    RivalMove,
+    /// Hand your weakest corner to the rivals.
+    Cede,
+    /// A share of the cash on hand, in percent: negative to lose it.
+    CashShare(i64),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -85,6 +94,9 @@ pub struct Choice {
     /// Portraits shown on the choice, from the cast.
     #[serde(default)]
     pub faces: Vec<String>,
+    /// Cash the choice needs on hand; it cannot be picked without it.
+    #[serde(default)]
+    pub cost: i64,
 }
 
 /// A dilemma. Text may use {city}, {power} and {boss}, filled in from the player's city.
@@ -104,6 +116,9 @@ pub struct Situation {
     pub requires: Vec<String>,
     #[serde(default)]
     pub min_corners: u32,
+    /// A named corner the player must hold for this to come up.
+    #[serde(default)]
+    pub holds: Option<String>,
     #[serde(default)]
     pub repeatable: bool,
 }
@@ -171,6 +186,11 @@ pub struct Player {
     #[serde(default)]
     pub contested: Option<String>,
     #[serde(default)]
+    pub week_mark: Option<WeekMark>,
+    /// The last few weeks, as the paper printed them.
+    #[serde(default)]
+    pub weeks: Vec<WeekReport>,
+    #[serde(default)]
     pub threat: Option<Threat>,
     /// Losses taken since the player last looked; at most one per absence.
     #[serde(default)]
@@ -183,7 +203,11 @@ pub enum ThreatKind {
     Rivals,
 }
 
-/// A loss announced ahead: it lands on `due` unless the player deals with it first.
+/// The scenes a due threat turns into: the player answers them, nothing lands while they are away.
+pub const RAID_DOOR: &str = "raid_door";
+pub const RIVALS_DOOR: &str = "rivals_door";
+
+/// A loss announced ahead. On `due`, if the danger still stands, it waits as a scene to answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Threat {
     pub kind: ThreatKind,
@@ -241,6 +265,7 @@ pub enum GameError {
     WorldFull,
     NoSuchCorner,
     CannotTake,
+    CannotAfford,
 }
 
 /// Player ids come from the browser: 8 to 64 letters, digits or dashes.
@@ -424,6 +449,14 @@ impl Player {
                 PEffect::Page => {
                     self.roll_page(tick, 1000);
                 }
+                PEffect::Raid => self.raid(tick),
+                PEffect::RivalMove => self.rival_move(tick),
+                PEffect::Cede => {
+                    self.lose_corner(Some(Holder::Rival));
+                }
+                PEffect::CashShare(pct) => {
+                    self.cash = (self.cash + self.cash * pct / 100).max(0);
+                }
             }
         }
     }
@@ -439,6 +472,12 @@ impl Player {
         }
         let s = situation(situation_id).ok_or(GameError::NotYourSituation)?;
         let c = s.choices.get(index).ok_or(GameError::NoSuchChoice)?;
+        if self.cash < c.cost {
+            return Err(GameError::CannotAfford);
+        }
+        if s.id == RAID_DOOR || s.id == RIVALS_DOOR {
+            self.threat = None;
+        }
         // Name the corner now: the choice may settle the fight and forget which corner it was.
         let result = self.name_corner(c.result.clone());
         self.apply(tick, &c.effects);
@@ -642,6 +681,67 @@ impl Player {
         }
 
         self.progress_tick(tick);
+        self.week_tick(tick);
+    }
+
+    /// The raid lands, unless the heat has cooled. A player who already took a loss is spared.
+    fn raid(&mut self, tick: u64) {
+        if self.heat + 10 < self.raid_floor() || self.losses > 0 {
+            self.note(
+                tick,
+                tx(
+                    "The gang unit went through the stash house and left with nothing.",
+                    "La brigade a fouillé la planque et repart les mains vides.",
+                ),
+                Tone::Good,
+            );
+            return;
+        }
+        let seized = self.cash * 4 / 10;
+        self.cash -= seized;
+        let lost = self.lose_corner(Some(Holder::Open));
+        self.heat = 35;
+        self.losses += 1;
+        let (en, fr) = lost.map_or(("one corner".into(), "un coin".into()), |c| {
+            (c.name.en.clone(), c.name.fr.clone())
+        });
+        self.note(
+            tick,
+            tx(
+                format!("RAID. The gang unit kicked in the stash house. ${seized} seized, and your crew scattered from {en}."),
+                format!("DESCENTE. La brigade des gangs a enfoncé la planque. {seized} $ saisis, ton équipe s'est dispersée. Coin perdu : {fr}."),
+            ),
+            Tone::Bad,
+        );
+    }
+
+    /// The rivals move on the weakest corner: it falls if the player is outnumbered.
+    fn rival_move(&mut self, tick: u64) {
+        if !self.outnumbered() || self.losses > 0 {
+            self.apply(tick, &[PEffect::Respect(4)]);
+            self.note(
+                tick,
+                tx(
+                    "Your crew stood on the corner all night. The {rival} soldiers went home.",
+                    "Ton équipe a tenu le coin toute la nuit. Les soldats de {rival} sont rentrés chez eux.",
+                ),
+                Tone::Good,
+            );
+            return;
+        }
+        let lost = self.lose_corner(Some(Holder::Rival));
+        self.losses += 1;
+        let (en, fr) = lost.map_or(("one of your corners".into(), "un coin".into()), |c| {
+            (c.name.en.clone(), c.name.fr.clone())
+        });
+        self.note(
+            tick,
+            tx(
+                format!("{{rival}} soldiers took {en}. Respect keeps corners."),
+                format!("Coin perdu : {fr}. Des soldats de {{rival}} l'ont pris. Le respect garde les coins."),
+            ),
+            Tone::Bad,
+        );
     }
 
     fn outnumbered(&self) -> bool {
@@ -651,60 +751,38 @@ impl Player {
     fn threats(&mut self, tick: u64, rng: &mut Rng) {
         let floor = self.raid_floor();
         match self.threat {
+            // A threat never lands on its own: when it is due and the danger still stands, it
+            // waits at the door as a scene for the player to answer, even if they are away.
             Some(t) if t.due <= tick => {
-                self.threat = None;
-                let spared = self.losses > 0;
-                match t.kind {
-                    ThreatKind::Raid if self.heat + 10 >= floor && !spared => {
-                        let seized = self.cash * 4 / 10;
-                        self.cash -= seized;
-                        let lost = self.lose_corner(Some(Holder::Open));
-                        self.heat = 35;
-                        self.losses += 1;
-                        let (en, fr) = lost.map_or(("one corner".into(), "un coin".into()), |c| {
-                            (c.name.en.clone(), c.name.fr.clone())
-                        });
-                        self.note(
-                            tick,
-                            tx(
-                                format!("RAID. The gang unit kicked in the stash house. ${seized} seized, and your crew scattered from {en}."),
-                                format!("DESCENTE. La brigade des gangs a enfoncé la planque. {seized} $ saisis, ton équipe s'est dispersée. Coin perdu : {fr}."),
-                            ),
-                            Tone::Bad,
+                let standing = match t.kind {
+                    ThreatKind::Raid => self.heat + 10 >= floor,
+                    ThreatKind::Rivals => self.outnumbered(),
+                };
+                if standing {
+                    if self.situation.is_none() {
+                        self.situation = Some(
+                            match t.kind {
+                                ThreatKind::Raid => RAID_DOOR,
+                                ThreatKind::Rivals => RIVALS_DOOR,
+                            }
+                            .into(),
                         );
+                        self.last_situation = tick;
                     }
-                    ThreatKind::Raid => self.note(
-                        tick,
-                        tx(
-                            "The gang unit hit the stash house and found it empty. You moved in time.",
-                            "La brigade a enfoncé la planque et l'a trouvée vide. Tu as bougé à temps.",
-                        ),
-                        Tone::Good,
-                    ),
-                    ThreatKind::Rivals if self.outnumbered() && !spared => {
-                        let lost = self.lose_corner(Some(Holder::Rival));
-                        self.losses += 1;
-                        let (en, fr) = lost.map_or(("one of your corners".into(), "un coin".into()), |c| {
-                            (c.name.en.clone(), c.name.fr.clone())
-                        });
-                        self.note(
-                            tick,
-                            tx(
-                                format!("{{rival}} soldiers took {en}. Respect keeps corners."),
-                                format!("Coin perdu : {fr}. Des soldats de {{rival}} l'ont pris. Le respect garde les coins."),
-                            ),
-                            Tone::Bad,
-                        );
-                    }
-                    ThreatKind::Rivals => self.note(
-                        tick,
-                        tx(
-                            "The {power} soldiers looked at your crew and kept walking.",
-                            "Les soldats de {power} ont regardé ton équipe et ont passé leur chemin.",
-                        ),
-                        Tone::Good,
-                    ),
+                    return;
                 }
+                self.threat = None;
+                let text = match t.kind {
+                    ThreatKind::Raid => tx(
+                        "The gang unit hit the stash house and found it empty. You moved in time.",
+                        "La brigade a enfoncé la planque et l'a trouvée vide. Tu as bougé à temps.",
+                    ),
+                    ThreatKind::Rivals => tx(
+                        "The {rival} soldiers looked at your crew and kept walking.",
+                        "Les soldats de {rival} ont regardé ton équipe et ont passé leur chemin.",
+                    ),
+                };
+                self.note(tick, text, Tone::Good);
             }
             None if self.heat >= floor
                 && rng.range(1, 100) <= (self.heat as i64 - floor as i64 + 5) =>
@@ -744,6 +822,11 @@ impl Player {
         let eligible: Vec<&Situation> = situations()
             .iter()
             .filter(|s| s.weight > 0 && self.corners >= s.min_corners)
+            .filter(|s| {
+                s.holds
+                    .as_ref()
+                    .is_none_or(|c| self.holder(c) == Holder::You)
+            })
             .filter(|s| s.requires.iter().all(|f| self.flags.contains(f)))
             .filter(|s| s.repeatable || !self.flags.contains(&format!("seen:{}", s.id)))
             .collect();
@@ -774,6 +857,44 @@ mod tests {
     }
 
     #[test]
+    fn a_due_threat_waits_at_the_door_instead_of_landing() {
+        let mut p = street_player();
+        p.situation = None;
+        p.cash = 1000;
+        p.heat = 95;
+        p.losses = 0;
+        let corners = p.corners;
+        p.threat = Some(Threat {
+            kind: ThreatKind::Raid,
+            due: 5,
+        });
+        let mut rng = Rng::for_tick(3, 3);
+        for t in 5..20 {
+            p.heat = 95;
+            p.tick(t, &mut rng);
+        }
+        assert_eq!(p.situation.as_deref(), Some(RAID_DOOR));
+        assert_eq!(p.corners, corners, "nothing lands while the player is away");
+        assert!(p.cash >= 1000);
+        assert_eq!(p.choose(21, RAID_DOOR, 0).map(|_| ()), Ok(()));
+        assert!(p.threat.is_none());
+        assert!(p.cash < 1000);
+    }
+
+    #[test]
+    fn a_choice_needs_its_cash() {
+        let mut p = street_player();
+        p.cash = 10;
+        p.threat = Some(Threat {
+            kind: ThreatKind::Raid,
+            due: 0,
+        });
+        p.situation = Some(RAID_DOOR.into());
+        assert_eq!(p.choose(1, RAID_DOOR, 0), Err(GameError::CannotAfford));
+        assert!(p.choose(1, RAID_DOOR, 1).is_ok());
+    }
+
+    #[test]
     fn a_raid_is_announced_before_it_lands() {
         let mut p = street_player();
         p.corners = 3;
@@ -794,7 +915,7 @@ mod tests {
     }
 
     #[test]
-    fn one_loss_per_absence() {
+    fn nothing_is_lost_while_away() {
         let mut p = street_player();
         p.corners = 6;
         p.respect = 0;
@@ -803,12 +924,14 @@ mod tests {
             p.heat = p.heat.max(90);
             run(&mut p, t, 1);
         }
+        assert_eq!(p.corners, 6, "a threat waits for the player's answer");
+        let door = p
+            .situation
+            .clone()
+            .expect("a threat is waiting at the door");
+        assert!(door == RAID_DOOR || door == RIVALS_DOOR, "{door}");
+        let ride_it_out = if door == RAID_DOOR { 2 } else { 0 };
+        p.choose(200, &door, ride_it_out).unwrap();
         assert_eq!(p.corners, 5);
-        p.mark_seen(200);
-        for t in 200..400 {
-            p.heat = p.heat.max(90);
-            run(&mut p, t, 1);
-        }
-        assert_eq!(p.corners, 4);
     }
 }

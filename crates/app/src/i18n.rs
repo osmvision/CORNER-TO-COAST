@@ -142,6 +142,7 @@ pub enum Key {
     ErrFirstNight,
     ErrName,
     ErrCity,
+    ErrCash,
     ErrGeneric,
     WhoTitle,
     WhoBody,
@@ -380,6 +381,7 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
         ErrFirstNight => l.of("Finish the First Night first.", "Termine d'abord la première nuit."),
         ErrName => l.of("Pick a name (1 to 24 letters).", "Choisis un nom (1 à 24 lettres)."),
         ErrCity => l.of("Pick a city first.", "Choisis d'abord une ville."),
+        ErrCash => l.of("Not enough cash for that.", "Pas assez d'argent pour ça."),
         ErrGeneric => l.of("The line went dead. Try again.", "La ligne a coupé. Réessaie."),
     }
 }
@@ -440,6 +442,8 @@ pub fn error(lang: Lang, message: &str) -> &'static str {
         Key::ErrName
     } else if message.contains("UnknownCity") {
         Key::ErrCity
+    } else if message.contains("CannotAfford") {
+        Key::ErrCash
     } else if message.contains("AlreadyClaimed") {
         Key::ErrClaimed
     } else {

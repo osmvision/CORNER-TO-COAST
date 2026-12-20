@@ -215,6 +215,9 @@ pub fn RecapCard(
     recap: RwSignal<Option<Recap>>,
     lang: RwSignal<Lang>,
     fill: Callback<String, String>,
+    /// A week closed while the player was away: offer the paper that reports it.
+    weekly: Signal<bool>,
+    on_paper: Callback<()>,
 ) -> impl IntoView {
     move || {
         let r = recap.get()?;
@@ -258,7 +261,12 @@ pub fn RecapCard(
                     </ol>
                     {r.situation_waiting.then(|| view! { <p class="nudge">{move || t(lang.get(), Key::Waiting)}</p> })}
                     {rested.then(|| view! { <p class="nudge">{move || t(lang.get(), Key::CrewRested)}</p> })}
-                    <button class="primary" on:click=close>{move || t(lang.get(), Key::Continue)}</button>
+                    {move || weekly.get().then(|| view! {
+                        <button class="primary" on:click=move |_| { recap.set(None); on_paper.run(()); }>
+                            {move || lang.get().of("Read this week's paper", "Lire le journal de la semaine")}
+                        </button>
+                    })}
+                    <button class:primary=move || !weekly.get() on:click=close>{move || t(lang.get(), Key::Continue)}</button>
                 </section>
             </div>
         })

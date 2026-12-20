@@ -397,6 +397,14 @@ pub fn GameScreen() -> impl IntoView {
         }
     });
     let on_enter = Callback::new(move |id: String| on_pick.run(("enter".into(), id)));
+    let weekly = Signal::derive(move || {
+        let since = away.with(|r| r.as_ref().map(|r| r.since));
+        let closed = me.with(|m| {
+            m.as_ref()
+                .and_then(|m| m.player.weeks.last().map(|w| w.tick))
+        });
+        since.zip(closed).is_some_and(|(since, t)| t > since)
+    });
 
     // Inside the player's own city, the corner pads follow every change of hands.
     Effect::new(move |_| {
@@ -594,7 +602,10 @@ pub fn GameScreen() -> impl IntoView {
                         <SignOut auth lang/>
                     </div>
                     <ActionBar me lang on_act/>
-                    {move || situation.get().map(|s| view! { <SituationStage s fill=fill_here lang on_choose/> })}
+                    {move || situation.get().map(|s| {
+                        let cash = me.with_untracked(|m| m.as_ref().map_or(0, |m| m.player.cash));
+                        view! { <SituationStage s cash fill=fill_here lang on_choose/> }
+                    })}
                 }.into_any()
             } else if intro_done.get() && auth.get().needs_sign_in() {
                 view! { <SignIn auth lang/> }.into_any()
@@ -609,7 +620,7 @@ pub fn GameScreen() -> impl IntoView {
                 });
                 view! { <LangPick suggested=browser_lang() on_pick/> }.into_any()
             })}
-            <RecapCard recap=away lang fill=fill_here/>
+            <RecapCard recap=away lang fill=fill_here weekly on_paper=Callback::new(move |_| paper.set(true))/>
             <Celebration queue=celebrations lang/>
             <HoverCard hover world me lang/>
             <DiveBar dive place world lang/>
@@ -618,7 +629,17 @@ pub fn GameScreen() -> impl IntoView {
             {move || toast.get().map(|(_, text, tone, who)| view! { <Callout speaker=who text tone lang/> })}
             {move || paper.get().then(|| world.get().map(|w| {
                 let city = my_city();
-                view! { <Paper w lang open=paper pid=pid.get_untracked().filter(|_| city.is_some()) city/> }
+                let (week, goal) = me.with_untracked(|m| {
+                    m.as_ref().map_or((None, None), |m| {
+                        (m.player.weeks.last().cloned(), Some(m.player.goal()))
+                    })
+                });
+                let pid = pid.get_untracked().filter(|_| city.is_some());
+                match (week, goal) {
+                    (Some(week), Some(goal)) => view! { <Paper w lang open=paper pid city week goal fill=fill_here/> }.into_any(),
+                    (None, Some(goal)) => view! { <Paper w lang open=paper pid city goal fill=fill_here/> }.into_any(),
+                    _ => view! { <Paper w lang open=paper pid city/> }.into_any(),
+                }
             }))}
             </Transition>
         </div>
@@ -951,6 +972,17 @@ fn FilePanel(
                 })
             })}
             <RepBar me lang/>
+            {move || {
+                let l = lang.get();
+                let (text, city) = me.with(|m| {
+                    m.as_ref()
+                        .map(|m| (l.pick(&m.player.goal()).to_string(), m.player.city.clone()))
+                })?;
+                let text = world.with(|w| fill(&text, l, w.as_ref(), &city));
+                Some(view! {
+                    <p class="goal"><span>{l.of("Next", "Prochaine étape")}</span>{text}</p>
+                })
+            }}
             <div class="cash">
                 <span>{tx(Key::Cash)}</span>
                 <strong><Ticker value=cash money=true/></strong>

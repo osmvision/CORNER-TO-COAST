@@ -321,6 +321,11 @@ impl Player {
                     ),
                 ),
             };
+            for f in [format!("took:{id}"), format!("took:{id}:{approach:?}")] {
+                if !self.flags.contains(&f) {
+                    self.flags.push(f);
+                }
+            }
             if held != Holder::Open {
                 self.contested = Some(id.to_owned());
                 if !self.flags.iter().any(|f| f == PUSHBACK) {
@@ -482,12 +487,16 @@ impl Player {
         self.flags.retain(|f| f != PUSHBACK);
     }
 
-    /// Fills `{corner}` with the contested corner's name, in both languages.
+    /// Fills `{corner}` with the corner at stake: the contested one, else the weakest one held.
     pub fn name_corner(&self, text: Text) -> Text {
         if !text.en.contains("{corner}") && !text.fr.contains("{corner}") {
             return text;
         }
-        let Some(c) = self.contested.as_deref().and_then(corner) else {
+        let at_stake = self
+            .contested
+            .clone()
+            .or_else(|| self.weakest().map(|i| self.hood[i].id.clone()));
+        let Some(c) = at_stake.as_deref().and_then(corner) else {
             return text;
         };
         Text {

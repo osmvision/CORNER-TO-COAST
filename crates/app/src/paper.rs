@@ -1,4 +1,4 @@
-use engine::{News, Power};
+use engine::{Holder, News, Power, WeekReport, corner};
 use leptos::prelude::*;
 
 use crate::i18n::{self, Key, Lang, t};
@@ -13,7 +13,71 @@ pub fn Paper(
     open: RwSignal<bool>,
     pid: Option<String>,
     city: Option<String>,
+    /// The player's last closed week and their next goal, already in both languages.
+    #[prop(optional)]
+    week: Option<WeekReport>,
+    #[prop(optional)] goal: Option<engine::Text>,
+    #[prop(optional)] fill: Option<Callback<String, String>>,
 ) -> impl IntoView {
+    let fill = move |text: String| fill.map_or(text.clone(), |f| f.run(text));
+    let neighbourhood = goal.map(|goal| {
+        let changes = week.as_ref().map(|r| r.changes.clone()).unwrap_or_default();
+        let quiet = changes.is_empty();
+        let stats = week.as_ref().map(|r| (r.week, r.cash, r.heat, r.respect, r.held));
+        view! {
+            <section class="paper-week">
+                <h3 class="rule-title"><span>{move || {
+                    let l = lang.get();
+                    match stats {
+                        Some((n, ..)) => l.of("Your block · week {n}", "Ton quartier · semaine {n}").replace("{n}", &n.to_string()),
+                        None => l.of("Your block", "Ton quartier").to_string(),
+                    }
+                }}</span></h3>
+                {stats.map(|(_, cash, heat, respect, held)| view! {
+                    <p class="week-stats">{move || {
+                        let l = lang.get();
+                        let sign = |v: i64| if v >= 0 { format!("+{v}") } else { format!("\u{2212}{}", v.abs()) };
+                        format!(
+                            "{} {} · {} {} · {} {} · {} {held}",
+                            l.of("Cash", "Argent"), sign(cash),
+                            l.of("Heat", "Pression"), sign(heat),
+                            l.of("Respect", "Respect"), sign(respect),
+                            l.of("Corners held", "Coins tenus"),
+                        )
+                    }}</p>
+                })}
+                <ul class="week-changes">
+                    {if quiet {
+                        view! { <li class="quiet">{move || lang.get().of("No corner changed hands this week.", "Aucun coin n'a changé de main cette semaine.")}</li> }.into_any()
+                    } else {
+                        changes.into_iter().filter_map(|ch| {
+                            let c = corner(&ch.corner)?;
+                            let mine = ch.to == Holder::You;
+                            let who = match if mine { ch.from } else { ch.to } {
+                                Holder::Owner => "{power}",
+                                Holder::Rival => "{rival}",
+                                _ => "",
+                            };
+                            let name = c.name.clone();
+                            Some(view! {
+                                <li class:gained=mine class:lost=!mine>{move || {
+                                    let l = lang.get();
+                                    let line = match (mine, who.is_empty()) {
+                                        (true, true) => l.of("Taken: {c}.", "Pris : {c}.").to_string(),
+                                        (true, false) => l.of("Taken from {who}: {c}.", "Pris à {who} : {c}.").replace("{who}", who),
+                                        (false, true) => l.of("Lost: {c}.", "Perdu : {c}.").to_string(),
+                                        (false, false) => l.of("Lost to {who}: {c}.", "Perdu au profit de {who} : {c}.").replace("{who}", who),
+                                    };
+                                    fill(line.replace("{c}", l.pick(&name)))
+                                }}</li>
+                            })
+                        }).collect_view().into_any()
+                    }}
+                </ul>
+                <p class="week-goal"><b>{move || lang.get().of("Next", "Prochaine étape")}</b>{move || fill(lang.get().pick(&goal).to_string())}</p>
+            </section>
+        }
+    });
     let mut ranked: Vec<(Power, usize)> = w
         .powers
         .iter()
@@ -61,6 +125,7 @@ pub fn Paper(
                 </div>
                 <h2 class="headline">{headline}</h2>
                 <p class="deck">{tx(deck)}</p>
+                {neighbourhood}
                 <div class="paper-body">
                     <section class="paper-story">
                         <h3 class="rule-title"><span>{tx(Key::TurfWire)}</span></h3>

@@ -1,0 +1,241 @@
+//! The week in the neighbourhood: what changed hands, what it cost, and what to do next.
+//!
+//! Every in-game week (`TICKS_PER_WEEK` ticks) closes with a `WeekReport` the newspaper prints.
+//! `Player::goal` is the one clear next step the paper and the file panel point to.
+
+use serde::{Deserialize, Serialize};
+
+use crate::calendar::TICKS_PER_WEEK;
+use crate::hood::{Holder, corner, corners};
+use crate::player::{Player, ThreatKind, Tone, tx};
+use crate::world::Text;
+
+/// How the neighbourhood stood when the week began.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct WeekMark {
+    pub week: u64,
+    pub cash: i64,
+    pub heat: u8,
+    pub respect: i32,
+    pub hood: Vec<(String, Holder)>,
+}
+
+/// A corner that changed hands during the week.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Change {
+    pub corner: String,
+    pub from: Holder,
+    pub to: Holder,
+}
+
+/// What the paper prints about the player's neighbourhood at the end of a week.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WeekReport {
+    pub week: u64,
+    /// The tick the week closed on, so the app can tell a fresh report from one already read.
+    pub tick: u64,
+    pub cash: i64,
+    pub heat: i64,
+    pub respect: i64,
+    pub held: u32,
+    pub changes: Vec<Change>,
+    pub goal: Text,
+}
+
+/// Reports kept for the paper.
+const KEEP: usize = 4;
+
+impl Player {
+    fn mark(&self, week: u64) -> WeekMark {
+        WeekMark {
+            week,
+            cash: self.cash,
+            heat: self.heat,
+            respect: self.respect,
+            hood: self.hood.iter().map(|s| (s.id.clone(), s.holder)).collect(),
+        }
+    }
+
+    /// Called every tick: starts the first week, and closes each week on its last tick.
+    pub(crate) fn week_tick(&mut self, tick: u64) {
+        let week = tick / TICKS_PER_WEEK + 1;
+        let Some(m) = self.week_mark.take() else {
+            self.week_mark = Some(self.mark(week));
+            return;
+        };
+        if m.week == week {
+            self.week_mark = Some(m);
+            return;
+        }
+        let changes: Vec<Change> = m
+            .hood
+            .iter()
+            .filter_map(|(id, from)| {
+                let to = self.holder(id);
+                (to != *from).then(|| Change {
+                    corner: id.clone(),
+                    from: *from,
+                    to,
+                })
+            })
+            .collect();
+        let report = WeekReport {
+            week: m.week,
+            tick,
+            cash: self.cash - m.cash,
+            heat: self.heat as i64 - m.heat as i64,
+            respect: (self.respect - m.respect) as i64,
+            held: self.corners,
+            changes,
+            goal: self.goal(),
+        };
+        let gained = report
+            .changes
+            .iter()
+            .filter(|c| c.to == Holder::You)
+            .count();
+        let lost = report
+            .changes
+            .iter()
+            .filter(|c| c.from == Holder::You)
+            .count();
+        let n = m.week;
+        let text = if gained + lost == 0 {
+            tx(
+                format!("Week {n} is in the paper. No corner changed hands."),
+                format!("La semaine {n} est dans le journal. Aucun coin n'a changé de main."),
+            )
+        } else {
+            tx(
+                format!(
+                    "Week {n} is in the paper: corners taken {gained}, lost {lost}. Read what changed on the block."
+                ),
+                format!(
+                    "La semaine {n} est dans le journal : coins pris {gained}, perdus {lost}. Lis ce qui a changé dans le quartier."
+                ),
+            )
+        };
+        self.note(tick, text, Tone::Plain);
+        self.weeks.push(report);
+        if self.weeks.len() > KEEP {
+            self.weeks.remove(0);
+        }
+        self.week_mark = Some(self.mark(week));
+    }
+
+    /// The one thing worth doing next, in plain words. `{corner}`, `{power}` and `{rival}` are filled
+    /// in already where the engine knows them; the app fills the gang names.
+    pub fn goal(&self) -> Text {
+        if self.situation.is_some() {
+            return tx(
+                "Someone is waiting on your answer.",
+                "Quelqu'un attend ta réponse.",
+            );
+        }
+        if let Some(t) = self.threat {
+            return match t.kind {
+                ThreatKind::Raid => tx(
+                    "The gang unit has your address. Lay low before they come.",
+                    "La brigade a ton adresse. Fais-toi oublier avant qu'ils viennent.",
+                ),
+                ThreatKind::Rivals => tx(
+                    "{rival} soldiers are counting your corners. Earn respect before they move.",
+                    "Les soldats de {rival} comptent tes coins. Gagne du respect avant qu'ils bougent.",
+                ),
+            };
+        }
+        if let Some(c) = self.contested.as_deref().and_then(corner) {
+            return tx(
+                format!("Hold {}: the crew that lost it wants it back.", c.name.en),
+                format!(
+                    "{} : tiens bon, l'équipe qui l'a perdu veut le récupérer.",
+                    c.name.fr
+                ),
+            );
+        }
+        if let Some(c) = corners()
+            .iter()
+            .find(|c| self.holder(&c.id) == Holder::Open)
+        {
+            return tx(
+                format!("Take {}: nobody holds it yet.", c.name.en),
+                format!("{} : personne ne le tient encore. Prends-le.", c.name.fr),
+            );
+        }
+        if let Some(c) = corners()
+            .iter()
+            .filter(|c| self.holder(&c.id) != Holder::You)
+            .min_by_key(|c| c.guard)
+        {
+            let who = if self.holder(&c.id) == Holder::Owner {
+                "{power}"
+            } else {
+                "{rival}"
+            };
+            return tx(
+                format!("Take {} from {who}.", c.name.en),
+                format!("{} : prends-le à {who}.", c.name.fr),
+            );
+        }
+        tx(
+            "The whole neighbourhood is yours. The city is next.",
+            "Tout le quartier est à toi. La ville est la prochaine étape.",
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::hood::{Approach, Holder};
+    use crate::player::Player;
+    use crate::rng::Rng;
+
+    #[test]
+    fn a_week_closes_with_what_changed_and_a_goal() {
+        let mut p = Player::new(
+            "player-week-0001".into(),
+            "Kid".into(),
+            String::new(),
+            "philly".into(),
+            0,
+        );
+        p.situation = None;
+        p.cash = 1000;
+        let mut rng = Rng::for_tick(7, 7);
+        p.tick(1, &mut rng);
+        p.situation = None;
+        p.threat = None;
+        while p.holder("kim") != Holder::You {
+            p.hustle = 7;
+            p.take(2, &mut rng, "kim", Approach::Pay).unwrap();
+        }
+        assert!(
+            p.goal().en.starts_with("Take Dutch's stoop"),
+            "{}",
+            p.goal().en
+        );
+        p.situation = None;
+        p.threat = None;
+        p.tick(24, &mut rng);
+        let r = p.weeks.last().expect("week 1 closed");
+        assert_eq!(r.week, 1);
+        assert!(
+            r.changes
+                .iter()
+                .any(|c| c.corner == "kim" && c.from == Holder::Open && c.to == Holder::You)
+        );
+        assert!(
+            p.ledger
+                .iter()
+                .any(|e| e.text.en.starts_with("Week 1 is in the paper"))
+        );
+        for t in 25..=48 {
+            p.situation = None;
+            p.threat = None;
+            p.tick(t, &mut rng);
+        }
+        let r = p.weeks.last().expect("week 2 closed");
+        assert_eq!(r.week, 2);
+        assert!(r.changes.is_empty(), "{:?}", r.changes);
+    }
+}

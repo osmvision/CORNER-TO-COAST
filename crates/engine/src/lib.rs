@@ -8,6 +8,7 @@ mod player;
 mod progress;
 mod rng;
 mod turf;
+mod week;
 mod world;
 
 pub use board::{Board, Leaderboard, Rank};
@@ -20,14 +21,15 @@ pub use hood::{
 pub use identity::{Background, Gender, Identity, PORTRAITS, Temperament, gendered};
 pub use jobs::{JOB_SLOTS, Job, JobKind};
 pub use player::{
-    Act, Choice, CrewMember, Entry, GameError, HUSTLE_MAX, Player, Rung, Situation, Threat,
-    ThreatKind, Tone, Trait, situation, situations, valid_id,
+    Act, Choice, CrewMember, Entry, GameError, HUSTLE_MAX, Player, RAID_DOOR, RIVALS_DOOR, Rung,
+    Situation, Threat, ThreatKind, Tone, Trait, situation, situations, valid_id,
 };
 pub use progress::{
     Event, EventKind, Perk, Recap, SHIFT_CAP, ShiftPreview, Snapshot, Title, level_for, title,
     titles,
 };
 pub use turf::{Intent, News, WARNING_TICKS, WorldEvent};
+pub use week::{Change, WeekMark, WeekReport};
 pub use world::{
     City, Consequence, DataError, Effect, LedgerEntry, MAX_PLAYERS, Pattern, Personality, Power,
     Text, TickReport, World, state_owner,
