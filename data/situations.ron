@@ -12,7 +12,7 @@
             (
                 label: (en: "Keep it", fr: "La garder"),
                 hint: (en: "Cash now. Dutch's people will come asking.", fr: "De l'argent tout de suite. Les gens de Dutch viendront poser des questions."),
-                result: (en: "You walk out with $400 in a coffee can. Pops watched you do it.", fr: "Tu repars avec 400 $ dans une boîte de café. Pops t'a regardé faire."),
+                result: (en: "You walk out with $400 in a coffee can. Pops watched you do it.", fr: "Tu repars avec 400 $ dans une boîte de café. Pops t'a regardé[|e] faire."),
                 effects: [Cash(400), Heat(5)],
                 flags: ["kept_stash"],
                 later: [(in_ticks: 36, effects: [Cash(-250), Respect(-5)], tone: Bad,
@@ -36,7 +36,7 @@
                 effects: [Standing(10)],
                 flags: ["gave_rosa"],
                 later: [(in_ticks: 40, effects: [Heat(-15), Standing(5)], tone: Good,
-                    note: (en: "Rosa told the detectives she never saw you. Dutch sent word from County: he owes you.", fr: "Rosa a dit aux inspecteurs qu'elle ne t'avait jamais vu. Dutch a fait passer un mot depuis la prison : il te doit une fière chandelle."))],
+                    note: (en: "Rosa told the detectives she never saw you. Dutch sent word from County: he owes you.", fr: "Rosa a dit aux inspecteurs qu'elle ne t'avait jamais vu[|e]. Dutch a fait passer un mot depuis la prison : il te doit une fière chandelle."))],
                 next: Some("crew"),
             ),
         ],
@@ -91,7 +91,7 @@
             (
                 label: (en: "Pay him", fr: "Le payer"),
                 hint: (en: "Less heat. A cop in your pocket, or are you in his?", fr: "Moins de pression. Un flic dans ta poche, ou toi dans la sienne ?"),
-                result: (en: "Brody pockets the fifty. \"See you next week, kid.\" The night is over. Now you hustle.", fr: "Brody empoche les cinquante. « À la semaine prochaine, petit. » La nuit est finie. Maintenant, au boulot."),
+                result: (en: "Brody pockets the fifty. \"See you next week, kid.\" The night is over. Now you hustle.", fr: "Brody empoche les cinquante. « À la semaine prochaine, [petit|petite]. » La nuit est finie. Maintenant, au boulot."),
                 effects: [Cash(-50), Heat(-10)],
                 flags: ["paid_brody"],
             ),
@@ -134,7 +134,7 @@
                 result: (en: "You tell Mr. Kim to keep it. He doesn't say anything. He doesn't need to.", fr: "Tu dis à M. Kim de garder l'argent. Il ne dit rien. Il n'a pas besoin."),
                 effects: [Standing(8)],
                 later: [(in_ticks: 48, effects: [Heat(-10)], tone: Good,
-                    note: (en: "Mr. Kim's nephew warned you about an unmarked car parked on your block. You moved the stash in time.", fr: "Le neveu de M. Kim t'a prévenu d'une voiture banalisée garée dans ta rue. Tu as déplacé la planque à temps."))],
+                    note: (en: "Mr. Kim's nephew warned you about an unmarked car parked on your block. You moved the stash in time.", fr: "Le neveu de M. Kim t'a prévenu[|e] d'une voiture banalisée garée dans ta rue. Tu as déplacé la planque à temps."))],
             ),
             (
                 label: (en: "One more week", fr: "Une semaine de plus"),
@@ -470,7 +470,7 @@
         ),
         choices: [
             (
-                label: (en: "Play dumb", fr: "Faire l'idiot"),
+                label: (en: "Play dumb", fr: "Faire l'idiot[|e]"),
                 hint: (en: "She won't believe you. She can't prove anything either.", fr: "Elle ne te croira pas. Elle ne peut rien prouver non plus."),
                 result: (en: "Hale smiles, pays for her coffee and leaves her card under the cup.", fr: "Hale sourit, paie son café et laisse sa carte sous la tasse."),
                 effects: [Heat(8), Respect(4)],
@@ -491,6 +491,38 @@
                 effects: [Heat(-10), Standing(-2)],
                 later: [(in_ticks: 60, effects: [Heat(15)], tone: Bad,
                     note: (en: "Hale's year is up. Two federal agents parked outside the Suds-n-Duds all afternoon.", fr: "L'année de Hale est écoulée. Deux agents fédéraux ont passé l'après-midi garés devant le Suds-n-Duds."))],
+            ),
+        ],
+    ),
+    (
+        id: "pushback",
+        speaker: Some("soldier"),
+        weight: 40,
+        requires: ["pushback"],
+        repeatable: true,
+        title: (en: "They want {corner} back", fr: "{corner} : ils veulent le récupérer"),
+        body: (
+            en: "The crew that ran {corner} before you is back, lined up across the street. They say it was never yours to take. They are waiting for an answer.",
+            fr: "L'équipe qui tenait ce coin avant toi est revenue et s'aligne de l'autre côté de la rue. Ils disent qu'il n'a jamais été à prendre. Ils attendent une réponse.",
+        ),
+        choices: [
+            (
+                label: (en: "Stand your ground", fr: "Tenir bon"),
+                hint: (en: "Respect, and a lot of heat.", fr: "Du respect, et beaucoup de pression."),
+                result: (en: "Your crew stays on {corner} all night. By morning, the other side has gone home.", fr: "Ton équipe reste sur place toute la nuit. Au matin, l'autre camp est rentré chez lui."),
+                effects: [Respect(6), Heat(8), Settle],
+            ),
+            (
+                label: (en: "Pay for peace", fr: "Payer la paix"),
+                hint: (en: "$150, and they stop asking.", fr: "150 $, et ils arrêtent de demander."),
+                result: (en: "An envelope crosses the street. {corner} stays yours, for a price everybody saw.", fr: "Une enveloppe traverse la rue. Le coin reste à toi, à un prix que tout le monde a vu."),
+                effects: [Cash(-150), Respect(-2), Settle],
+            ),
+            (
+                label: (en: "Hand it back", fr: "Le rendre"),
+                hint: (en: "No blood. Less respect.", fr: "Pas de sang. Moins de respect."),
+                result: (en: "You hand {corner} back. The block notices you didn't start a war over it.", fr: "Tu leur rends le coin. Le quartier remarque que tu n'as pas déclenché de guerre pour ça."),
+                effects: [Corners(-1), Respect(-6), Standing(2)],
             ),
         ],
     ),

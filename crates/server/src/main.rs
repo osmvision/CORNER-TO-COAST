@@ -70,6 +70,7 @@ async fn main() {
     if let Some(pool) = &db
         && let Some((mut saved, since)) = store::load(pool).await.expect("cannot load the world")
     {
+        saved.upgrade();
         let replayed = saved.catch_up(since / tick_every);
         if replayed > 0 {
             eprintln!("Caught up {replayed} missed ticks.");

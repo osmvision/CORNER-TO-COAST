@@ -15,10 +15,15 @@ fn tr(lang: Lang, key: Key, pairs: &[(&str, String)]) -> String {
 
 #[component]
 pub fn RepBar(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> impl IntoView {
-    let state =
-        Memo::new(move |_| me.with(|m| m.as_ref().map(|m| (m.player.rep, m.player.level()))));
+    let state = Memo::new(move |_| {
+        me.with(|m| {
+            m.as_ref()
+                .map(|m| (m.player.rep, m.player.level(), m.player.identity.gender))
+        })
+    });
     move || {
-        let (rep, level) = state.get()?;
+        let (rep, level, g) = state.get()?;
+        let say = move |l: Lang, x: &engine::Text| engine::gendered(l.pick(x), g);
         let all = titles();
         let cur = &all[level];
         let next = all.get(level + 1);
@@ -27,11 +32,11 @@ pub fn RepBar(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> impl In
         });
         Some(view! {
             <div class="rank">
-                <span class="title-badge">{move || lang.get().pick(&cur.name).to_string()}</span>
+                <span class="title-badge">{move || say(lang.get(), &cur.name)}</span>
                 <div class="repbar"><div style=format!("width: {pct:.1}%")></div></div>
                 <small>
                     {move || match next {
-                        Some(n) => tr(lang.get(), Key::NextTitle, &[("title", lang.get().pick(&n.name).to_string()), ("n", n.rep.to_string())]),
+                        Some(n) => tr(lang.get(), Key::NextTitle, &[("title", say(lang.get(), &n.name)), ("n", n.rep.to_string())]),
                         None => t(lang.get(), Key::TopTitle).to_string(),
                     }}
                 </small>

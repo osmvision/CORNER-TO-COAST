@@ -864,6 +864,15 @@ export async function enterCity(json) {
     m.container.appendChild(el);
     return { ...p, el };
   });
+  for (const c of m.dive.city.corners) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.innerHTML = '<i></i><span></span>';
+    el.addEventListener('click', () => m.onPick('corner', c.id));
+    m.container.appendChild(el);
+    m.dive.pins.push({ id: c.id, pos: c.pos, el, corner: true });
+  }
+  styleCornerPins();
   m.controls.enabled = false;
   controls.enabled = true;
   m.dive.shown = true;
@@ -887,6 +896,24 @@ export async function leaveCity() {
   m.onPick('dive', '');
   await wipe(false);
   m.wipe.style.display = 'none';
+}
+
+/** Who holds each named corner changed: recolour the pads and the pins. */
+export function setCorners(json) {
+  if (!m?.dive?.city) return;
+  m.dive.city.setCorners(JSON.parse(json));
+  styleCornerPins();
+}
+
+function styleCornerPins() {
+  for (const p of m.dive.pins) {
+    if (!p.corner) continue;
+    const c = m.dive.city.corners.find((x) => x.id === p.id);
+    if (!c) continue;
+    p.el.className = 'corner-pin holder-' + c.holder + (c.contested ? ' contested' : '');
+    p.el.setAttribute('aria-label', c.label);
+    p.el.querySelector('span').textContent = c.label;
+  }
 }
 
 export function setEnterLabel(text) {

@@ -81,7 +81,7 @@ impl World {
                 name: p.name.clone(),
                 nickname: p.nickname.clone(),
                 city: p.city.clone(),
-                title: p.title().name.clone(),
+                title: p.says(&p.title().name),
                 value,
                 you: viewer == Some(p.id.as_str()),
             });

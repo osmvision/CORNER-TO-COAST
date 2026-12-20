@@ -2,6 +2,8 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
+use crate::hood::{Holder, Spot};
+use crate::identity::{Background, Identity, Temperament, gendered};
 use crate::jobs::Job;
 use crate::progress::{Event, Perk, Snapshot};
 use crate::rng::Rng;
@@ -55,6 +57,8 @@ pub enum PEffect {
     Lose(String),
     /// A Black Book page the player doesn't have yet.
     Page,
+    /// The fight over a contested corner is over: the gang stops pushing.
+    Settle,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -159,6 +163,14 @@ pub struct Player {
     #[serde(default)]
     pub rolls: u64,
     #[serde(default)]
+    pub identity: Identity,
+    /// Every corner of the neighbourhood, as this player's game stands.
+    #[serde(default)]
+    pub hood: Vec<Spot>,
+    /// The corner a gang wants back, if any.
+    #[serde(default)]
+    pub contested: Option<String>,
+    #[serde(default)]
     pub threat: Option<Threat>,
     /// Losses taken since the player last looked; at most one per absence.
     #[serde(default)]
@@ -227,6 +239,8 @@ pub enum GameError {
     NoHustle,
     AlreadyClaimed,
     WorldFull,
+    NoSuchCorner,
+    CannotTake,
 }
 
 /// Player ids come from the browser: 8 to 64 letters, digits or dashes.
@@ -317,6 +331,28 @@ impl Player {
         }
     }
 
+    /// A text with its gendered markers resolved for this player.
+    pub fn says(&self, text: &Text) -> Text {
+        let g = self.identity.gender;
+        Text {
+            en: gendered(&text.en, g),
+            fr: gendered(&text.fr, g),
+        }
+    }
+
+    /// Sets who the player is and applies their background's head start.
+    pub(crate) fn set_identity(&mut self, identity: Identity) {
+        match identity.background {
+            Background::Block => self.standing += 6,
+            Background::Juvie => {
+                self.respect += 6;
+                self.heat += 8;
+            }
+            Background::Greyhound => self.cash += 60,
+        }
+        self.identity = identity;
+    }
+
     pub fn rung(&self) -> Rung {
         match self.corners {
             0..=2 => Rung::Corner,
@@ -338,6 +374,7 @@ impl Player {
     }
 
     pub(crate) fn note(&mut self, tick: u64, text: Text, tone: Tone) {
+        let text = self.says(&self.name_corner(text));
         self.noted += 1;
         self.ledger.push(Entry { tick, text, tone });
         if self.ledger.len() > LEDGER_KEEP {
@@ -345,16 +382,30 @@ impl Player {
         }
     }
 
-    fn apply(&mut self, tick: u64, effects: &[PEffect]) {
+    pub(crate) fn apply(&mut self, tick: u64, effects: &[PEffect]) {
         for e in effects {
             match e {
                 PEffect::Cash(n) => self.cash = (self.cash + n).max(0),
-                PEffect::Heat(n) => self.heat = (self.heat as i16 + n).clamp(0, 100) as u8,
+                PEffect::Heat(n) => {
+                    let n = match self.identity.temperament {
+                        Temperament::Cool if *n > 0 => n - 1,
+                        Temperament::Hothead if *n > 0 => n + 1,
+                        _ => *n,
+                    };
+                    self.heat = (self.heat as i16 + n).clamp(0, 100) as u8
+                }
                 PEffect::Respect(n) => self.respect += n,
                 PEffect::Standing(n) => self.standing += n,
                 PEffect::Corners(n) => {
-                    self.corners = (self.corners as i64 + *n as i64).max(0) as u32
+                    for _ in 0..n.unsigned_abs() {
+                        if *n > 0 {
+                            self.gain_corner(tick);
+                        } else {
+                            self.lose_corner(None);
+                        }
+                    }
                 }
+                PEffect::Settle => self.settle(),
                 PEffect::Hustle(n) => {
                     self.hustle =
                         (self.hustle as i16 + *n as i16).clamp(0, self.hustle_max() as i16) as u8
@@ -388,6 +439,8 @@ impl Player {
         }
         let s = situation(situation_id).ok_or(GameError::NotYourSituation)?;
         let c = s.choices.get(index).ok_or(GameError::NoSuchChoice)?;
+        // Name the corner now: the choice may settle the fight and forget which corner it was.
+        let result = self.name_corner(c.result.clone());
         self.apply(tick, &c.effects);
         for l in &c.later {
             self.scheduled.push(Due {
@@ -402,7 +455,7 @@ impl Player {
         self.situation = c.next.clone();
         self.last_situation = tick;
         self.after_choice(tick, s.weight > 0);
-        self.note(tick, c.result.clone(), Tone::Plain);
+        self.note(tick, result, Tone::Plain);
         Ok(self.ledger.last().cloned().expect("just written"))
     }
 
@@ -410,13 +463,14 @@ impl Player {
         if self.in_first_night() {
             return Err(GameError::FirstNightFirst);
         }
+        if act == Act::TakeCorner {
+            return self.take_any(tick, rng);
+        }
         if self.hustle < act.cost() {
             return Err(GameError::NoHustle);
         }
         self.hustle -= act.cost();
         self.actions += 1;
-        let crew = self.crew.len() as i64;
-
         let (text, tone) = match act {
             Act::Dice => {
                 let take = rng.range(15, 70) + if self.has(Trait::Smart) { 15 } else { 0 };
@@ -535,74 +589,18 @@ impl Player {
                     Tone::Good,
                 )
             }
-            Act::TakeCorner => {
-                if crew == 0 {
-                    self.hustle += act.cost();
-                    self.actions -= 1;
-                    return Ok(Entry {
-                        tick,
-                        text: tx(
-                            "You can't hold a corner alone. Get a crew.",
-                            "On ne tient pas un coin seul. Trouve une équipe.",
-                        ),
-                        tone: Tone::Plain,
-                    });
-                }
-                let chance =
-                    (35 + 8 * crew + self.respect as i64 / 5 - self.heat as i64 / 3).clamp(10, 85);
-                if rng.range(1, 100) <= chance {
-                    self.corners += 1;
-                    self.apply(tick, &[PEffect::Respect(6), PEffect::Heat(8)]);
-                    (
-                        tx(
-                            format!(
-                                "You took another corner. That's {} now. Word travels.",
-                                self.corners
-                            ),
-                            format!(
-                                "Tu as pris un nouveau coin. Ça fait {} maintenant. Ça se sait.",
-                                self.corners
-                            ),
-                        ),
-                        Tone::Good,
-                    )
-                } else {
-                    let loss = rng.range(50, 150).min(self.cash);
-                    self.cash -= loss;
-                    self.apply(tick, &[PEffect::Heat(10), PEffect::Respect(-3)]);
-                    let mut extra = String::new();
-                    let mut extra_fr = String::new();
-                    if rng.range(1, 100) <= 25 {
-                        let i = rng.range(0, crew - 1) as usize;
-                        let m = &mut self.crew[i];
-                        m.loyalty = m.loyalty.saturating_sub(20);
-                        extra = format!(" {} got hurt and blames you.", m.name);
-                        extra_fr = format!(" {} a été blessé et t'en veut.", m.name);
-                        if m.loyalty == 0 {
-                            let gone = self.crew.remove(i);
-                            extra.push_str(&format!(" {} walked.", gone.name));
-                            extra_fr.push_str(&format!(" {} est parti.", gone.name));
-                        }
-                    }
-                    (
-                        tx(
-                            format!(
-                                "The corner fought back. You lost ${loss} and some face.{extra}"
-                            ),
-                            format!(
-                                "Le coin a résisté. Tu as perdu {loss} $ et un peu la face.{extra_fr}"
-                            ),
-                        ),
-                        Tone::Bad,
-                    )
-                }
-            }
+            Act::TakeCorner => unreachable!("handled by take_any"),
             Act::LayLow => {
-                self.apply(tick, &[PEffect::Heat(-12), PEffect::Standing(1)]);
+                let cool = if self.identity.temperament == Temperament::Careful {
+                    -18
+                } else {
+                    -12
+                };
+                self.apply(tick, &[PEffect::Heat(cool), PEffect::Standing(1)]);
                 (
                     tx(
                         "You stayed off the street, helped Pops stock shelves. The heat cooled.",
-                        "Tu es resté loin de la rue, tu as aidé Pops à remplir les rayons. Ça s'est calmé.",
+                        "Tu es resté[|e] loin de la rue, tu as aidé Pops à remplir les rayons. Ça s'est calmé.",
                     ),
                     Tone::Plain,
                 )
@@ -615,6 +613,7 @@ impl Player {
 
     /// One world tick for this player: hustle, income, heat, raids, rivals, consequences, new situations.
     pub fn tick(&mut self, tick: u64, rng: &mut Rng) {
+        self.ensure_hood();
         self.hustle = (self.hustle + 1).min(self.hustle_max());
         self.cash += self.corners as i64 * self.corner_income();
         if tick.is_multiple_of(2) {
@@ -659,14 +658,17 @@ impl Player {
                     ThreatKind::Raid if self.heat + 10 >= floor && !spared => {
                         let seized = self.cash * 4 / 10;
                         self.cash -= seized;
-                        self.corners = self.corners.saturating_sub(1);
+                        let lost = self.lose_corner(Some(Holder::Open));
                         self.heat = 35;
                         self.losses += 1;
+                        let (en, fr) = lost.map_or(("one corner".into(), "un coin".into()), |c| {
+                            (c.name.en.clone(), c.name.fr.clone())
+                        });
                         self.note(
                             tick,
                             tx(
-                                format!("RAID. The gang unit kicked in the stash house. ${seized} seized, one corner lost."),
-                                format!("DESCENTE. La brigade des gangs a enfoncé la planque. {seized} $ saisis, un coin perdu."),
+                                format!("RAID. The gang unit kicked in the stash house. ${seized} seized, and your crew scattered from {en}."),
+                                format!("DESCENTE. La brigade des gangs a enfoncé la planque. {seized} $ saisis, ton équipe s'est dispersée. Coin perdu : {fr}."),
                             ),
                             Tone::Bad,
                         );
@@ -680,13 +682,16 @@ impl Player {
                         Tone::Good,
                     ),
                     ThreatKind::Rivals if self.outnumbered() && !spared => {
-                        self.corners -= 1;
+                        let lost = self.lose_corner(Some(Holder::Rival));
                         self.losses += 1;
+                        let (en, fr) = lost.map_or(("one of your corners".into(), "un coin".into()), |c| {
+                            (c.name.en.clone(), c.name.fr.clone())
+                        });
                         self.note(
                             tick,
                             tx(
-                                "{power} soldiers took one of your corners. Respect keeps corners.",
-                                "Des soldats de {power} t'ont pris un coin. Le respect garde les coins.",
+                                format!("{{rival}} soldiers took {en}. Respect keeps corners."),
+                                format!("Coin perdu : {fr}. Des soldats de {{rival}} l'ont pris. Le respect garde les coins."),
                             ),
                             Tone::Bad,
                         );
@@ -725,8 +730,8 @@ impl Player {
                 self.note(
                     tick,
                     tx(
-                        "{power} soldiers keep walking past your corners, counting. Earn respect before they move.",
-                        "Des soldats de {power} passent devant tes coins et comptent. Gagne du respect avant qu'ils bougent.",
+                        "{rival} soldiers keep walking past your corners, counting. Earn respect before they move.",
+                        "Des soldats de {rival} passent devant tes coins et comptent. Gagne du respect avant qu'ils bougent.",
                     ),
                     Tone::Bad,
                 );

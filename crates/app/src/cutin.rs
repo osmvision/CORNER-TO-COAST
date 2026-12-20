@@ -75,8 +75,19 @@ pub fn Stage(
             return;
         }
         leaving.set(true);
-        set_timeout(move || on_pick.run(i), Duration::from_millis(300));
-        set_timeout(move || leaving.set(false), Duration::from_millis(2600));
+        // The stage may be gone by the time these fire (a fast double tap, or the parent moved on).
+        set_timeout(
+            move || {
+                on_pick.try_run(i);
+            },
+            Duration::from_millis(300),
+        );
+        set_timeout(
+            move || {
+                leaving.try_set(false);
+            },
+            Duration::from_millis(2600),
+        );
     };
     let skip = move || typed.set(usize::MAX);
 

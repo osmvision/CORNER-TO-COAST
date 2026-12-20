@@ -80,7 +80,8 @@ function asphaltTexture() {
 const blockCenter = (i, j) => new THREE.Vector3(-HALF + i * PITCH + BLOCK / 2, 0, -HALF + j * PITCH + BLOCK / 2);
 
 /**
- * data: {id, owner, ink, rivals: [{owner, ink}], heat, hour, mine, income, places: [{id, label}]}
+ * data: {id, owner, ink, rivals: [{owner, ink}], heat, hour, mine, income, places: [{id, label}],
+ *        corners: [{id, district, label, holder, contested}]} — corners only in the player's own city.
  * emblem(owner, ink) gives a gang badge texture.
  */
 export function buildCity(data, emblem) {
@@ -191,20 +192,72 @@ export function buildCity(data, emblem) {
     signs.push({ sprite, halo, h, phase: rand() * 6 });
   }
 
-  // Your corners: blocks in the owner's ground, glowing red.
+  // The named corners of the neighbourhood, each on its own block, coloured by who holds it.
+  // Cities that are not the player's keep the old look: a few red pads for their corners.
   const home = blocks.filter((b) => b.crew === crews[0]).sort((a, b) => a.c.length() - b.c.length());
+  const byDistance = [...blocks].sort((a, b) => a.c.length() - b.c.length());
+  const anchor = home[Math.floor(home.length * 0.3)] ?? byDistance[10];
+  const nearest = (b) => [...blocks].sort((x, y) => x.c.distanceTo(b.c) - y.c.distanceTo(b.c));
+  const rivalGround = blocks.filter((b) => b.crew !== crews[0]).sort((a, b) => a.c.length() - b.c.length());
+  const pools = {
+    laundry: nearest(anchor),
+    avenue: home,
+    yards: rivalGround.length ? rivalGround : [...byDistance].reverse(),
+  };
+  const used = new Set();
+  const claim = (list) => {
+    const b = (list ?? byDistance).find((x) => !used.has(x)) ?? byDistance.find((x) => !used.has(x));
+    used.add(b);
+    return b;
+  };
+  const inkOf = (holder) => ({
+    you: new THREE.Color(RED),
+    owner: new THREE.Color(crews[0].ink),
+    rival: new THREE.Color(crews[1]?.ink ?? 0x777777),
+    open: new THREE.Color(0xf6f1e3),
+  })[holder] ?? new THREE.Color(0xf6f1e3);
   const corners = [];
-  for (let n = 0; n < Math.min(data.mine, 6) && n < home.length; n++) {
-    const b = home[Math.floor(home.length * 0.3) + n] ?? home[n];
-    const pad = new THREE.Mesh(keep(new THREE.BoxGeometry(BLOCK + 4, 1.6, BLOCK + 4)), keep(new THREE.MeshBasicMaterial({
-      color: RED, transparent: true, opacity: 0.55, depthWrite: false,
-    })));
+  const named = data.corners ?? [];
+  const padFor = (b, color, opacity) => {
+    const pad = new THREE.Mesh(keep(new THREE.BoxGeometry(BLOCK + 4, 1.6, BLOCK + 4)), new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity, depthWrite: false,
+    }));
     pad.position.set(b.c.x, 0.5, b.c.z);
-    const beam = makeGlow(RED, 46, 0.9);
+    const beam = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glow, color, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    beam.scale.setScalar(46);
     beam.position.set(b.c.x, 6, b.c.z);
     scene.add(pad, beam);
-    corners.push({ pad, beam, b });
+    return { pad, beam };
+  };
+  if (named.length) {
+    for (const c of named) {
+      const b = claim(pools[c.district]);
+      if (!b) continue;
+      const { pad, beam } = padFor(b, inkOf(c.holder), 0.4);
+      corners.push({ ...c, pad, beam, b, pos: new THREE.Vector3(b.c.x + BLOCK / 2 - 6, 4, b.c.z + BLOCK / 2 - 6) });
+    }
+  } else {
+    for (let n = 0; n < Math.min(data.mine, 6) && n < home.length; n++) {
+      const b = home[Math.floor(home.length * 0.3) + n] ?? home[n];
+      const { pad, beam } = padFor(b, RED, 0.55);
+      corners.push({ holder: 'you', pad, beam, b });
+    }
   }
+  function setCorners(list) {
+    for (const c of corners) {
+      const now = list.find((x) => x.id === c.id);
+      if (!now) continue;
+      c.holder = now.holder;
+      c.contested = now.contested;
+      c.label = now.label;
+      const color = inkOf(now.holder);
+      c.pad.material.color.copy(color);
+      c.beam.material.color.copy(color);
+    }
+  }
+  setCorners(named);
 
   // Street lamps at the crossings.
   for (let i = 0; i <= GRID; i++) {
@@ -255,8 +308,7 @@ export function buildCity(data, emblem) {
 
   // The places, put where they belong.
   const spot = (pick) => pick.c.clone();
-  const byDistance = [...blocks].sort((a, b) => a.c.length() - b.c.length());
-  const stoopBlock = corners[0]?.b ?? home[Math.floor(home.length * 0.3)] ?? byDistance[10];
+  const stoopBlock = anchor;
   const near = (b, n) => [...blocks].sort((x, y) => x.c.distanceTo(b.c) - y.c.distanceTo(b.c))[n];
   const edge = byDistance[byDistance.length - 3];
   const ownerTop = tallest.get(seeds.findIndex((s) => s.crew === 0)) ?? [...tallest.values()][0];
@@ -295,13 +347,22 @@ export function buildCity(data, emblem) {
       s.halo.material.opacity = 0.75 * buzz;
     }
     const beat = 0.6 + Math.sin(now / 260) * 0.3;
-    for (const c of corners) c.pad.material.opacity = 0.35 + beat * 0.3;
+    for (const c of corners) {
+      const mine = c.holder === 'you';
+      c.pad.material.opacity = mine ? 0.35 + beat * 0.3 : c.contested ? 0.2 + beat * 0.3 : 0.32;
+      c.beam.visible = mine || c.contested;
+    }
     precinctLamp.material.opacity = 0.5 + Math.abs(Math.sin(now / 400)) * 0.5;
   }
 
   function dispose() {
     for (const d of disposables) d.dispose();
+    for (const c of corners) {
+      c.pad.material.dispose();
+      c.beam.material.dispose();
+    }
   }
 
-  return { scene, places, update, dispose, radius: HALF };
+  const cornerPins = corners.filter((c) => c.id);
+  return { scene, places, corners: cornerPins, setCorners, update, dispose, radius: HALF };
 }

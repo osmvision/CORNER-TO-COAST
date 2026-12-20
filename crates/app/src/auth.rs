@@ -143,6 +143,7 @@ pub fn SignIn(auth: RwSignal<Account>, lang: RwSignal<Lang>) -> impl IntoView {
                 </button>
             </form>
             </Show>
+            <p class="signin-privacy"><a href="/privacy" rel="external">{tx(Key::Privacy)}</a></p>
         </section>
     }
 }

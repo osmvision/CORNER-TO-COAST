@@ -1,7 +1,7 @@
 use leptos::prelude::*;
 use serde::Serialize;
 
-use engine::Power;
+use engine::{Holder, Player, Power};
 
 use crate::WorldView;
 use crate::i18n::{Key, Lang, t};
@@ -159,6 +159,40 @@ struct Dive<'a> {
     mine: u32,
     income: i64,
     places: Vec<Place>,
+    corners: Vec<CornerPin>,
+}
+
+/// A named corner as the city dive draws it.
+#[derive(Serialize)]
+pub struct CornerPin {
+    id: &'static str,
+    district: &'static str,
+    label: String,
+    holder: &'static str,
+    contested: bool,
+}
+
+/// The player's named corners and who holds each, for their own city's dive.
+pub fn corner_pins(p: &Player, lang: Lang) -> Vec<CornerPin> {
+    engine::corners()
+        .iter()
+        .map(|c| CornerPin {
+            id: &c.id,
+            district: &c.district,
+            label: lang.pick(&c.name).to_string(),
+            holder: match p.holder(&c.id) {
+                Holder::You => "you",
+                Holder::Owner => "owner",
+                Holder::Rival => "rival",
+                Holder::Open => "open",
+            },
+            contested: p.contested.as_deref() == Some(c.id.as_str()),
+        })
+        .collect()
+}
+
+pub fn corners_json(p: &Player, lang: Lang) -> String {
+    serde_json::to_string(&corner_pins(p, lang)).unwrap_or_default()
 }
 
 pub const PLACES: [&str; 6] = ["stoop", "store", "suds", "precinct", "club", "rival"];
@@ -180,7 +214,14 @@ pub fn place_label(w: &WorldView, city: &str, place: &str, lang: Lang) -> String
 }
 
 /// What the city dive needs: who holds the blocks, your corners, the heat, the hour, the places.
-pub fn dive_json(w: &WorldView, city: &str, lang: Lang, mine: u32, heat: u8) -> Option<String> {
+pub fn dive_json(
+    w: &WorldView,
+    city: &str,
+    lang: Lang,
+    mine: u32,
+    heat: u8,
+    corners: Vec<CornerPin>,
+) -> Option<String> {
     let c = w.city(city)?;
     let p = w.power(&c.owner)?;
     let rivals = rivals(w, city);
@@ -210,6 +251,7 @@ pub fn dive_json(w: &WorldView, city: &str, lang: Lang, mine: u32, heat: u8) -> 
         mine,
         income: c.income,
         places,
+        corners,
     })
     .ok()
 }
@@ -289,6 +331,8 @@ mod js {
         pub fn leave_city();
         #[wasm_bindgen(js_name = setEnterLabel)]
         pub fn set_enter_label(text: &str);
+        #[wasm_bindgen(js_name = setCorners)]
+        pub fn set_corners(json: &str);
         pub fn headline(city: &str, text: &str, tone: &str);
     }
 }
@@ -324,6 +368,13 @@ pub mod fx {
     pub fn leave_city() {
         #[cfg(feature = "hydrate")]
         super::js::leave_city();
+    }
+
+    pub fn set_corners(json: &str) {
+        #[cfg(feature = "hydrate")]
+        super::js::set_corners(json);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = json;
     }
 
     pub fn set_enter_label(text: &str) {

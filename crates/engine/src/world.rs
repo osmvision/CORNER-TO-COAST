@@ -2,6 +2,8 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::hood::Approach;
+use crate::identity::Identity;
 use crate::player::{Act, Entry, GameError, Player};
 use crate::progress::{Recap, ShiftPreview};
 use crate::rng::{Rng, fnv};
@@ -246,6 +248,29 @@ impl World {
         nickname: &str,
         city: &str,
     ) -> Result<&Player, GameError> {
+        self.enter(id, name, nickname, city, None)
+    }
+
+    /// Joins with a chosen identity. A player who already exists is returned unchanged.
+    pub fn join_as(
+        &mut self,
+        id: &str,
+        name: &str,
+        nickname: &str,
+        city: &str,
+        identity: Identity,
+    ) -> Result<&Player, GameError> {
+        self.enter(id, name, nickname, city, Some(identity))
+    }
+
+    fn enter(
+        &mut self,
+        id: &str,
+        name: &str,
+        nickname: &str,
+        city: &str,
+        identity: Option<Identity>,
+    ) -> Result<&Player, GameError> {
         if let Some(i) = self.players.iter().position(|p| p.id == id) {
             return Ok(&self.players[i]);
         }
@@ -267,6 +292,10 @@ impl World {
             city.into(),
             self.tick,
         );
+        if let Some(identity) = identity {
+            p.set_identity(identity);
+        }
+        p.ensure_hood();
         p.mark_seen(self.tick);
         self.players.push(p);
         Ok(self.players.last().expect("just pushed"))
@@ -279,6 +308,28 @@ impl World {
         let entry = p.act(tick, &mut rng, act)?;
         p.mark_seen(tick);
         Ok(entry)
+    }
+
+    /// Goes after a named corner of the neighbourhood with the chosen approach.
+    pub fn take_corner(
+        &mut self,
+        id: &str,
+        corner: &str,
+        approach: Approach,
+    ) -> Result<Entry, GameError> {
+        let (seed, tick) = (self.seed, self.tick);
+        let p = self.player_mut(id)?;
+        let mut rng = Rng::for_tick(seed ^ fnv(id), tick.wrapping_mul(1_000) + p.actions);
+        let entry = p.take(tick, &mut rng, corner, approach)?;
+        p.mark_seen(tick);
+        Ok(entry)
+    }
+
+    /// Brings older saves up to date: every player gets their named corners.
+    pub fn upgrade(&mut self) {
+        for p in &mut self.players {
+            p.ensure_hood();
+        }
     }
 
     pub fn choose(&mut self, id: &str, situation: &str, choice: usize) -> Result<Entry, GameError> {

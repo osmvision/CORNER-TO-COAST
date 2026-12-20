@@ -1,6 +1,8 @@
 mod board;
 mod book;
 pub mod calendar;
+mod hood;
+mod identity;
 mod jobs;
 mod player;
 mod progress;
@@ -11,6 +13,11 @@ mod world;
 pub use board::{Board, Leaderboard, Rank};
 pub use book::{BookSet, Page, book_sets, page, pages};
 pub use calendar::{Era, GameDate, TICKS_PER_WEEK, date_at, era_at, real_day};
+pub use hood::{
+    Approach, Blocker, Corner, District, Holder, Odds, PUSHBACK, Spot, TAKE_COST, corner, corners,
+    districts,
+};
+pub use identity::{Background, Gender, Identity, PORTRAITS, Temperament, gendered};
 pub use jobs::{JOB_SLOTS, Job, JobKind};
 pub use player::{
     Act, Choice, CrewMember, Entry, GameError, HUSTLE_MAX, Player, Rung, Situation, Threat,
@@ -208,6 +215,31 @@ mod tests {
         let cash = p.cash;
         w.act(ID, Act::Dice).unwrap();
         assert!(w.player(ID).unwrap().cash != cash || w.player(ID).unwrap().respect != 5);
+    }
+
+    #[test]
+    fn identity_shapes_the_start_and_the_words() {
+        let mut w = starting_world(9).unwrap();
+        let me = Identity::parse("woman", "p-katrin", "juvie", "careful").unwrap();
+        w.join_as(ID, "Rosa", "", "philly", me).unwrap();
+        let p = w.player(ID).unwrap();
+        assert_eq!((p.respect, p.heat), (6, 13));
+        assert_eq!(p.identity.portrait, "p-katrin");
+        for (s, c) in [("stash", 0), ("crew", 0), ("brody", 0)] {
+            w.choose(ID, s, c).unwrap();
+        }
+        let heat = w.player(ID).unwrap().heat;
+        w.act(ID, Act::LayLow).unwrap();
+        let p = w.player(ID).unwrap();
+        assert_eq!(p.heat, heat.saturating_sub(18));
+        assert!(
+            p.ledger
+                .last()
+                .unwrap()
+                .text
+                .fr
+                .starts_with("Tu es restée loin")
+        );
     }
 
     #[test]

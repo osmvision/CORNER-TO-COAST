@@ -175,7 +175,12 @@ impl Player {
     }
 
     pub fn recruit_cost(&self) -> i64 {
-        (60 - 15 * self.perks(Perk::RecruitDiscount) as i64).max(30)
+        let smooth = if self.identity.temperament == crate::Temperament::Smooth {
+            15
+        } else {
+            0
+        };
+        (60 - smooth - 15 * self.perks(Perk::RecruitDiscount) as i64).max(30)
     }
 
     pub fn crew_room(&self) -> usize {
@@ -234,7 +239,7 @@ impl Player {
                 tick,
                 EventKind::LevelUp {
                     level: level as u8,
-                    title: t.name.clone(),
+                    title: self.says(&t.name),
                     reward: t.reward.clone(),
                 },
             );
@@ -418,7 +423,9 @@ mod tests {
         let t = titles();
         assert_eq!(t.len(), 12);
         assert_eq!(t[0].rep, 0);
-        assert_eq!(t.last().unwrap().name.en, "Kingpin");
+        let top = &t.last().unwrap().name.en;
+        assert_eq!(crate::gendered(top, crate::Gender::Man), "Kingpin");
+        assert_eq!(crate::gendered(top, crate::Gender::Woman), "Queenpin");
         assert!(t.windows(2).all(|w| w[0].rep < w[1].rep));
         assert!(
             t.iter()

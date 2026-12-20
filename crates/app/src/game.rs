@@ -1,22 +1,25 @@
 use std::collections::VecDeque;
 
-use engine::{Act, Entry, Event, News, Recap, ShiftPreview, ThreatKind, Tone, WorldEvent};
+use engine::{
+    Act, Entry, Event, Gender, News, PORTRAITS, Recap, ShiftPreview, ThreatKind, Tone, WorldEvent,
+};
 use leptos::{prelude::*, task::spawn_local};
 
 use crate::auth::{Account, SignIn, SignOut, auth_status, claim_local};
 use crate::cast;
 use crate::cutin::{Callout, Intro, LangPick, SituationStage, Ticker};
+use crate::hood::CornerSheet;
 use crate::i18n::{self, Key, Lang, t};
 use crate::map3d::{self, Hover, Map3D, fx};
 use crate::paper::Paper;
 use crate::place::PlaceScene;
 use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar, ShiftCard};
 use crate::{
-    Logo, PlayerView, WorldView, claim_shift, decide, get_me, get_world, hustle, join_game, recap,
-    shift_preview,
+    JoinForm, Logo, PlayerView, WorldView, claim_shift, decide, get_me, get_world, hustle,
+    join_game, recap, shift_preview, take_corner,
 };
 
-/// Fills {city}, {power} and {boss} from the player's city.
+/// Fills {city}, {power}, {boss} and {rival} from the player's city.
 fn fill(text: &str, lang: Lang, w: Option<&WorldView>, city: &str) -> String {
     let Some(w) = w else { return text.to_string() };
     let Some(c) = w.city(city) else {
@@ -26,9 +29,14 @@ fn fill(text: &str, lang: Lang, w: Option<&WorldView>, city: &str) -> String {
         .power(&c.owner)
         .map(|p| (lang.pick(&p.name).to_string(), p.boss.clone()))
         .unwrap_or_default();
+    let rival = map3d::rivals(w, city).first().map_or_else(
+        || lang.of("a rival crew", "une bande rivale").to_string(),
+        |p| lang.pick(&p.name).to_string(),
+    );
     text.replace("{city}", &c.name)
         .replace("{power}", &power)
         .replace("{boss}", &boss)
+        .replace("{rival}", &rival)
 }
 
 fn tone_class(tone: Tone) -> &'static str {
@@ -204,6 +212,7 @@ pub fn GameScreen() -> impl IntoView {
     let mounted = RwSignal::new(false);
     let dive = RwSignal::new(None::<String>);
     let place = RwSignal::new(None::<String>);
+    let sheet = RwSignal::new(None::<String>);
     let ticks = RwSignal::new(0u64);
     let toast = RwSignal::new(None::<Toast>);
     let toasts = StoredValue::new(0u64);
@@ -226,6 +235,8 @@ pub fn GameScreen() -> impl IntoView {
         let city = my_city()
             .or_else(|| join_city.get_untracked())
             .unwrap_or_default();
+        let g = me.with_untracked(|m| m.as_ref().map(|m| m.player.identity.gender));
+        let text = engine::gendered(&text, g.unwrap_or_default());
         world.with(|w| fill(&text, lang, w.as_ref(), &city))
     });
 
@@ -350,14 +361,21 @@ pub fn GameScreen() -> impl IntoView {
     let on_pick = Callback::new(move |(kind, id): (String, String)| match kind.as_str() {
         "city" if me.with_untracked(Option::is_none) => join_city.set(Some(id)),
         "enter" => {
-            let (mine, heat) = me.with_untracked(|m| {
+            let l = lang.get_untracked();
+            let (mine, heat, corners) = me.with_untracked(|m| {
                 m.as_ref()
                     .filter(|m| m.player.city == id)
-                    .map_or((0, 0), |m| (m.player.corners, m.player.heat))
+                    .map_or((0, 0, Vec::new()), |m| {
+                        (
+                            m.player.corners,
+                            m.player.heat,
+                            map3d::corner_pins(&m.player, l),
+                        )
+                    })
             });
             let json = world_now.with_value(|w| {
                 w.as_ref()
-                    .and_then(|w| map3d::dive_json(w, &id, lang.get_untracked(), mine, heat))
+                    .and_then(|w| map3d::dive_json(w, &id, l, mine, heat, corners))
             });
             if let Some(json) = json {
                 hover.set(None);
@@ -369,6 +387,7 @@ pub fn GameScreen() -> impl IntoView {
             dive.set((!id.is_empty()).then_some(id));
         }
         "place" => place.set(Some(id)),
+        "corner" => sheet.set(Some(id)),
         _ => {}
     });
 
@@ -379,18 +398,34 @@ pub fn GameScreen() -> impl IntoView {
     });
     let on_enter = Callback::new(move |id: String| on_pick.run(("enter".into(), id)));
 
+    // Inside the player's own city, the corner pads follow every change of hands.
+    Effect::new(move |_| {
+        let Some(city) = dive.get() else { return };
+        let l = lang.get();
+        let json = me.with(|m| {
+            m.as_ref()
+                .filter(|m| m.player.city == city)
+                .map(|m| map3d::corners_json(&m.player, l))
+        });
+        if let Some(json) = json {
+            fx::set_corners(&json);
+        }
+    });
+
     let _keys = window_event_listener(leptos::ev::keydown, move |e| {
         if e.key() != "Escape" {
             return;
         }
-        if place.get_untracked().is_some() {
+        if sheet.get_untracked().is_some() {
+            sheet.set(None);
+        } else if place.get_untracked().is_some() {
             place.set(None);
         } else if dive.get_untracked().is_some() {
             fx::leave_city();
         }
     });
 
-    let on_join = Callback::new(move |(name, nickname): (String, String)| {
+    let on_join = Callback::new(move |mut form: JoinForm| {
         let Some(city) = join_city.get_untracked() else {
             show(
                 t(lang.get_untracked(), Key::ErrCity).into(),
@@ -401,8 +436,9 @@ pub fn GameScreen() -> impl IntoView {
         };
         let id = pid.get_untracked().unwrap_or_else(new_player_id);
         pid.set(Some(id.clone()));
+        form.city = city;
         spawn_local(async move {
-            match join_game(id.clone(), name, nickname, city).await {
+            match join_game(id.clone(), form).await {
                 Ok(v) => {
                     last_seq.set_value(Some(v.player.event_seq));
                     me.set(Some(v));
@@ -414,6 +450,10 @@ pub fn GameScreen() -> impl IntoView {
     });
 
     let on_act = Callback::new(move |act: Act| {
+        if act == Act::TakeCorner {
+            sheet.set(Some(String::new()));
+            return;
+        }
         let Some(id) = pid.get_untracked() else {
             return;
         };
@@ -425,6 +465,23 @@ pub fn GameScreen() -> impl IntoView {
         });
         spawn_local(async move {
             match hustle(id, format!("{act:?}")).await {
+                Ok(v) => apply(v),
+                Err(e) => fail(e),
+            }
+        });
+    });
+
+    let on_take = Callback::new(move |(corner, approach): (String, engine::Approach)| {
+        let Some(id) = pid.get_untracked() else {
+            return;
+        };
+        let crew = me.with_untracked(|m| m.as_ref().and_then(|m| cast::crew_face(&m.player.crew)));
+        voice.set_value(match approach {
+            engine::Approach::Force => crew.unwrap_or("you"),
+            _ => "you",
+        });
+        spawn_local(async move {
+            match take_corner(id, corner, format!("{approach:?}")).await {
                 Ok(v) => apply(v),
                 Err(e) => fail(e),
             }
@@ -557,6 +614,7 @@ pub fn GameScreen() -> impl IntoView {
             <HoverCard hover world me lang/>
             <DiveBar dive place world lang/>
             <PlaceScene place city=dive world me lang on_act/>
+            {move || joined.get().then(|| view! { <CornerSheet open=sheet me world lang fill=fill_here on_take/> })}
             {move || toast.get().map(|(_, text, tone, who)| view! { <Callout speaker=who text tone lang/> })}
             {move || paper.get().then(|| world.get().map(|w| {
                 let city = my_city();
@@ -637,16 +695,70 @@ fn TopBar(
     }
 }
 
+/// One row of mutually exclusive choices on the join screen.
+fn pick_row(
+    lang: RwSignal<Lang>,
+    gender: Signal<Gender>,
+    value: RwSignal<&'static str>,
+    options: &'static [(&'static str, Key, Option<Key>)],
+) -> impl IntoView {
+    let say = move |k: Key| engine::gendered(t(lang.get(), k), gender.get());
+    view! {
+        <div class="pick-row" role="radiogroup">
+            {options
+                .iter()
+                .map(|&(id, label, fx)| {
+                    view! {
+                        <button type="button" role="radio" class="pick"
+                            aria-checked=move || (value.get() == id).to_string()
+                            on:click=move |_| value.set(id)>
+                            <b>{move || say(label)}</b>
+                            {fx.map(|fx| view! { <small>{move || say(fx)}</small> })}
+                        </button>
+                    }
+                })
+                .collect_view()}
+        </div>
+    }
+}
+
+const GENDERS: &[(&str, Key, Option<Key>)] = &[
+    ("man", Key::GenderMan, None),
+    ("woman", Key::GenderWoman, None),
+    ("nonbinary", Key::GenderNonBinary, None),
+];
+const BACKGROUNDS: &[(&str, Key, Option<Key>)] = &[
+    ("block", Key::FromBlock, Some(Key::FromBlockFx)),
+    ("juvie", Key::FromJuvie, Some(Key::FromJuvieFx)),
+    ("greyhound", Key::FromGreyhound, Some(Key::FromGreyhoundFx)),
+];
+const TEMPERS: &[(&str, Key, Option<Key>)] = &[
+    ("cool", Key::TemperCool, Some(Key::TemperCoolFx)),
+    ("hothead", Key::TemperHothead, Some(Key::TemperHotheadFx)),
+    ("smooth", Key::TemperSmooth, Some(Key::TemperSmoothFx)),
+    ("careful", Key::TemperCareful, Some(Key::TemperCarefulFx)),
+];
+
 #[component]
 fn JoinPanel(
     world: Signal<Option<WorldView>>,
     lang: RwSignal<Lang>,
     join_city: RwSignal<Option<String>>,
-    on_join: Callback<(String, String)>,
+    on_join: Callback<JoinForm>,
     on_enter: Callback<String>,
 ) -> impl IntoView {
     let name = RwSignal::new(String::new());
     let nickname = RwSignal::new(String::new());
+    let gender_id = RwSignal::new("man");
+    let portrait = RwSignal::new(PORTRAITS[0]);
+    let background = RwSignal::new("block");
+    let temper = RwSignal::new("cool");
+    let on_city_step = RwSignal::new(false);
+    let gender = Signal::derive(move || match gender_id.get() {
+        "woman" => Gender::Woman,
+        "nonbinary" => Gender::NonBinary,
+        _ => Gender::Man,
+    });
     let tx = move |k: Key| move || t(lang.get(), k);
 
     let options = move || {
@@ -681,39 +793,94 @@ fn JoinPanel(
         })
     };
 
+    let faces = move || {
+        PORTRAITS
+            .iter()
+            .map(|&id| {
+                view! {
+                    <button type="button" role="radio" class="face"
+                        aria-checked=move || (portrait.get() == id).to_string()
+                        on:click=move |_| portrait.set(id)>
+                        <img src=format!("/cast/{id}.webp") alt="" width="64" height="70"/>
+                    </button>
+                }
+            })
+            .collect_view()
+    };
+
+    let next = move |ev: leptos::ev::SubmitEvent| {
+        ev.prevent_default();
+        on_city_step.set(true);
+    };
     let submit = move |ev: leptos::ev::SubmitEvent| {
         ev.prevent_default();
-        on_join.run((name.get_untracked(), nickname.get_untracked()));
+        on_join.run(JoinForm {
+            name: name.get_untracked(),
+            nickname: nickname.get_untracked(),
+            city: String::new(),
+            gender: gender_id.get_untracked().into(),
+            portrait: portrait.get_untracked().into(),
+            background: background.get_untracked().into(),
+            temperament: temper.get_untracked().into(),
+        });
     };
 
     view! {
         <section class="panel join">
-            <img class="join-face" src="/cast/you.webp" alt=""/>
-            <h1>{tx(Key::JoinTitle)}</h1>
-            <p>{tx(Key::JoinBody)}</p>
-            <form on:submit=submit>
-                <label>
-                    <span>{tx(Key::JoinCity)}</span>
-                    <select on:change=move |ev| {
-                        let v = event_target_value(&ev);
-                        join_city.set((!v.is_empty()).then_some(v));
-                    }>
-                        <option value="" selected=move || join_city.get().is_none()>{tx(Key::JoinPickOnMap)}</option>
-                        {options}
-                    </select>
-                </label>
-                {owner}
-                <label>
-                    <span>{tx(Key::JoinName)}</span>
-                    <input type="text" maxlength="24" autocomplete="off" prop:value=name on:input=move |ev| name.set(event_target_value(&ev))/>
-                </label>
-                <label>
-                    <span>{tx(Key::JoinNickname)}</span>
-                    <input type="text" maxlength="24" autocomplete="off" prop:value=nickname on:input=move |ev| nickname.set(event_target_value(&ev))/>
-                </label>
-                <button type="submit" class="primary">{tx(Key::JoinGo)}</button>
-            </form>
-            <p class="hint">{tx(Key::Hint)}</p>
+            <img class="join-face" src=move || format!("/cast/{}.webp", portrait.get()) alt=""/>
+            <Show
+                when=move || on_city_step.get()
+                fallback=move || view! {
+                    <h1>{tx(Key::WhoTitle)}</h1>
+                    <p>{tx(Key::WhoBody)}</p>
+                    <form class="who" on:submit=next>
+                        <label>
+                            <span>{tx(Key::JoinName)}</span>
+                            <input type="text" required maxlength="24" autocomplete="off" prop:value=name on:input=move |ev| name.set(event_target_value(&ev))/>
+                        </label>
+                        <label>
+                            <span>{tx(Key::JoinNickname)}</span>
+                            <input type="text" maxlength="24" autocomplete="off" prop:value=nickname on:input=move |ev| nickname.set(event_target_value(&ev))/>
+                        </label>
+                        <fieldset>
+                            <legend>{tx(Key::WhoGender)}</legend>
+                            {pick_row(lang, gender, gender_id, GENDERS)}
+                        </fieldset>
+                        <fieldset>
+                            <legend>{tx(Key::WhoFace)}</legend>
+                            <div class="faces" role="radiogroup">{faces()}</div>
+                        </fieldset>
+                        <fieldset>
+                            <legend>{tx(Key::WhoFrom)}</legend>
+                            {pick_row(lang, gender, background, BACKGROUNDS)}
+                        </fieldset>
+                        <fieldset>
+                            <legend>{tx(Key::WhoTemper)}</legend>
+                            {pick_row(lang, gender, temper, TEMPERS)}
+                        </fieldset>
+                        <button type="submit" class="primary">{tx(Key::WhoNext)}</button>
+                    </form>
+                }
+            >
+                <h1>{tx(Key::JoinTitle)}</h1>
+                <p>{tx(Key::JoinBody)}</p>
+                <form on:submit=submit>
+                    <label>
+                        <span>{tx(Key::JoinCity)}</span>
+                        <select on:change=move |ev| {
+                            let v = event_target_value(&ev);
+                            join_city.set((!v.is_empty()).then_some(v));
+                        }>
+                            <option value="" selected=move || join_city.get().is_none()>{tx(Key::JoinPickOnMap)}</option>
+                            {options}
+                        </select>
+                    </label>
+                    {owner}
+                    <button type="submit" class="primary">{tx(Key::JoinGo)}</button>
+                </form>
+                <button type="button" class="link back" on:click=move |_| on_city_step.set(false)>{tx(Key::WhoBack)}</button>
+                <p class="hint">{tx(Key::Hint)}</p>
+            </Show>
         </section>
     }
 }
@@ -763,7 +930,10 @@ fn FilePanel(
     view! {
         <section class="panel file">
             <header>
-                <img class="avatar" src="/cast/you.webp" alt=""/>
+                <img class="avatar" src=move || {
+                    let face = me.with(|m| m.as_ref().map(|m| m.player.identity.portrait.clone()));
+                    format!("/cast/{}.webp", face.unwrap_or_else(|| PORTRAITS[0].into()))
+                } alt=""/>
                 <div>
                     <h2>
                         {move || name().map(|(n, _)| n)}

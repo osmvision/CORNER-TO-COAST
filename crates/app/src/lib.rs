@@ -2,10 +2,12 @@ pub mod auth;
 mod cast;
 mod cutin;
 mod game;
+mod hood;
 pub mod i18n;
 mod map3d;
 mod paper;
 mod place;
+mod privacy;
 mod rise;
 mod shapes;
 
@@ -138,10 +140,28 @@ fn player_view(p: &Player) -> PlayerView {
     player.scheduled.clear();
     PlayerView {
         rung: p.rung(),
-        situation: p.situation.as_deref().and_then(engine::situation).cloned(),
+        situation: p
+            .situation
+            .as_deref()
+            .and_then(engine::situation)
+            .map(|s| named(p, s)),
         first_night: p.in_first_night(),
         player,
     }
+}
+
+/// The Situation with `{corner}` filled in, since only the engine knows which corner is at stake.
+#[cfg(feature = "ssr")]
+fn named(p: &Player, s: &Situation) -> Situation {
+    let mut s = s.clone();
+    s.title = p.name_corner(s.title);
+    s.body = p.name_corner(s.body);
+    for c in &mut s.choices {
+        c.label = p.name_corner(c.label.clone());
+        c.hint = p.name_corner(c.hint.clone());
+        c.result = p.name_corner(c.result.clone());
+    }
+    s
 }
 
 #[cfg(feature = "ssr")]
@@ -170,14 +190,31 @@ pub async fn get_me(id: String) -> Result<Option<PlayerView>, ServerFnError> {
 }
 
 #[server]
-pub async fn join_game(
-    id: String,
-    name: String,
-    nickname: String,
-    city: String,
-) -> Result<PlayerView, ServerFnError> {
+pub async fn join_game(id: String, form: JoinForm) -> Result<PlayerView, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
-    with_world(|w| w.join(&id, &name, &nickname, &city).map(player_view))
+    let who = engine::Identity::parse(
+        &form.gender,
+        &form.portrait,
+        &form.background,
+        &form.temperament,
+    )
+    .ok_or_else(|| ServerFnError::new("bad identity"))?;
+    with_world(|w| {
+        w.join_as(&id, &form.name, &form.nickname, &form.city, who)
+            .map(player_view)
+    })
+}
+
+/// Everything the join screen sends. The identity fields are checked by `Identity::parse`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct JoinForm {
+    pub name: String,
+    pub nickname: String,
+    pub city: String,
+    pub gender: String,
+    pub portrait: String,
+    pub background: String,
+    pub temperament: String,
 }
 
 #[server]
@@ -200,6 +237,22 @@ pub async fn decide(
     with_world(|w| {
         w.choose(&id, &situation, choice)?;
         Ok(player_view(w.player(&id).expect("chose")))
+    })
+}
+
+/// Goes after one named corner with Force, Pay or Talk.
+#[server]
+pub async fn take_corner(
+    id: String,
+    corner: String,
+    approach: String,
+) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    let approach =
+        engine::Approach::parse(&approach).ok_or_else(|| ServerFnError::new("unknown approach"))?;
+    with_world(|w| {
+        w.take_corner(&id, &corner, approach)?;
+        Ok(player_view(w.player(&id).expect("took")))
     })
 }
 
@@ -234,6 +287,7 @@ pub fn App() -> impl IntoView {
         <Router>
             <Routes fallback=|| "Page not found.">
                 <Route path=path!("") view=game::GameScreen/>
+                <Route path=path!("privacy") view=privacy::PrivacyPage/>
             </Routes>
         </Router>
     }
