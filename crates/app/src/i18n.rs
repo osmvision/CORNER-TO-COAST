@@ -20,6 +20,24 @@ impl Lang {
             Lang::Fr => fr,
         }
     }
+
+    /// French contracts "de" and "à" with a gang name that starts with an article:
+    /// "le coin de Le Cartel" reads "le coin du Cartel".
+    pub fn contract(self, text: String) -> String {
+        if self != Lang::Fr {
+            return text;
+        }
+        [
+            ("de Le ", "du "),
+            ("de Les ", "des "),
+            ("à Le ", "au "),
+            ("à Les ", "aux "),
+            ("de La ", "de la "),
+            ("à La ", "à la "),
+        ]
+        .iter()
+        .fold(text, |t, (from, to)| t.replace(from, to))
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -528,4 +546,18 @@ pub fn money(cash: i64) -> String {
         out.push(ch);
     }
     format!("{}${out}", if cash < 0 { "-" } else { "" })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Lang;
+
+    #[test]
+    fn french_contracts_articles_in_gang_names() {
+        let fr = |s: &str| Lang::Fr.contract(s.to_string());
+        assert_eq!(fr("Le coin de Le Cartel"), "Le coin du Cartel");
+        assert_eq!(fr("Les soldats de Les Rois"), "Les soldats des Rois");
+        assert_eq!(fr("Retour à Le Club"), "Retour au Club");
+        assert_eq!(Lang::En.contract("de Le ".into()), "de Le ");
+    }
 }

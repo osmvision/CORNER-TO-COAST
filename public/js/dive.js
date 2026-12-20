@@ -81,7 +81,7 @@ const blockCenter = (i, j) => new THREE.Vector3(-HALF + i * PITCH + BLOCK / 2, 0
 
 /**
  * data: {id, owner, ink, rivals: [{owner, ink}], heat, hour, mine, income, places: [{id, label}],
- *        corners: [{id, district, label, holder, contested}]} — corners only in the player's own city.
+ *        corners: [{id, district, label, holder, contested, take}]} — corners only in the player's own city.
  * emblem(owner, ink) gives a gang badge texture.
  */
 export function buildCity(data, emblem) {
@@ -252,10 +252,28 @@ export function buildCity(data, emblem) {
       c.holder = now.holder;
       c.contested = now.contested;
       c.label = now.label;
-      const color = inkOf(now.holder);
+      c.take = now.take;
+    }
+    paint();
+  }
+  // Map modes. control: holder colours. pressure: only contested corners light up.
+  // money: gold, brighter the more a corner pays each week.
+  let mode = 'control';
+  const GREY = new THREE.Color(0x8c8372);
+  const GOLDEN = new THREE.Color(0xe8b330);
+  function paint() {
+    const top = Math.max(1, ...corners.map((c) => c.take ?? 0));
+    for (const c of corners) {
+      const color = mode === 'money' ? GOLDEN.clone().lerp(GREY, 1 - (c.take ?? 0) / top)
+        : mode === 'pressure' ? (c.contested ? new THREE.Color(RED) : GREY)
+        : inkOf(c.holder);
       c.pad.material.color.copy(color);
       c.beam.material.color.copy(color);
     }
+  }
+  function setMode(m) {
+    mode = m;
+    paint();
   }
   setCorners(named);
 
@@ -349,8 +367,16 @@ export function buildCity(data, emblem) {
     const beat = 0.6 + Math.sin(now / 260) * 0.3;
     for (const c of corners) {
       const mine = c.holder === 'you';
-      c.pad.material.opacity = mine ? 0.35 + beat * 0.3 : c.contested ? 0.2 + beat * 0.3 : 0.32;
-      c.beam.visible = mine || c.contested;
+      if (mode === 'pressure') {
+        c.pad.material.opacity = c.contested ? 0.3 + beat * 0.4 : 0.18;
+        c.beam.visible = !!c.contested;
+      } else if (mode === 'money') {
+        c.pad.material.opacity = mine ? 0.6 : 0.35;
+        c.beam.visible = mine;
+      } else {
+        c.pad.material.opacity = mine ? 0.35 + beat * 0.3 : c.contested ? 0.2 + beat * 0.3 : 0.32;
+        c.beam.visible = mine || c.contested;
+      }
     }
     precinctLamp.material.opacity = 0.5 + Math.abs(Math.sin(now / 400)) * 0.5;
   }
@@ -364,5 +390,5 @@ export function buildCity(data, emblem) {
   }
 
   const cornerPins = corners.filter((c) => c.id);
-  return { scene, places, corners: cornerPins, setCorners, update, dispose, radius: HALF };
+  return { scene, places, corners: cornerPins, setCorners, setMode, update, dispose, radius: HALF };
 }

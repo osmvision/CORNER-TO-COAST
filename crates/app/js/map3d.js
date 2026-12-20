@@ -16,6 +16,8 @@ const HOME = { pos: new THREE.Vector3(0, 760, 700), target: new THREE.Vector3(0,
 const UP = new THREE.Vector3(0, 1, 0);
 
 const BG = 0x0b0907;
+const MUTED = '#8c8372';
+const MODES = ['control', 'pressure', 'money'];
 const EDGE = 0x14110e;
 
 let m = null;
@@ -64,6 +66,8 @@ const TURF_GLSL = `
   vec4 fresh = texture2D(map, vMapUv);
   vec4 stale = texture2D(uOld, vMapUv);
   vec4 turf = mix(fresh, stale, behind);
+  float grey = dot(turf.rgb, vec3(0.299, 0.587, 0.114));
+  turf.rgb = mix(turf.rgb, vec3(0.93, 0.89, 0.8) * (0.5 + grey * 0.4), uMute);
   float rim = smoothstep(uRadius - 22.0, uRadius - 2.0, d) * (1.0 - behind) * step(0.04, distance(fresh.rgb, stale.rgb));
   diffuseColor *= turf;
   totalEmissiveRadiance += vec3(0.95, 0.12, 0.08) * rim * 1.8;
@@ -75,7 +79,7 @@ function topMaterial(tex) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, m.turfUniforms);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uOld;\nuniform vec2 uCenter;\nuniform float uRadius;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uOld;\nuniform vec2 uCenter;\nuniform float uRadius;\nuniform float uMute;')
       .replace('#include <map_fragment>', TURF_GLSL);
   };
   return mat;
@@ -126,6 +130,22 @@ function emblemTexture(owner, ink) {
   img.src = `/logos/${owner}.svg`;
   m.emblems.set(owner, tex);
   return tex;
+}
+
+let coinG = null;
+let coinM = null;
+function coinGeo() {
+  coinG ??= new THREE.CylinderGeometry(4.2, 4.2, 1, 18).translate(0, 0.5, 0);
+  return coinG;
+}
+function coinMat() {
+  coinM ??= new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.35, metalness: 0.6 });
+  return coinM;
+}
+
+/** $4.8k, $950: short enough for a pin. */
+function money(n) {
+  return n >= 1000 ? `$${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : `$${n}`;
 }
 
 function feltTexture() {
@@ -334,7 +354,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       states: new Map(), cities: new Map(), stateOrder: states.map((s) => s.abbr), cityOrder: cities.map((c) => c.id),
       pickables: [], labels: [], pulses: [], moves: [], flight: null, ready: false,
       hovered: null, player: null, onPick, onHover, born: performance.now(), focus: null, dive: null,
-      slips: [], routes: null, crowdGeo: null,
+      slips: [], routes: null, crowdGeo: null, mode: 'control', extras: {},
     };
     m.enter = document.createElement('button');
     m.enter.type = 'button';
@@ -349,7 +369,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     m.turf = makeTurf(states, cities);
     const blank = turfTexture(canvasTexture(1, 1, (g) => { g.fillStyle = '#555'; g.fillRect(0, 0, 1, 1); }).image);
     m.turfUniforms = {
-      uOld: { value: blank }, uCenter: { value: new THREE.Vector2() }, uRadius: { value: 1e5 },
+      uOld: { value: blank }, uCenter: { value: new THREE.Vector2() }, uRadius: { value: 1e5 }, uMute: { value: 0 },
     };
     m.top = topMaterial(blank);
 
@@ -410,9 +430,25 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       group.add(pole, head, emblem);
       const crowd = new THREE.Group();
       group.add(crowd);
+      // Map modes: a heat glow, a stack of money, a dotted ring for a rival that may move.
+      const halo = makeGlow(RED, 1);
+      halo.position.y = 3;
+      halo.visible = false;
+      const coin = new THREE.Mesh(coinGeo(), coinMat());
+      coin.position.set(9, 0, 3);
+      coin.scale.y = 2 + worth * 22;
+      coin.castShadow = true;
+      coin.visible = false;
+      const watch = makeRing(PAPER);
+      watch.material.blending = THREE.NormalBlending;
+      watch.material.opacity = 0.55;
+      watch.position.y = 0.7;
+      watch.scale.setScalar(2.6);
+      watch.visible = false;
+      group.add(halo, coin, watch);
       scene.add(group);
       m.cities.set(c.id, {
-        ...c, group, head, emblem, size, tall, crowd, crowdCount: 0,
+        ...c, group, head, emblem, size, tall, crowd, crowdCount: 0, halo, coin, watch,
         owner: '', heat: 0, phase: Math.random() * 6.3,
       });
       m.pickables.push(head, emblem);
@@ -420,6 +456,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       const label = document.createElement('div');
       label.className = 'map-label' + (c.big ? ' big' : '');
       label.textContent = c.name;
+      label.dataset.money = money(c.income);
       container.appendChild(label);
       m.labels.push({ el: label, id: c.id, shown: false, x: 0, y: 0 });
     }
@@ -526,6 +563,18 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
           r.curve.getPointAt(u, r.truck.position);
           r.curve.getTangentAt(u, v);
           r.truck.rotation.y = Math.atan2(v.x, v.z) + (t < 1 ? 0 : Math.PI);
+        }
+      }
+
+      const mute = m.mode === 'control' ? 0 : 1;
+      const mu = m.turfUniforms.uMute;
+      if (Math.abs(mu.value - mute) > 0.002) mu.value += (mute - mu.value) * k;
+      else mu.value = mute;
+      if (m.mode === 'pressure') {
+        for (const c of m.cities.values()) {
+          if (!c.halo.visible) continue;
+          const throb = c.threat ? 1 + Math.sin(now / 260) * 0.18 : 1 + Math.sin(now / 900 + c.phase) * 0.06;
+          c.halo.scale.setScalar(c.haloSize * throb);
         }
       }
 
@@ -660,7 +709,7 @@ export function update(statesJson, citiesJson, movesJson, animate = true) {
     if (live && st.key && st.key !== key) st.hit = now;
     st.key = key;
     st.ink = s.ink;
-    st.mesh.material[1] = sideMaterial(s.ink);
+    st.mesh.material[1] = sideMaterial(m.mode === 'control' ? s.ink : MUTED);
   }
   const pins = new Map(JSON.parse(citiesJson).map((c) => [c.id, c]));
   let flipped = null;
@@ -684,6 +733,7 @@ export function update(statesJson, citiesJson, movesJson, animate = true) {
     pin.owner = c.owner;
     pin.ink = c.ink;
     pin.heat = c.heat;
+    m.labels.find((l) => l.id === c.id).el.dataset.heat = c.heat > 0 ? `🔥 ${c.heat}` : '';
     setCrowd(pin, c.crowd ?? 0);
     pin.head.material.color.set(c.ink);
   }
@@ -725,6 +775,7 @@ export function update(statesJson, citiesJson, movesJson, animate = true) {
       });
   }
   m.ready = true;
+  applyMode();
 }
 
 export function setPlayer(cityId) {
@@ -873,6 +924,7 @@ export async function enterCity(json) {
     m.dive.pins.push({ id: c.id, pos: c.pos, el, corner: true });
   }
   styleCornerPins();
+  m.dive.city.setMode?.(m.mode);
   m.controls.enabled = false;
   controls.enabled = true;
   m.dive.shown = true;
@@ -913,6 +965,7 @@ function styleCornerPins() {
     p.el.className = 'corner-pin holder-' + c.holder + (c.contested ? ' contested' : '');
     p.el.setAttribute('aria-label', c.label);
     p.el.querySelector('span').textContent = c.label;
+    p.el.querySelector('span').dataset.take = c.take ? money(c.take) : '';
   }
 }
 
@@ -994,4 +1047,45 @@ export function headline(cityId, text, tone) {
   el.textContent = text;
   m.container.appendChild(el);
   m.slips.push({ el, id: cityId, born: performance.now(), tilt: Math.random() * 6 - 3 });
+}
+
+/**
+ * The information mode. control: who holds what. pressure: police heat, announced moves (known)
+ * and rivals that could move (unknown). money: what cities are worth and the routes between them.
+ * extras: {home, threat, watch: [city ids]}. The camera and the selection stay where they are.
+ */
+export function setMode(mode, extrasJson) {
+  if (!m) return;
+  m.mode = MODES.includes(mode) ? mode : 'control';
+  try { m.extras = JSON.parse(extrasJson || '{}'); } catch { m.extras = {}; }
+  applyMode();
+}
+
+function applyMode() {
+  const mode = m.mode;
+  for (const k of MODES) m.container.classList.toggle('mode-' + k, k === mode);
+  for (const st of m.states.values()) {
+    if (st.ink) st.mesh.material[1] = sideMaterial(mode === 'control' ? st.ink : MUTED);
+  }
+  const moved = new Set(m.moves.length ? JSON.parse(m.last?.[2] ?? '[]').map((mv) => mv.to) : []);
+  const watch = new Set(m.extras.watch ?? []);
+  for (const c of m.cities.values()) {
+    const home = c.id === m.extras.home;
+    c.threat = home && !!m.extras.threat;
+    const heat = c.heat ?? 0;
+    c.halo.visible = mode === 'pressure' && (heat > 0 || c.threat);
+    c.haloSize = 10 + Math.min(heat, 100) * 0.55 + (c.threat ? 24 : 0);
+    c.halo.scale.setScalar(c.haloSize);
+    c.coin.visible = mode === 'money';
+    c.watch.visible = mode === 'pressure' && watch.has(c.id) && !moved.has(c.id);
+    c.emblem.material.color.set(mode === 'control' || home ? 0xffffff : 0x9a9488);
+  }
+  for (const mv of m.moves) mv.group.visible = mode !== 'money';
+  if (m.routes) {
+    m.routes.group.visible = mode !== 'pressure';
+    for (const o of m.routes.group.children) {
+      if (o.isLine) o.material.opacity = mode === 'money' ? 1 : 0.75;
+    }
+  }
+  m.dive?.city?.setMode?.(mode);
 }

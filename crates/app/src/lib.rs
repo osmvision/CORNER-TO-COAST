@@ -5,6 +5,7 @@ mod game;
 mod hood;
 pub mod i18n;
 mod map3d;
+mod modes;
 mod paper;
 mod place;
 mod privacy;

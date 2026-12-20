@@ -10,7 +10,8 @@ use crate::cast;
 use crate::cutin::{Callout, Intro, LangPick, SituationStage, Ticker};
 use crate::hood::CornerSheet;
 use crate::i18n::{self, Key, Lang, t};
-use crate::map3d::{self, Hover, Map3D, fx};
+use crate::map3d::{self, Hover, Map3D, MapMode, fx};
+use crate::modes::MapModes;
 use crate::paper::Paper;
 use crate::place::PlaceScene;
 use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar, ShiftCard};
@@ -33,10 +34,12 @@ fn fill(text: &str, lang: Lang, w: Option<&WorldView>, city: &str) -> String {
         || lang.of("a rival crew", "une bande rivale").to_string(),
         |p| lang.pick(&p.name).to_string(),
     );
-    text.replace("{city}", &c.name)
-        .replace("{power}", &power)
-        .replace("{boss}", &boss)
-        .replace("{rival}", &rival)
+    lang.contract(
+        text.replace("{city}", &c.name)
+            .replace("{power}", &power)
+            .replace("{boss}", &boss)
+            .replace("{rival}", &rival),
+    )
 }
 
 fn tone_class(tone: Tone) -> &'static str {
@@ -89,6 +92,16 @@ mod browser {
     pub fn set_news_seen(tick: u64) {
         if let Some(s) = storage() {
             let _ = s.set_item("ctc_news", &tick.to_string());
+        }
+    }
+
+    pub fn saved_mode() -> Option<String> {
+        storage()?.get_item("ctc_mode").ok()?
+    }
+
+    pub fn save_mode(mode: &str) {
+        if let Some(s) = storage() {
+            let _ = s.set_item("ctc_mode", mode);
         }
     }
 
@@ -163,6 +176,21 @@ fn set_news_seen(tick: u64) {
     let _ = tick;
 }
 
+fn saved_mode() -> MapMode {
+    #[cfg(feature = "hydrate")]
+    let saved = browser::saved_mode();
+    #[cfg(not(feature = "hydrate"))]
+    let saved: Option<String> = None;
+    saved.and_then(|m| MapMode::parse(&m)).unwrap_or_default()
+}
+
+fn save_mode(mode: MapMode) {
+    #[cfg(feature = "hydrate")]
+    browser::save_mode(mode.id());
+    #[cfg(not(feature = "hydrate"))]
+    let _ = mode;
+}
+
 const PRESS_MAX: usize = 5;
 const PRESS_STEP: std::time::Duration = std::time::Duration::from_millis(1700);
 
@@ -213,6 +241,7 @@ pub fn GameScreen() -> impl IntoView {
     let dive = RwSignal::new(None::<String>);
     let place = RwSignal::new(None::<String>);
     let sheet = RwSignal::new(None::<String>);
+    let mode = RwSignal::new(MapMode::default());
     let ticks = RwSignal::new(0u64);
     let toast = RwSignal::new(None::<Toast>);
     let toasts = StoredValue::new(0u64);
@@ -420,6 +449,37 @@ pub fn GameScreen() -> impl IntoView {
         }
     });
 
+    // The map mode is remembered on this device; restored once the page is live, so the server
+    // render and the first client render agree.
+    Effect::new(move |first: Option<()>| {
+        let now = mode.get();
+        if first.is_none() {
+            let saved = saved_mode();
+            if saved != now {
+                mode.set(saved);
+            }
+        } else {
+            save_mode(now);
+        }
+    });
+    Effect::new(move |_| {
+        if !mounted.get() {
+            return;
+        }
+        let m = mode.get();
+        let json = world.with(|w| {
+            me.with(|p| {
+                w.as_ref()
+                    .map(|w| map3d::mode_json(w, p.as_ref().map(|p| &p.player)))
+            })
+        });
+        // Runs after every world update so the overlays follow new heat and new moves.
+        let _ = shown.get();
+        if let Some(json) = json {
+            fx::set_mode(m, &json);
+        }
+    });
+
     let _keys = window_event_listener(leptos::ev::keydown, move |e| {
         if e.key() != "Escape" {
             return;
@@ -619,6 +679,7 @@ pub fn GameScreen() -> impl IntoView {
                         <SignOut auth lang/>
                     </div>
                     <ActionBar me lang on_act/>
+                    <MapModes mode me dive lang/>
                     {move || situation.get().map(|s| {
                         let cash = me.with_untracked(|m| m.as_ref().map_or(0, |m| m.player.cash));
                         view! { <SituationStage s cash fill=fill_here lang on_choose/> }

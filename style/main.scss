@@ -3801,3 +3801,154 @@ button.clock {
     color: var(--ink-2);
   }
 }
+
+/* Map modes: three chips and a legend, above the action bar. */
+.map-modes {
+  position: absolute;
+  z-index: 4;
+  left: var(--gap);
+  bottom: 112px;
+  display: grid;
+  gap: 6px;
+  max-width: min(330px, calc(100% - 2 * var(--gap)));
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.mode-chips {
+  display: flex;
+  width: max-content;
+  background: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 rgba(18, 17, 16, 0.45);
+
+  button {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    background: transparent;
+    color: var(--paper);
+    font: 700 0.72rem/1 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    box-shadow: none;
+    cursor: pointer;
+
+    &[aria-pressed="true"] {
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--red);
+      outline-offset: -3px;
+    }
+  }
+}
+
+.mode-legend {
+  margin: 0;
+  padding: 8px 10px;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  background: rgba(246, 241, 227, 0.94);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  font: 500 0.78rem/1.3 var(--body);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  i {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+  }
+
+  .sw-ground { background: linear-gradient(135deg, #e8a33a 50%, #4a7fb0 50%); border-radius: 3px; }
+  .sw-you { background: var(--red); }
+  .sw-open { background: #f6f1e3; border: 2px solid var(--ink); }
+  .sw-arrow { height: 4px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--red) 0 6px, transparent 6px 9px); }
+  .sw-heat { background: radial-gradient(circle, #ff5a3c 0 30%, rgba(224, 38, 29, 0.15) 70%); }
+  .sw-watch { border: 2px dotted var(--ink); }
+  .sw-coin { background: #e8b330; border: 2px solid #8a6414; }
+  .sw-road { height: 4px; border-radius: 0; background: repeating-linear-gradient(90deg, #8a6414 0 5px, transparent 5px 8px); }
+  .sw-me { background: var(--ink); border-radius: 3px; }
+  .sw-take { width: auto; height: auto; padding: 0 4px; border-radius: 2px; background: var(--ink); color: #f0c75a; font: 800 0.62rem/1.4 var(--label); font-style: normal; }
+  .sw-take::before { content: "$"; }
+
+  li:has(.sw-me) {
+    font-weight: 700;
+  }
+}
+
+/* What the city labels and corner pins add in each mode. */
+.mode-money .map-label::after,
+.mode-pressure .map-label[data-heat]:not([data-heat=""])::after {
+  margin-left: 6px;
+  color: #b0861f;
+  font-weight: 700;
+}
+
+.mode-money .map-label::after {
+  content: attr(data-money);
+}
+
+.mode-pressure .map-label::after {
+  content: attr(data-heat);
+  color: var(--red);
+}
+
+// Money: every corner shows its weekly take; only yours keeps its name beside it.
+.mode-money .corner-pin span[data-take]:not([data-take=""]) {
+  display: block;
+  font-size: 0;
+
+  &::after {
+    content: attr(data-take);
+    color: #f0c75a;
+    font-size: 0.62rem;
+  }
+}
+
+.mode-money .corner-pin.holder-you span[data-take]:not([data-take=""]) {
+  font-size: 0.62rem;
+
+  &::after {
+    content: " · " attr(data-take);
+  }
+}
+
+.mode-pressure .corner-pin:not(.contested) {
+  opacity: 0.45;
+}
+
+// A wide screen has the file on the left and the ledger on the right: the middle is free.
+@media (min-width: 761px) {
+  .map-modes {
+    left: 50%;
+    transform: translateX(-50%);
+    justify-items: center;
+    width: max-content;
+  }
+}
+
+@media (max-width: 760px) {
+  .map-modes {
+    bottom: 96px;
+    max-width: calc(100% - 2 * var(--gap));
+  }
+
+  .mode-legend {
+    font-size: 0.72rem;
+    padding: 6px 8px;
+  }
+}

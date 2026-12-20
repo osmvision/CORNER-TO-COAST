@@ -1,0 +1,202 @@
+//! The map's information modes: Control, Pressure, Money. Three big chips and a short legend that
+//! says what the marks mean and what they mean for the player right now.
+//!
+//! Phone first: the chips are full-height touch targets, the legend is two or three short lines,
+//! and switching never moves the camera or drops the selection.
+
+use engine::ThreatKind;
+use leptos::prelude::*;
+
+use crate::PlayerView;
+use crate::i18n::Lang;
+use crate::map3d::MapMode;
+
+fn name(l: Lang, m: MapMode) -> &'static str {
+    match m {
+        MapMode::Control => l.of("Control", "Contrôle"),
+        MapMode::Pressure => l.of("Pressure", "Pression"),
+        MapMode::Money => l.of("Money", "Argent"),
+    }
+}
+
+/// One legend line: a swatch class and its text.
+type Line = (&'static str, String);
+
+fn legend(l: Lang, m: MapMode, p: Option<&PlayerView>, inside: bool) -> Vec<Line> {
+    let s = |t: &str| t.to_string();
+    let mut out: Vec<Line> = match (m, inside) {
+        (MapMode::Control, false) => vec![
+            (
+                "sw-ground",
+                s(l.of(
+                    "Colour: the gang that holds the ground",
+                    "Couleur : le gang qui tient le terrain",
+                )),
+            ),
+            (
+                "sw-you",
+                s(l.of("Red flag: your corner", "Drapeau rouge : ton coin")),
+            ),
+            (
+                "sw-arrow",
+                s(l.of(
+                    "Arrow: a move announced on a city",
+                    "Flèche : une attaque annoncée sur une ville",
+                )),
+            ),
+        ],
+        (MapMode::Control, true) => vec![
+            ("sw-you", s(l.of("Red: yours", "Rouge : à toi"))),
+            (
+                "sw-open",
+                s(l.of("Pale: nobody holds it", "Pâle : personne ne le tient")),
+            ),
+            (
+                "sw-ground",
+                s(l.of("Gang colour: theirs", "Couleur d'un gang : à eux")),
+            ),
+        ],
+        (MapMode::Pressure, false) => vec![
+            (
+                "sw-heat",
+                s(l.of(
+                    "Red glow: police heat on a city",
+                    "Halo rouge : la pression policière sur une ville",
+                )),
+            ),
+            (
+                "sw-arrow",
+                s(l.of(
+                    "Arrow: a move announced. Known.",
+                    "Flèche : une attaque annoncée. C'est sûr.",
+                )),
+            ),
+            (
+                "sw-watch",
+                s(l.of(
+                    "Dotted ring: a rival close by. Nothing announced.",
+                    "Cercle pointillé : un rival tout près. Rien d'annoncé.",
+                )),
+            ),
+        ],
+        (MapMode::Pressure, true) => vec![
+            (
+                "sw-heat",
+                s(l.of(
+                    "Pulsing: a corner someone is coming for",
+                    "Clignote : un coin qu'on vient te prendre",
+                )),
+            ),
+            (
+                "sw-open",
+                s(l.of("Grey: quiet for now", "Gris : calme pour l'instant")),
+            ),
+        ],
+        (MapMode::Money, false) => vec![
+            (
+                "sw-coin",
+                s(l.of(
+                    "Gold stack: what a city is worth",
+                    "Pile d'or : ce que vaut une ville",
+                )),
+            ),
+            (
+                "sw-road",
+                s(l.of(
+                    "Dashed road: a gang's supply route",
+                    "Route pointillée : l'approvisionnement d'un gang",
+                )),
+            ),
+        ],
+        (MapMode::Money, true) => vec![
+            (
+                "sw-coin",
+                s(l.of(
+                    "Brighter gold: a corner that pays more",
+                    "Or plus vif : un coin qui rapporte plus",
+                )),
+            ),
+            (
+                "sw-take",
+                s(l.of(
+                    "The figure on each corner: its weekly take",
+                    "Le chiffre sur chaque coin : ce qu'il rapporte par semaine",
+                )),
+            ),
+        ],
+    };
+    let Some(p) = p.map(|v| &v.player) else {
+        return out;
+    };
+    match m {
+        MapMode::Control => {}
+        MapMode::Pressure => {
+            let threat = match p.threat.map(|t| t.kind) {
+                Some(ThreatKind::Raid) => l.of(" · a raid is coming", " · une descente se prépare"),
+                Some(ThreatKind::Rivals) => l.of(" · rivals are coming", " · des rivaux arrivent"),
+                None => "",
+            };
+            out.push((
+                "sw-me",
+                format!("{} {}{threat}", l.of("Your heat:", "Ta pression :"), p.heat),
+            ));
+        }
+        MapMode::Money => out.push((
+            "sw-me",
+            l.of(
+                "Your corners pay ${n} a week",
+                "Tes coins rapportent {n} $ par semaine",
+            )
+            .replace("{n}", &p.weekly_take().to_string()),
+        )),
+    }
+    out
+}
+
+#[component]
+pub fn MapModes(
+    mode: RwSignal<MapMode>,
+    me: RwSignal<Option<PlayerView>>,
+    dive: RwSignal<Option<String>>,
+    lang: RwSignal<Lang>,
+) -> impl IntoView {
+    let chips = move || {
+        let l = lang.get();
+        MapMode::ALL
+            .into_iter()
+            .map(|m| {
+                view! {
+                    <button
+                        type="button"
+                        class=format!("mode-{}", m.id())
+                        aria-pressed=move || (mode.get() == m).to_string()
+                        on:click=move |_| mode.set(m)
+                    >
+                        {name(l, m)}
+                    </button>
+                }
+            })
+            .collect_view()
+    };
+    let lines = move || {
+        let l = lang.get();
+        let m = mode.get();
+        me.with(|p| {
+            let inside = dive.with(|d| {
+                d.as_ref()
+                    .zip(p.as_ref())
+                    .is_some_and(|(d, p)| *d == p.player.city)
+            });
+            legend(l, m, p.as_ref(), inside)
+        })
+        .into_iter()
+        .map(|(class, text)| view! { <li><i class=class></i>{text}</li> })
+        .collect_view()
+    };
+    view! {
+        <section class="map-modes" aria-label=move || lang.get().of("Map", "Carte")>
+            <div class="mode-chips" role="group">{chips}</div>
+            <ul class="mode-legend">{lines}</ul>
+        </section>
+    }
+}

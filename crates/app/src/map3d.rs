@@ -170,6 +170,7 @@ pub struct CornerPin {
     label: String,
     holder: &'static str,
     contested: bool,
+    take: i64,
 }
 
 /// The player's named corners and who holds each, for their own city's dive.
@@ -187,6 +188,7 @@ pub fn corner_pins(p: &Player, lang: Lang) -> Vec<CornerPin> {
                 Holder::Open => "open",
             },
             contested: p.contested.as_deref() == Some(c.id.as_str()),
+            take: p.take_of(&c.id),
         })
         .collect()
 }
@@ -209,7 +211,9 @@ pub fn place_label(w: &WorldView, city: &str, place: &str, lang: Lang) -> String
         "suds" => t(lang, Key::PlaceSuds).into(),
         "precinct" => t(lang, Key::PlacePrecinct).into(),
         "club" => t(lang, Key::PlaceClub).replace("{power}", &power(owner)),
-        _ => t(lang, Key::PlaceRival).replace("{power}", &power(rivals(w, city).first().copied())),
+        _ => lang.contract(
+            t(lang, Key::PlaceRival).replace("{power}", &power(rivals(w, city).first().copied())),
+        ),
     }
 }
 
@@ -254,6 +258,75 @@ pub fn dive_json(
         corners,
     })
     .ok()
+}
+
+/// What the map shows on top of the same table: who holds what, where the danger is, or where the money is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum MapMode {
+    #[default]
+    Control,
+    Pressure,
+    Money,
+}
+
+impl MapMode {
+    pub const ALL: [MapMode; 3] = [MapMode::Control, MapMode::Pressure, MapMode::Money];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            MapMode::Control => "control",
+            MapMode::Pressure => "pressure",
+            MapMode::Money => "money",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|m| m.id() == s)
+    }
+}
+
+#[derive(Serialize)]
+struct ModeExtras<'a> {
+    home: &'a str,
+    threat: bool,
+    watch: Vec<&'a str>,
+}
+
+/// The player's side of the Pressure mode: their city, whether a threat stands, and the rival
+/// cities nearby that could move on them without having announced anything.
+pub fn mode_json(w: &WorldView, p: Option<&Player>) -> String {
+    let Some(p) = p else {
+        return "{}".into();
+    };
+    let watch = rivals(w, &p.city)
+        .iter()
+        .filter_map(|r| {
+            w.cities
+                .iter()
+                .filter(|c| c.owner == r.id && c.id != p.city)
+                .min_by_key(|c| gap(&p.city, &c.id))
+                .map(|c| c.id.as_str())
+        })
+        .collect();
+    serde_json::to_string(&ModeExtras {
+        home: &p.city,
+        threat: p.threat.is_some(),
+        watch,
+    })
+    .unwrap_or_default()
+}
+
+/// Squared distance between two cities on the map, for "nearest" questions.
+fn gap(a: &str, b: &str) -> i64 {
+    let at = |id: &str| {
+        CITY_POINTS
+            .iter()
+            .find(|(i, _, _)| *i == id)
+            .map_or((0.0, 0.0), |(_, x, y)| (*x, *y))
+    };
+    let (ax, ay) = at(a);
+    let (bx, by) = at(b);
+    ((ax - bx).powi(2) + (ay - by).powi(2)) as i64
 }
 
 #[derive(Serialize)]
@@ -334,6 +407,8 @@ mod js {
         #[wasm_bindgen(js_name = setCorners)]
         pub fn set_corners(json: &str);
         pub fn headline(city: &str, text: &str, tone: &str);
+        #[wasm_bindgen(js_name = setMode)]
+        pub fn set_mode(mode: &str, extras: &str);
     }
 }
 
@@ -389,6 +464,13 @@ pub mod fx {
         super::js::headline(city, text, &format!("{tone:?}"));
         #[cfg(not(feature = "hydrate"))]
         let _ = (city, text, tone);
+    }
+
+    pub fn set_mode(mode: super::MapMode, extras: &str) {
+        #[cfg(feature = "hydrate")]
+        super::js::set_mode(mode.id(), extras);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = (mode, extras);
     }
 
     pub fn pulse(city: &str, tone: engine::Tone) {
@@ -464,5 +546,18 @@ pub fn Map3D(
             {move || (!mounted.get() && !failed.get()).then(|| view! { <p class="map-status">{move || t(lang.get(), Key::Loading)}</p> })}
             {move || failed.get().then(|| view! { <p class="map-status failed">{move || t(lang.get(), Key::MapFailed)}</p> })}
         </div>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MapMode;
+
+    #[test]
+    fn map_modes_round_trip_through_their_ids() {
+        for m in MapMode::ALL {
+            assert_eq!(MapMode::parse(m.id()), Some(m));
+        }
+        assert_eq!(MapMode::parse("lens"), None);
     }
 }
