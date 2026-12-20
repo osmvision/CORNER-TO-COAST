@@ -3,6 +3,7 @@
 //
 // Inputs are processed assets served by the app (tools/atlas/build_atlas.py):
 //   /atlas/countries.json  Natural Earth outlines with English and French names
+//   /atlas/rivers.json     Natural Earth major rivers
 //   /atlas/relief.png      Copernicus DEM GLO-90 elevation, equirectangular. Optional: flat without it.
 import * as THREE from 'three';
 
@@ -82,8 +83,10 @@ function hatch(g) {
  * Returns {scene, mesh, countries, pick(uv), select(id), centre(id), dispose}.
  */
 export async function buildAtlas(opts) {
-  const [countries, relief] = await Promise.all([
-    fetch('/atlas/countries.json').then((r) => (r.ok ? r.json() : [])).catch(() => []),
+  const json = (url) => fetch(url).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+  const [countries, rivers, relief] = await Promise.all([
+    json('/atlas/countries.json'),
+    json('/atlas/rivers.json'),
     loadImage('/atlas/relief.png'),
   ]);
   const scene = new THREE.Scene();
@@ -131,6 +134,19 @@ export async function buildAtlas(opts) {
     if (us) {
       g.fillStyle = '#f6efda';
       g.fill(us, 'evenodd');
+    }
+    // Rivers orient the eye; thin and quiet so borders stay the stronger line.
+    g.strokeStyle = 'rgba(52, 86, 104, 0.6)';
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (const r of rivers) {
+      g.lineWidth = (r.rank <= 2 ? 1.6 : r.rank <= 4 ? 1.1 : 0.8) * line;
+      g.beginPath();
+      g.moveTo(px(r.pts[0]), py(r.pts[1]));
+      for (let i = 2; i < r.pts.length; i += 2) g.lineTo(px(r.pts[i]), py(r.pts[i + 1]));
+      g.stroke();
+    }
+    if (us) {
       g.strokeStyle = '#c8201a';
       g.lineWidth = 3 * line;
       g.stroke(us);
@@ -224,5 +240,25 @@ export async function buildAtlas(opts) {
     felt.material.dispose();
   }
 
-  return { scene, mesh, countries, pick, select: paint, centre, name, dispose, hasRelief: !!relief };
+  // Names to show as the camera comes closer: the most important first, then the biggest.
+  const area = (c) => {
+    let a = 0;
+    for (const rings of c.polys) {
+      const r = rings[0];
+      for (let i = 0; i + 3 < r.length; i += 2) a += r[i] * r[i + 3] - r[i + 2] * r[i + 1];
+    }
+    return Math.abs(a / 2);
+  };
+  const names = countries
+    .filter((c) => c.id !== PLAYABLE && c.label && c.rank <= 5)
+    .map((c) => ({
+      id: c.id,
+      text: name(c),
+      rank: c.rank,
+      size: area(c),
+      pos: new THREE.Vector3(lonX(c.label[0]), 3 + RELIEF * 0.5, latZ(c.label[1])),
+    }))
+    .sort((a, b) => a.rank - b.rank || b.size - a.size);
+
+  return { scene, mesh, countries, names, pick, select: paint, centre, name, dispose, hasRelief: !!relief };
 }

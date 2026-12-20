@@ -2,8 +2,10 @@
 
     relief.png      2048x1024 equirectangular elevation, 8-bit grey (0 = sea level or below,
                     1..255 = sqrt-scaled up to 6500 m). Source: Copernicus DEM GLO-90.
-    countries.json  simplified country outlines with English and French names.
+    countries.json  simplified country outlines with English and French names and a label point.
                     Source: Natural Earth 1:50m admin-0 countries (public domain).
+    rivers.json     the major rivers as simplified lines.
+                    Source: Natural Earth 1:50m rivers and lake centerlines (public domain).
 
 Only the smallest overview (300x300) of each 1-degree Copernicus tile is read, over HTTP, so a
 full run downloads roughly 3-5 GB once. Each tile's result is cached, so a stopped run resumes.
@@ -119,12 +121,17 @@ def build_countries(ne_path, out):
         if not polys:
             continue
         minx, miny, maxx, maxy = geom.bounds
+        # Where the name goes: inside the biggest landmass, and how important the name is.
+        big = max(getattr(geom, "geoms", [geom]), key=lambda g: g.area)
+        spot = big.representative_point()
         rows.append(
             {
                 "id": p.get("ADM0_A3") or p.get("ISO_A3"),
                 "en": p.get("NAME_EN") or p.get("NAME"),
                 "fr": p.get("NAME_FR") or p.get("NAME"),
                 "box": [round(minx, 2), round(miny, 2), round(maxx, 2), round(maxy, 2)],
+                "label": [round(spot.x, 2), round(spot.y, 2)],
+                "rank": int(p.get("LABELRANK") or 9),
                 "polys": polys,
             }
         )
@@ -135,9 +142,32 @@ def build_countries(ne_path, out):
     print("wrote", path, len(rows), "countries", os.path.getsize(path) // 1024, "KB")
 
 
+def build_rivers(path, out):
+    from shapely.geometry import shape
+
+    with open(path, encoding="utf-8") as f:
+        fc = json.load(f)
+    lines = []
+    for feat in fc["features"]:
+        p = feat["properties"]
+        rank = int(p.get("scalerank") or 9)
+        if rank > 5 or p.get("featurecla") == "Lake Centerline":
+            continue
+        geom = shape(feat["geometry"]).simplify(0.05)
+        for g in getattr(geom, "geoms", [geom]):
+            pts = [round(v, 2) for xy in g.coords for v in xy]
+            if len(pts) >= 4:
+                lines.append({"rank": rank, "pts": pts})
+    path_out = os.path.join(out, "rivers.json")
+    with open(path_out, "w", encoding="utf-8") as f:
+        json.dump(lines, f, separators=(",", ":"))
+    print("wrote", path_out, len(lines), "lines", os.path.getsize(path_out) // 1024, "KB")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ne", help="Natural Earth ne_50m_admin_0_countries.geojson")
+    ap.add_argument("--rivers", help="Natural Earth ne_50m_rivers_lake_centerlines.geojson")
     ap.add_argument("--cache", default=".atlas-cache")
     ap.add_argument("--out", default="public/atlas")
     ap.add_argument("--workers", type=int, default=24)
@@ -147,6 +177,8 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     if args.ne:
         build_countries(args.ne, args.out)
+    if args.rivers:
+        build_rivers(args.rivers, args.out)
     if args.skip_relief:
         return
     with urllib.request.urlopen(f"{BUCKET}/tileList.txt") as r:
