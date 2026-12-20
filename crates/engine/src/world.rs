@@ -334,6 +334,30 @@ impl World {
         Ok(entry)
     }
 
+    /// Ends the player's week: the rest of it plays out at once (rivals move, the Law works, the
+    /// take comes in, the paper closes) and a fresh week starts with full energy. Time only moves
+    /// when the player says so.
+    pub fn end_week(&mut self, id: &str) -> Result<Entry, GameError> {
+        let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
+        if p.in_first_night() {
+            return Err(GameError::FirstNightFirst);
+        }
+        let left = crate::calendar::TICKS_PER_WEEK - self.tick % crate::calendar::TICKS_PER_WEEK;
+        for _ in 0..left {
+            self.tick();
+        }
+        let tick = self.tick;
+        let p = self.player_mut(id)?;
+        p.hustle = p.hustle_max();
+        let text = crate::player::tx(
+            "A new week. The crew is on the stoop at dawn, rested and ready.",
+            "Nouvelle semaine. L'équipe est sur le perron à l'aube, reposée et prête.",
+        );
+        let text = p.says(&text);
+        p.note(tick, text, crate::Tone::Plain);
+        Ok(p.ledger.last().cloned().expect("just written"))
+    }
+
     /// Spends cash on a corner, the crew or the Law.
     pub fn spend(
         &mut self,
@@ -441,4 +465,41 @@ pub fn state_owner<'a>(powers: &'a [Power], cities: &[City], state: &str) -> Opt
         .collect();
     leaders.sort();
     powers.iter().find(|p| p.id == leaders[0])
+}
+
+#[cfg(test)]
+mod week_tests {
+    use crate::calendar::TICKS_PER_WEEK;
+
+    fn world_with_rosa() -> super::World {
+        let mut w = crate::starting_world(7).expect("data files are valid");
+        let city = w.cities[0].id.clone();
+        w.join("p-week-test", "Rosa", "", &city).expect("joins");
+        w
+    }
+
+    #[test]
+    fn ending_the_week_plays_it_out_and_refills_energy() {
+        let mut w = world_with_rosa();
+        w.players[0].situation = None;
+        w.players[0].hustle = 0;
+        for _ in 0..5 {
+            w.tick();
+        }
+        w.end_week("p-week-test").unwrap();
+        assert_eq!(w.tick, TICKS_PER_WEEK);
+        assert_eq!(w.players[0].hustle, w.players[0].hustle_max());
+        w.players[0].situation = None;
+        w.end_week("p-week-test").unwrap();
+        assert_eq!(w.tick, 2 * TICKS_PER_WEEK);
+    }
+
+    #[test]
+    fn the_first_night_comes_before_the_first_week_ends() {
+        let mut w = world_with_rosa();
+        if w.players[0].in_first_night() {
+            assert!(w.end_week("p-week-test").is_err());
+            assert_eq!(w.tick, 0);
+        }
+    }
 }

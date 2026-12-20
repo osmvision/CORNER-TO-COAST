@@ -3,32 +3,21 @@
 
 mod store;
 
-use std::{
-    collections::HashMap,
-    convert::Infallible,
-    net::SocketAddr,
-    sync::{Arc, RwLock},
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
+use std::{collections::HashMap, net::SocketAddr, sync::Arc, time::Duration};
 
 use app::auth::ssr::{Auth, AuthConfig, PKCE, PROVIDERS, cookie_value, pkce_pair};
-use app::{SharedWorld, shell};
+use app::saves::{MemoryStore, SaveStore, Saves, SharedSaves};
+use app::shell;
 use axum::{
     Router,
     extract::{Path, Query, Request},
     http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header},
     middleware::{self, Next},
-    response::{
-        IntoResponse, Redirect, Response,
-        sse::{Event, KeepAlive, Sse},
-    },
+    response::{IntoResponse, Redirect, Response},
     routing::get,
 };
-use futures::{Stream, StreamExt};
 use leptos::prelude::*;
 use leptos_axum::{LeptosRoutes, generate_route_list};
-use tokio::sync::broadcast;
-use tokio_stream::wrappers::BroadcastStream;
 use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
 };
@@ -46,63 +35,23 @@ const BODY_LIMIT: usize = 16 * 1024;
 #[tokio::main]
 async fn main() {
     dotenvy::dotenv().ok();
-    let tick_every = std::env::var("TICK_SECONDS")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(3600u64)
-        .max(1);
-
-    let db = match std::env::var("DATABASE_URL")
+    let store: Arc<dyn SaveStore> = match std::env::var("DATABASE_URL")
         .ok()
         .filter(|u| !u.trim().is_empty())
     {
-        Some(url) => Some(
+        Some(url) => Arc::new(store::PgSaves(
             store::connect(&url)
                 .await
                 .expect("cannot reach the database"),
-        ),
+        )),
         None => {
             eprintln!(
-                "DATABASE_URL is not set: the world lives in memory only and resets on restart."
+                "DATABASE_URL is not set: lives are kept in memory only and reset on restart."
             );
-            None
+            Arc::new(MemoryStore::default())
         }
     };
-
-    let mut world = None;
-    if let Some(pool) = &db
-        && let Some((mut saved, since)) = store::load(pool).await.expect("cannot load the world")
-    {
-        saved.upgrade();
-        let replayed = saved.catch_up(since / tick_every);
-        if replayed > 0 {
-            eprintln!("Caught up {replayed} missed ticks.");
-            store::save(pool, &saved)
-                .await
-                .expect("cannot save the world");
-        }
-        world = Some(saved);
-    }
-    let world = match world {
-        Some(w) => w,
-        None => {
-            let seed = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|d| d.as_nanos() as u64)
-                .unwrap_or(1980);
-            let fresh = engine::starting_world(seed).expect("data files are valid");
-            if let Some(pool) = &db {
-                store::save(pool, &fresh)
-                    .await
-                    .expect("cannot save the world");
-            }
-            fresh
-        }
-    };
-
-    let shared: SharedWorld = Arc::new(RwLock::new(world));
-    let (ticks, _) = broadcast::channel::<u64>(16);
-    tokio::spawn(run_ticks(shared.clone(), db, ticks.clone(), tick_every));
+    let saves: SharedSaves = Arc::new(Saves::new(store));
 
     let conf = get_configuration(None).expect("leptos configuration");
     let options = conf.leptos_options;
@@ -149,14 +98,13 @@ async fn main() {
                 move |p| auth_start(auth.clone(), p)
             }),
         )
-        .route("/live", get(move || live(ticks.clone())))
         .leptos_routes_with_context(
             &options,
             routes,
             {
-                let (shared, auth) = (shared.clone(), auth.clone());
+                let (saves, auth) = (saves.clone(), auth.clone());
                 move || {
-                    provide_context(shared.clone());
+                    provide_context(saves.clone());
                     provide_context(auth.clone());
                 }
             },
@@ -190,7 +138,7 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(&addr)
         .await
         .expect("cannot bind the address");
-    eprintln!("The Daily Ledger is on the stands at http://{addr} (a tick every {tick_every}s)");
+    eprintln!("The Daily Ledger is on the stands at http://{addr}");
     axum::serve(
         listener,
         router.into_make_service_with_connect_info::<SocketAddr>(),
@@ -271,35 +219,4 @@ async fn cache_control(req: Request, next: Next) -> Response {
             .insert(header::CACHE_CONTROL, HeaderValue::from_static(policy));
     }
     res
-}
-
-async fn run_ticks(
-    world: SharedWorld,
-    db: Option<sqlx::PgPool>,
-    ticks: broadcast::Sender<u64>,
-    every: u64,
-) {
-    let mut interval = tokio::time::interval(Duration::from_secs(every));
-    interval.tick().await;
-    loop {
-        interval.tick().await;
-        let snapshot = {
-            let mut w = world.write().expect("world lock");
-            w.tick();
-            w.clone()
-        };
-        if let Some(pool) = &db
-            && let Err(e) = store::save(pool, &snapshot).await
-        {
-            eprintln!("Tick {} not saved: {e}", snapshot.tick);
-        }
-        let _ = ticks.send(snapshot.tick);
-    }
-}
-
-async fn live(ticks: broadcast::Sender<u64>) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    let stream = BroadcastStream::new(ticks.subscribe())
-        .filter_map(|tick| async move { tick.ok() })
-        .map(|tick| Ok(Event::default().data(tick.to_string())));
-    Sse::new(stream).keep_alive(KeepAlive::default())
 }

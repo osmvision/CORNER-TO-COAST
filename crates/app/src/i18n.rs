@@ -394,13 +394,13 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
             "Glisse pour déplacer la carte, clic droit ou deux doigts pour la tourner, molette ou pincement pour zoomer, clique une ville pour y aller.",
         ),
         ErrNoHustle => l.of(
-            "Out of energy. One comes back every hour, or end your day to sleep it off.",
-            "Plus d'énergie. Elle revient d'un point par heure, ou finis ta journée pour dormir.",
+            "Out of energy for this week. End the week and it all comes back.",
+            "Plus d'énergie cette semaine. Finis la semaine et tout revient.",
         ),
         ErrFirstNight => l.of("Finish the First Night first.", "Termine d'abord la première nuit."),
         ErrNoNight => l.of(
-            "No night left in reserve. You earn one every four hours.",
-            "Plus de nuit en réserve. Tu en gagnes une toutes les quatre heures.",
+            "That life is not saved anywhere yet. Start it from the join screen.",
+            "Cette vie n'existe pas encore. Commence-la depuis l'écran de départ.",
         ),
         ErrName => l.of("Pick a name (1 to 24 letters).", "Choisis un nom (1 à 24 lettres)."),
         ErrCity => l.of("Pick a city first.", "Choisis d'abord une ville."),
@@ -467,7 +467,7 @@ pub fn error(lang: Lang, message: &str) -> &'static str {
         Key::ErrCity
     } else if message.contains("CannotAfford") || message.contains("CannotSpend") {
         Key::ErrCash
-    } else if message.contains("NoNight") {
+    } else if message.contains("NoNight") || message.contains("NoLife") {
         Key::ErrNoNight
     } else if message.contains("AlreadyClaimed") {
         Key::ErrClaimed
@@ -529,6 +529,15 @@ pub fn dateline(lang: Lang, d: &GameDate) -> String {
             "Semaine {} · {} {} {} {}",
             d.week, WEEKDAYS_FR[wd], d.day, MONTHS_FR[mo], d.year
         ),
+    }
+}
+
+/// "March 1981" / "mars 1981".
+pub fn month_year(lang: Lang, month: u32, year: i32) -> String {
+    let mo = (month.clamp(1, 12) - 1) as usize;
+    match lang {
+        Lang::En => format!("{} {year}", MONTHS_EN[mo]),
+        Lang::Fr => format!("{} {year}", MONTHS_FR[mo]),
     }
 }
 

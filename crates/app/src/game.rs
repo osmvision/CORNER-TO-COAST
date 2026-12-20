@@ -5,12 +5,13 @@ use engine::{
 };
 use leptos::{prelude::*, task::spawn_local};
 
-use crate::auth::{Account, SignIn, SignOut, auth_status, claim_local};
+use crate::auth::{Account, SignIn, SignOut, auth_status};
 use crate::cast;
 use crate::cutin::{Callout, Intro, LangPick, SituationStage};
 use crate::hood::CornerSheet;
 use crate::i18n::{self, Key, Lang, t};
 use crate::inspect::PlaceInspector;
+use crate::lives::LivesMenu;
 use crate::map3d::{self, Hover, Map3D, MapMode, fx};
 use crate::modes::MapModes;
 use crate::paper::Paper;
@@ -19,8 +20,8 @@ use crate::resbar::ResourceBar;
 use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar, ShiftCard};
 use crate::sound::{self, SoundControl};
 use crate::{
-    JoinForm, Logo, PlayerView, WorldView, claim_shift, decide, end_day, get_me, get_world, hustle,
-    join_game, recap, shift_preview, spend_money, take_corner,
+    JoinForm, Lives, Logo, PlayerView, WorldView, claim_shift, decide, end_week, get_me, get_world,
+    hustle, join_game, list_lives, recap, shift_preview, spend_money, take_corner,
 };
 
 /// Fills {city}, {power}, {boss} and {rival} from the player's city.
@@ -118,16 +119,6 @@ mod browser {
         }
         id
     }
-
-    pub fn on_tick(mut f: impl FnMut() + 'static) {
-        use wasm_bindgen::{JsCast, closure::Closure};
-        if let Ok(source) = web_sys::EventSource::new("/live") {
-            let cb = Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |_| f());
-            source.set_onmessage(Some(cb.as_ref().unchecked_ref()));
-            cb.forget();
-            std::mem::forget(source);
-        }
-    }
 }
 
 fn stored_player_id() -> Option<String> {
@@ -221,7 +212,13 @@ pub fn GameScreen() -> impl IntoView {
             save_lang(l);
         }
     });
-    let world_res = Resource::new(|| (), |_| get_world());
+    let pid = RwSignal::new(None::<String>);
+    // Bumped when the world moved (a week ended): the map and the player are read again.
+    let ticks = RwSignal::new(0u64);
+    let world_res = Resource::new(
+        move || (pid.get(), ticks.get()),
+        |(id, _)| get_world(id.unwrap_or_default()),
+    );
     let world = Signal::derive(move || world_res.get().and_then(Result::ok));
     let press = RwSignal::new(None::<(usize, Vec<WorldEvent>)>);
     // The changes since the last visit, kept so the player can look at the map as it was.
@@ -246,7 +243,8 @@ pub fn GameScreen() -> impl IntoView {
     let me = RwSignal::new(None::<PlayerView>);
     let joined = Memo::new(move |_| me.with(Option::is_some));
     let situation = Memo::new(move |_| me.with(|m| m.as_ref().and_then(|m| m.situation.clone())));
-    let pid = RwSignal::new(None::<String>);
+    let lives = RwSignal::new(None::<Lives>);
+    let show_lives = RwSignal::new(false);
     let ready = RwSignal::new(false);
     let auth = RwSignal::new(Account::default());
     let intro_done = RwSignal::new(false);
@@ -261,7 +259,6 @@ pub fn GameScreen() -> impl IntoView {
     let inspect = RwSignal::new(None::<(String, String)>);
     let in_world = RwSignal::new(false);
     let country = RwSignal::new(None::<(String, String)>);
-    let ticks = RwSignal::new(0u64);
     let toast = RwSignal::new(None::<Toast>);
     let toasts = StoredValue::new(0u64);
     let voice = StoredValue::new("pops");
@@ -344,36 +341,45 @@ pub fn GameScreen() -> impl IntoView {
             let status = auth_status().await.unwrap_or_default();
             let mut id = stored_player_id();
             if status.email.is_some() {
-                if let Some(old) = id.clone() {
-                    let _ = claim_local(old).await;
-                }
                 id = Some(id.unwrap_or_else(new_player_id));
             }
             auth.set(status);
             pid.set(id.clone());
-            if let Some(id) = id
-                && let Ok(Some(v)) = get_me(id.clone()).await
-            {
-                last_seq.set_value(Some(v.player.event_seq));
-                me.set(Some(v));
-                if let Ok(r) = recap(id.clone()).await
-                    && !r.is_quiet()
+            if let Some(id) = id {
+                let kept = list_lives(id.clone()).await.ok();
+                let playing = match get_me(id.clone()).await {
+                    Ok(Some(v)) => {
+                        last_seq.set_value(Some(v.player.event_seq));
+                        me.set(Some(v));
+                        if let Ok(r) = recap(id.clone()).await
+                            && !r.is_quiet()
+                        {
+                            away.set(Some(r));
+                        }
+                        refresh_shift(id);
+                        true
+                    }
+                    _ => false,
+                };
+                // Lives kept but none in play: let the player choose which one to go back to.
+                if !playing
+                    && !crate::lives::take_fresh()
+                    && kept.as_ref().is_some_and(|k| !k.lives.is_empty())
                 {
-                    away.set(Some(r));
+                    show_lives.set(true);
                 }
-                refresh_shift(id);
+                lives.set(kept);
             }
+            // The page was drawn with the untouched world; read the player's own America now.
+            world_res.refetch();
             ready.set(true);
         });
-        #[cfg(feature = "hydrate")]
-        browser::on_tick(move || ticks.update(|t| *t += 1));
     });
 
     Effect::new(move |_| {
         if ticks.get() == 0 {
             return;
         }
-        world_res.refetch();
         if let Some(id) = pid
             .get_untracked()
             .filter(|_| me.with_untracked(Option::is_some))
@@ -659,14 +665,17 @@ pub fn GameScreen() -> impl IntoView {
         });
     });
 
-    let on_sleep = Callback::new(move |_| {
+    let on_week = Callback::new(move |_| {
         let Some(id) = pid.get_untracked() else {
             return;
         };
         voice.set_value("you");
         spawn_local(async move {
-            match end_day(id).await {
-                Ok(v) => apply(v),
+            match end_week(id).await {
+                Ok(v) => {
+                    apply(v);
+                    ticks.update(|t| *t += 1);
+                }
                 Err(e) => fail(e),
             }
         });
@@ -769,11 +778,12 @@ pub fn GameScreen() -> impl IntoView {
             <Transition>
             <Map3D world=shown animate lang on_pick hover mounted/>
             <PressStrip press world lang/>
-            <TopBar me world lang paper/>
+            <TopBar me world lang paper show_lives/>
+            <LivesMenu open=show_lives lives pid playing=Signal::derive(move || joined.get()) lang/>
             <WorldCard country lang/>
             {move || ready.get().then(|| if joined.get() {
                 view! {
-                    <FilePanel me world lang preview on_claim on_enter on_sleep/>
+                    <FilePanel me world lang preview on_claim on_enter on_week/>
                     <div class="rightcol">
                         <JobsPanel me lang/>
                         <LedgerPanel me world lang/>
@@ -900,6 +910,7 @@ fn TopBar(
     world: Signal<Option<WorldView>>,
     lang: RwSignal<Lang>,
     paper: RwSignal<bool>,
+    show_lives: RwSignal<bool>,
 ) -> impl IntoView {
     // One map: this flies back over America and closes a fogged country's card.
     let country_view = move |_| fx::leave_world();
@@ -917,6 +928,7 @@ fn TopBar(
             </div>
             <nav class="topnav">
                 <button on:click=country_view>{move || t(lang.get(), Key::WholeCountry)}</button>
+                <button on:click=move |_| show_lives.set(true)>{move || lang.get().of("Lives", "Vies")}</button>
                 <button on:click=move |_| paper.update(|p| *p = !*p)>{move || t(lang.get(), Key::Paper)}</button>
                 <button on:click=move |_| lang.update(|l| *l = if *l == Lang::En { Lang::Fr } else { Lang::En })>
                     {move || t(lang.get(), Key::SwitchLang)}
@@ -1128,43 +1140,36 @@ fn FilePanel(
     preview: RwSignal<Option<ShiftPreview>>,
     on_claim: Callback<()>,
     on_enter: Callback<String>,
-    on_sleep: Callback<()>,
+    on_week: Callback<()>,
 ) -> impl IntoView {
     let tx = move |k: Key| move || t(lang.get(), k);
-    // Ending the day: spends a banked night for a full crew in the morning.
+    // Ending the week: the world plays out the rest of it and the energy comes back.
     let sleep = move || {
         let l = lang.get();
-        let tick = world.with(|w| w.as_ref().map_or(0, |w| w.tick));
-        let (nights, wait, full, first) = me.with(|m| {
-            m.as_ref().map_or((0, 0, true, true), |m| {
-                let p = &m.player;
-                (
-                    p.nights,
-                    p.next_night_in(tick),
-                    p.hustle >= p.hustle_max(),
-                    m.first_night,
-                )
-            })
+        let (left, first) = me.with(|m| {
+            m.as_ref()
+                .map_or((0, true), |m| (m.player.hustle, m.first_night))
         });
         if first {
             return None;
         }
-        let label = l.of("End the day", "Finir la journée");
-        let note = if nights > 0 {
+        let note = if left == 0 {
             l.of(
-                "{n} night(s) in reserve: sleep and the crew is ready again.",
-                "{n} nuit(s) en réserve : dors et l'équipe repart à fond.",
+                "Out of energy. End the week: the others make their moves, then you start fresh.",
+                "Plus d'énergie. Finis la semaine : les autres jouent leur coup, puis tu repars à fond.",
             )
-            .replace("{n}", &nights.to_string())
+            .to_string()
         } else {
-            l.of("Next night in {n} h.", "Prochaine nuit dans {n} h.")
-                .replace("{n}", &wait.to_string())
+            l.of(
+                "{n} energy left this week. Ending it now lets the world move.",
+                "Encore {n} d'énergie cette semaine. La finir maintenant fait bouger le monde.",
+            )
+            .replace("{n}", &left.to_string())
         };
-        let urgent = !full && nights > 0;
-        let off = nights == 0 || full;
+        let urgent = left == 0;
         Some(view! {
             <div class="sleep" class:urgent=urgent>
-                <button type="button" disabled=off on:click=move |_| on_sleep.run(())>{label}</button>
+                <button type="button" on:click=move |_| on_week.run(())>{l.of("End the week", "Finir la semaine")}</button>
                 <small>{note}</small>
             </div>
         })

@@ -1,6 +1,6 @@
 //! The resource strip under the masthead: what the player has, always in sight, the way a
 //! strategy map keeps its resources along the top. Cash, pressure, respect, standing in the
-//! neighbourhood, corners, energy and nights in reserve.
+//! neighbourhood, corners and the energy left this week.
 //!
 //! Phone first: one row of compact cells, a symbol and a number each; the word stays for screen
 //! readers and comes back on wider screens.
@@ -23,7 +23,6 @@ pub fn ResourceBar(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> im
     let corners = get(|v| v.player.corners.into());
     let hustle = get(|v| v.player.hustle.into());
     let hustle_max = get(|v| v.player.hustle_max().into());
-    let nights = get(|v| v.player.nights.into());
     let prev_heat = StoredValue::new(heat.get_untracked());
     let word = move |k: Key| t(lang.get(), k);
 
@@ -62,10 +61,6 @@ pub fn ResourceBar(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> im
             <div class="res res-energy" class:empty=move || hustle.get() == 0>
                 <dt><i aria-hidden="true">"⚡"</i><span>{move || word(Key::Hustle)}</span></dt>
                 <dd>{move || format!("{}/{}", hustle.get(), hustle_max.get())}</dd>
-            </div>
-            <div class="res res-nights">
-                <dt><i aria-hidden="true">"☾"</i><span>{move || lang.get().of("Nights", "Nuits")}</span></dt>
-                <dd>{move || format!("{}/{}", nights.get(), engine::NIGHTS_MAX)}</dd>
             </div>
         </dl>
     }

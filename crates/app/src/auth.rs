@@ -56,19 +56,6 @@ pub async fn sign_out() -> Result<(), ServerFnError> {
     Ok(())
 }
 
-/// Moves a character made before accounts existed onto the signed-in account.
-#[server]
-pub async fn claim_local(old_id: String) -> Result<bool, ServerFnError> {
-    let cfg = ssr::config().ok_or_else(|| ServerFnError::new("accounts are off"))?;
-    let user = ssr::session(&cfg)
-        .await
-        .ok_or_else(|| ServerFnError::new("SignIn"))?;
-    if old_id.starts_with(ssr::ACCOUNT_PREFIX) {
-        return Ok(false);
-    }
-    crate::with_world(|w| Ok(w.claim(&old_id, &user.player_id())))
-}
-
 fn reload() {
     #[cfg(feature = "hydrate")]
     if let Some(w) = web_sys::window() {

@@ -5,6 +5,7 @@ mod game;
 mod hood;
 pub mod i18n;
 mod inspect;
+mod lives;
 mod map3d;
 mod modes;
 mod paper;
@@ -12,6 +13,8 @@ mod place;
 mod privacy;
 mod resbar;
 mod rise;
+#[cfg(feature = "ssr")]
+pub mod saves;
 mod shapes;
 mod sound;
 
@@ -105,8 +108,34 @@ pub struct PlayerView {
     pub first_night: bool,
 }
 
-#[cfg(feature = "ssr")]
-pub type SharedWorld = std::sync::Arc<std::sync::RwLock<engine::World>>;
+/// Lives a player can keep at once.
+pub const LIFE_SLOTS: u8 = 3;
+
+/// One saved life as the slot menu shows it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SaveSummary {
+    pub slot: u8,
+    pub name: String,
+    pub nickname: String,
+    pub portrait: String,
+    pub city: String,
+    pub week: u64,
+    pub year: i32,
+    pub month: u32,
+    pub rung: Rung,
+    pub corners: u32,
+    pub cash: i64,
+    pub respect: i32,
+    /// Unix seconds.
+    pub saved_at: u64,
+}
+
+/// The slot menu: every life the player keeps, and the slot in play.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Lives {
+    pub lives: Vec<SaveSummary>,
+    pub chosen: u8,
+}
 
 #[cfg(feature = "ssr")]
 pub fn view_of(w: &engine::World) -> WorldView {
@@ -169,20 +198,37 @@ fn named(p: &Player, s: &Situation) -> Situation {
 }
 
 #[cfg(feature = "ssr")]
-fn with_world<T>(
-    f: impl FnOnce(&mut engine::World) -> Result<T, engine::GameError>,
-) -> Result<T, ServerFnError> {
-    let world =
-        use_context::<SharedWorld>().ok_or_else(|| ServerFnError::new("world not available"))?;
-    let mut w = world
-        .write()
-        .map_err(|_| ServerFnError::new("world lock poisoned"))?;
-    f(&mut w).map_err(|e| ServerFnError::new(e.to_string()))
+fn saves() -> Result<saves::SharedSaves, ServerFnError> {
+    use_context::<saves::SharedSaves>().ok_or_else(|| ServerFnError::new("saves not available"))
 }
 
+/// Changes the player's life in play and saves it. Errors keep the engine's wording, which the
+/// page translates.
+#[cfg(feature = "ssr")]
+async fn play<T>(
+    owner: &str,
+    f: impl FnOnce(&mut engine::World) -> Result<T, engine::GameError>,
+) -> Result<T, ServerFnError> {
+    saves()?
+        .write(owner, false, |w| f(w).map_err(|e| e.to_string()))
+        .await
+        .map_err(ServerFnError::new)
+}
+
+/// The player's America, or the untouched one behind the join screen before a life begins.
 #[server]
-pub async fn get_world() -> Result<WorldView, ServerFnError> {
-    with_world(|w| Ok(view_of(w)))
+pub async fn get_world(id: String) -> Result<WorldView, ServerFnError> {
+    let saves = saves()?;
+    if let Ok(owner) = auth::ssr::player_id(id).await
+        && let Some(view) = saves
+            .read(&owner, |w| w.player(&owner).map(|_| view_of(w)))
+            .await
+            .map_err(ServerFnError::new)?
+            .flatten()
+    {
+        return Ok(view);
+    }
+    Ok(view_of(saves.lobby()))
 }
 
 #[server]
@@ -190,7 +236,50 @@ pub async fn get_me(id: String) -> Result<Option<PlayerView>, ServerFnError> {
     let Ok(id) = auth::ssr::player_id(id).await else {
         return Ok(None);
     };
-    with_world(|w| Ok(w.player(&id).map(player_view)))
+    Ok(saves()?
+        .read(&id, |w| w.player(&id).map(player_view))
+        .await
+        .map_err(ServerFnError::new)?
+        .flatten())
+}
+
+/// Every life the player keeps, for the slot menu.
+#[server]
+pub async fn list_lives(id: String) -> Result<Lives, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    let saves = saves()?;
+    Ok(Lives {
+        lives: saves.list(&id).await.map_err(ServerFnError::new)?,
+        chosen: saves.chosen(&id).await.map_err(ServerFnError::new)?,
+    })
+}
+
+/// Plays the life in `slot` from now on: an empty slot starts a new one at the join screen.
+#[server]
+pub async fn pick_life(id: String, slot: u8) -> Result<(), ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    saves()?.choose(&id, slot).await.map_err(ServerFnError::new)
+}
+
+/// Erases the life in `slot` for good.
+#[server]
+pub async fn erase_life(id: String, slot: u8) -> Result<(), ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    if !(1..=saves::SLOTS).contains(&slot) {
+        return Err(ServerFnError::new("bad slot"));
+    }
+    saves()?.delete(&id, slot).await.map_err(ServerFnError::new)
+}
+
+/// Ends the week: the world plays out the rest of it and a new one begins.
+#[server]
+pub async fn end_week(id: String) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    play(&id, |w| {
+        w.end_week(&id)?;
+        Ok(player_view(w.player(&id).expect("played the week")))
+    })
+    .await
 }
 
 #[server]
@@ -203,10 +292,14 @@ pub async fn join_game(id: String, form: JoinForm) -> Result<PlayerView, ServerF
         &form.temperament,
     )
     .ok_or_else(|| ServerFnError::new("bad identity"))?;
-    with_world(|w| {
-        w.join_as(&id, &form.name, &form.nickname, &form.city, who)
-            .map(player_view)
-    })
+    saves()?
+        .write(&id, true, |w| {
+            w.join_as(&id, &form.name, &form.nickname, &form.city, who)
+                .map(player_view)
+                .map_err(|e| e.to_string())
+        })
+        .await
+        .map_err(ServerFnError::new)
 }
 
 /// Everything the join screen sends. The identity fields are checked by `Identity::parse`.
@@ -225,10 +318,11 @@ pub struct JoinForm {
 pub async fn hustle(id: String, act: String) -> Result<PlayerView, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
     let act = engine::Act::parse(&act).ok_or_else(|| ServerFnError::new("unknown action"))?;
-    with_world(|w| {
+    play(&id, |w| {
         w.act(&id, act)?;
         Ok(player_view(w.player(&id).expect("acted")))
     })
+    .await
 }
 
 #[server]
@@ -238,10 +332,11 @@ pub async fn decide(
     choice: usize,
 ) -> Result<PlayerView, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
-    with_world(|w| {
+    play(&id, |w| {
         w.choose(&id, &situation, choice)?;
         Ok(player_view(w.player(&id).expect("chose")))
     })
+    .await
 }
 
 /// Goes after one named corner with Force, Pay or Talk.
@@ -254,10 +349,11 @@ pub async fn take_corner(
     let id = auth::ssr::player_id(id).await?;
     let approach =
         engine::Approach::parse(&approach).ok_or_else(|| ServerFnError::new("unknown approach"))?;
-    with_world(|w| {
+    play(&id, |w| {
         w.take_corner(&id, &corner, approach)?;
         Ok(player_view(w.player(&id).expect("took")))
     })
+    .await
 }
 
 /// Spends cash on a named corner (`Scout`, `Front`, `Safehouse`) or on the crew and the Law
@@ -270,20 +366,11 @@ pub async fn spend_money(
 ) -> Result<PlayerView, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
     let what = engine::Spend::parse(&what).ok_or_else(|| ServerFnError::new("unknown spend"))?;
-    with_world(|w| {
+    play(&id, |w| {
         w.spend(&id, what, &corner)?;
         Ok(player_view(w.player(&id).expect("spent")))
     })
-}
-
-/// Ends the day: spends a banked night, and the crew is ready again in the morning.
-#[server]
-pub async fn end_day(id: String) -> Result<PlayerView, ServerFnError> {
-    let id = auth::ssr::player_id(id).await?;
-    with_world(|w| {
-        w.end_day(&id)?;
-        Ok(player_view(w.player(&id).expect("slept")))
-    })
+    .await
 }
 
 const IMPORT_MAP: &str = r#"{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}"#;
@@ -333,10 +420,11 @@ pub async fn claim_shift(id: String) -> Result<PlayerView, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let day = engine::real_day(now.unwrap_or_default().as_secs());
-    with_world(|w| {
+    play(&id, |w| {
         w.claim_shift(&id, day)?;
         Ok(player_view(w.player(&id).expect("claimed")))
     })
+    .await
 }
 
 #[server]
@@ -344,17 +432,18 @@ pub async fn shift_preview(id: String) -> Result<engine::ShiftPreview, ServerFnE
     let id = auth::ssr::player_id(id).await?;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let day = engine::real_day(now.unwrap_or_default().as_secs());
-    with_world(|w| {
-        w.player(&id)
-            .map(|p| p.shift_preview(day))
-            .ok_or(engine::GameError::UnknownPlayer)
-    })
+    saves()?
+        .read(&id, |w| w.player(&id).map(|p| p.shift_preview(day)))
+        .await
+        .map_err(ServerFnError::new)?
+        .flatten()
+        .ok_or_else(|| ServerFnError::new(engine::GameError::UnknownPlayer.to_string()))
 }
 
 #[server]
 pub async fn recap(id: String) -> Result<engine::Recap, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
-    with_world(|w| w.recap(&id))
+    play(&id, |w| w.recap(&id)).await
 }
 
 /// `board` is Rep, Cash or Corners; an empty `city` ranks the whole country.
@@ -366,6 +455,11 @@ pub async fn leaderboard(
 ) -> Result<engine::Leaderboard, ServerFnError> {
     let board = engine::Board::parse(&board).ok_or_else(|| ServerFnError::new("unknown board"))?;
     let city = Some(city.as_str()).filter(|c| !c.is_empty());
-    let id = auth::ssr::player_id(id).await.ok();
-    with_world(|w| Ok(w.leaderboard(board, city, id.as_deref(), 20)))
+    let id = auth::ssr::player_id(id).await?;
+    let saves = saves()?;
+    let mine = saves
+        .read(&id, |w| w.leaderboard(board, city, Some(id.as_str()), 20))
+        .await
+        .map_err(ServerFnError::new)?;
+    Ok(mine.unwrap_or_else(|| saves.lobby().leaderboard(board, city, None, 20)))
 }

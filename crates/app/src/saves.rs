@@ -1,0 +1,341 @@
+//! Saved lives. Every life is its own world: the player's America, the gangs, the Law and the
+//! neighbourhood, which only move when the player ends a week. A player keeps up to three lives in
+//! slots; each one saves itself after every action, and there is no going back to an older save.
+//!
+//! The worlds of recent players stay in memory; a `SaveStore` keeps them for good (Postgres on the
+//! server, a map in memory when no database is configured).
+
+use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use engine::World;
+use tokio::sync::Mutex as WorldLock;
+
+use crate::SaveSummary;
+
+/// Lives a player can keep at once.
+pub const SLOTS: u8 = crate::LIFE_SLOTS;
+/// Worlds kept in memory before the least recently used ones are dropped (they stay saved).
+const CACHE_MAX: usize = 256;
+
+pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+
+/// Where lives are kept for good.
+pub trait SaveStore: Send + Sync {
+    fn load(&self, owner: String, slot: u8) -> Fut<Option<World>>;
+    fn save(&self, owner: String, summary: SaveSummary, world: World) -> Fut<()>;
+    fn list(&self, owner: String) -> Fut<Vec<SaveSummary>>;
+    fn delete(&self, owner: String, slot: u8) -> Fut<()>;
+    /// The slot the player last chose, if any.
+    fn chosen(&self, owner: String) -> Fut<Option<u8>>;
+    fn choose(&self, owner: String, slot: u8) -> Fut<()>;
+}
+
+/// Lives kept in memory only: they are gone when the server restarts.
+#[derive(Default)]
+pub struct MemoryStore {
+    lives: Mutex<HashMap<(String, u8), (SaveSummary, World)>>,
+    chosen: Mutex<HashMap<String, u8>>,
+}
+
+impl SaveStore for MemoryStore {
+    fn load(&self, owner: String, slot: u8) -> Fut<Option<World>> {
+        let w = self
+            .lives
+            .lock()
+            .ok()
+            .and_then(|l| l.get(&(owner, slot)).map(|(_, w)| w.clone()));
+        Box::pin(async move { Ok(w) })
+    }
+
+    fn save(&self, owner: String, summary: SaveSummary, world: World) -> Fut<()> {
+        if let Ok(mut l) = self.lives.lock() {
+            l.insert((owner, summary.slot), (summary, world));
+        }
+        Box::pin(async { Ok(()) })
+    }
+
+    fn list(&self, owner: String) -> Fut<Vec<SaveSummary>> {
+        let mut out: Vec<SaveSummary> = self
+            .lives
+            .lock()
+            .map(|l| {
+                l.iter()
+                    .filter(|((o, _), _)| *o == owner)
+                    .map(|(_, (s, _))| s.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        out.sort_by_key(|s| s.slot);
+        Box::pin(async move { Ok(out) })
+    }
+
+    fn delete(&self, owner: String, slot: u8) -> Fut<()> {
+        if let Ok(mut l) = self.lives.lock() {
+            l.remove(&(owner, slot));
+        }
+        Box::pin(async { Ok(()) })
+    }
+
+    fn chosen(&self, owner: String) -> Fut<Option<u8>> {
+        let s = self.chosen.lock().ok().and_then(|c| c.get(&owner).copied());
+        Box::pin(async move { Ok(s) })
+    }
+
+    fn choose(&self, owner: String, slot: u8) -> Fut<()> {
+        if let Ok(mut c) = self.chosen.lock() {
+            c.insert(owner, slot);
+        }
+        Box::pin(async { Ok(()) })
+    }
+}
+
+type Live = Arc<WorldLock<World>>;
+
+/// The lives of every player: a cache in front of the store.
+pub struct Saves {
+    store: Arc<dyn SaveStore>,
+    cache: Mutex<HashMap<(String, u8), (Live, Instant)>>,
+    /// The world as a new life finds it, shown behind the join screen. It never moves.
+    lobby: World,
+}
+
+pub type SharedSaves = Arc<Saves>;
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+fn fresh_seed() -> u64 {
+    let mut b = [0u8; 8];
+    if getrandom::fill(&mut b).is_err() {
+        return std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(1980, |d| d.as_nanos() as u64);
+    }
+    u64::from_le_bytes(b)
+}
+
+impl Saves {
+    pub fn new(store: Arc<dyn SaveStore>) -> Self {
+        Saves {
+            store,
+            cache: Mutex::new(HashMap::new()),
+            lobby: engine::starting_world(1980).expect("data files are valid"),
+        }
+    }
+
+    pub fn lobby(&self) -> &World {
+        &self.lobby
+    }
+
+    pub async fn list(&self, owner: &str) -> Result<Vec<SaveSummary>, String> {
+        self.store.list(owner.to_owned()).await
+    }
+
+    /// The slot the player plays in: the one they chose, else the first.
+    pub async fn chosen(&self, owner: &str) -> Result<u8, String> {
+        Ok(self
+            .store
+            .chosen(owner.to_owned())
+            .await?
+            .filter(|s| (1..=SLOTS).contains(s))
+            .unwrap_or(1))
+    }
+
+    pub async fn choose(&self, owner: &str, slot: u8) -> Result<(), String> {
+        if !(1..=SLOTS).contains(&slot) {
+            return Err("bad slot".into());
+        }
+        self.store.choose(owner.to_owned(), slot).await
+    }
+
+    /// Erases a life for good.
+    pub async fn delete(&self, owner: &str, slot: u8) -> Result<(), String> {
+        if let Ok(mut c) = self.cache.lock() {
+            c.remove(&(owner.to_owned(), slot));
+        }
+        self.store.delete(owner.to_owned(), slot).await
+    }
+
+    /// The world of the chosen life, loaded once and then kept in memory.
+    async fn live(&self, owner: &str, slot: u8) -> Result<Option<Live>, String> {
+        let key = (owner.to_owned(), slot);
+        if let Ok(mut c) = self.cache.lock()
+            && let Some((w, used)) = c.get_mut(&key)
+        {
+            *used = Instant::now();
+            return Ok(Some(w.clone()));
+        }
+        let Some(mut world) = self.store.load(owner.to_owned(), slot).await? else {
+            return Ok(None);
+        };
+        world.upgrade();
+        let live = Arc::new(WorldLock::new(world));
+        let mut c = self.cache.lock().map_err(err)?;
+        let live = c
+            .entry(key)
+            .or_insert_with(|| (live, Instant::now()))
+            .0
+            .clone();
+        if c.len() > CACHE_MAX {
+            let idle: Vec<_> = {
+                let mut v: Vec<_> = c
+                    .iter()
+                    .filter(|(_, (w, _))| Arc::strong_count(w) == 1)
+                    .map(|(k, (_, t))| (k.clone(), *t))
+                    .collect();
+                v.sort_by_key(|(_, t)| *t);
+                v.into_iter()
+                    .take(c.len() - CACHE_MAX)
+                    .map(|(k, _)| k)
+                    .collect()
+            };
+            for k in idle {
+                c.remove(&k);
+            }
+        }
+        Ok(Some(live))
+    }
+
+    /// Reads the chosen life, if it has begun.
+    pub async fn read<T>(
+        &self,
+        owner: &str,
+        f: impl FnOnce(&World) -> T,
+    ) -> Result<Option<T>, String> {
+        let slot = self.chosen(owner).await?;
+        match self.live(owner, slot).await? {
+            Some(w) => Ok(Some(f(&*w.lock().await))),
+            None => Ok(None),
+        }
+    }
+
+    /// Changes the chosen life and saves it before answering, so nothing is lost if the player
+    /// closes the page. `start` makes a fresh world when the slot is empty (a new life); without
+    /// it an empty slot is an error.
+    pub async fn write<T>(
+        &self,
+        owner: &str,
+        start: bool,
+        f: impl FnOnce(&mut World) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let slot = self.chosen(owner).await?;
+        let live = match self.live(owner, slot).await? {
+            Some(w) => w,
+            None if start => {
+                let world = engine::starting_world(fresh_seed()).map_err(err)?;
+                let mut c = self.cache.lock().map_err(err)?;
+                c.entry((owner.to_owned(), slot))
+                    .or_insert_with(|| (Arc::new(WorldLock::new(world)), Instant::now()))
+                    .0
+                    .clone()
+            }
+            None => return Err("NoLife".into()),
+        };
+        let mut w = live.lock().await;
+        let out = f(&mut w)?;
+        if let Some(summary) = summary_of(&w, owner, slot) {
+            self.store
+                .save(owner.to_owned(), summary, w.clone())
+                .await?;
+        }
+        Ok(out)
+    }
+}
+
+/// What the slot menu shows of a life, without loading its world.
+pub fn summary_of(w: &World, owner: &str, slot: u8) -> Option<SaveSummary> {
+    let p = w.player(owner)?;
+    let date = engine::date_at(w.tick);
+    Some(SaveSummary {
+        slot,
+        name: p.name.clone(),
+        nickname: p.nickname.clone(),
+        portrait: p.identity.portrait.clone(),
+        city: w
+            .cities
+            .iter()
+            .find(|c| c.id == p.city)
+            .map_or_else(|| p.city.clone(), |c| c.name.clone()),
+        week: date.week,
+        year: date.year,
+        month: date.month,
+        rung: p.rung(),
+        corners: p.corners,
+        cash: p.cash,
+        respect: p.respect,
+        saved_at: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs()),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn saves() -> Saves {
+        Saves::new(Arc::new(MemoryStore::default()))
+    }
+
+    async fn begin(s: &Saves, owner: &str, name: &str) {
+        let city = s.lobby().cities[0].id.clone();
+        s.write(owner, true, |w| {
+            w.join(owner, name, "", &city)
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn three_lives_kept_apart_and_erased_for_good() {
+        let s = saves();
+        let me = "p-saves-test";
+        assert_eq!(s.chosen(me).await.unwrap(), 1);
+        begin(&s, me, "Rosa").await;
+
+        s.choose(me, 2).await.unwrap();
+        assert!(
+            s.read(me, |w| w.player(me).is_some())
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(s.write(me, false, |_| Ok(())).await.is_err());
+        begin(&s, me, "Deacon").await;
+
+        let lives = s.list(me).await.unwrap();
+        let names: Vec<_> = lives.iter().map(|l| (l.slot, l.name.as_str())).collect();
+        assert_eq!(names, vec![(1, "Rosa"), (2, "Deacon")]);
+
+        s.choose(me, 1).await.unwrap();
+        let name = s
+            .read(me, |w| w.player(me).map(|p| p.name.clone()))
+            .await
+            .unwrap();
+        assert_eq!(name.flatten().as_deref(), Some("Rosa"));
+
+        s.delete(me, 2).await.unwrap();
+        assert_eq!(s.list(me).await.unwrap().len(), 1);
+        assert!(s.choose(me, 4).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_life_reloads_from_the_store_after_the_cache_forgets_it() {
+        let store: Arc<dyn SaveStore> = Arc::new(MemoryStore::default());
+        let me = "p-saves-reload";
+        begin(&Saves::new(store.clone()), me, "Lulu").await;
+        let later = Saves::new(store);
+        let name = later
+            .read(me, |w| w.player(me).map(|p| p.name.clone()))
+            .await
+            .unwrap();
+        assert_eq!(name.flatten().as_deref(), Some("Lulu"));
+    }
+}

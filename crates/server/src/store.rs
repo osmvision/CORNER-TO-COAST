@@ -1,3 +1,5 @@
+use app::SaveSummary;
+use app::saves::{Fut, SaveStore};
 use engine::World;
 use sqlx::{PgPool, postgres::PgPoolOptions, types::Json};
 
@@ -7,25 +9,99 @@ pub async fn connect(url: &str) -> Result<PgPool, sqlx::Error> {
     Ok(pool)
 }
 
-/// The saved world and how many seconds have passed since its last tick.
-pub async fn load(pool: &PgPool) -> Result<Option<(World, u64)>, sqlx::Error> {
-    let row: Option<(Json<World>, i64)> = sqlx::query_as(
-        "select state, extract(epoch from now() - last_tick_at)::bigint from world where id = 1",
-    )
-    .fetch_optional(pool)
-    .await?;
-    Ok(row.map(|(Json(world), secs)| (world, secs.max(0) as u64)))
+/// Saved lives in Postgres.
+pub struct PgSaves(pub PgPool);
+
+fn err(e: sqlx::Error) -> String {
+    e.to_string()
 }
 
-pub async fn save(pool: &PgPool, world: &World) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "insert into world (id, seed, tick, state, last_tick_at) values (1, $1, $2, $3, now())
-         on conflict (id) do update set tick = excluded.tick, state = excluded.state, last_tick_at = now()",
-    )
-    .bind(world.seed as i64)
-    .bind(world.tick as i64)
-    .bind(Json(world))
-    .execute(pool)
-    .await?;
-    Ok(())
+impl SaveStore for PgSaves {
+    fn load(&self, owner: String, slot: u8) -> Fut<Option<World>> {
+        let pool = self.0.clone();
+        Box::pin(async move {
+            let row: Option<(Json<World>,)> =
+                sqlx::query_as("select state from saves where owner = $1 and slot = $2")
+                    .bind(owner)
+                    .bind(slot as i16)
+                    .fetch_optional(&pool)
+                    .await
+                    .map_err(err)?;
+            Ok(row.map(|(Json(w),)| w))
+        })
+    }
+
+    fn save(&self, owner: String, summary: SaveSummary, world: World) -> Fut<()> {
+        let pool = self.0.clone();
+        Box::pin(async move {
+            sqlx::query(
+                "insert into saves (owner, slot, summary, state, saved_at) values ($1, $2, $3, $4, now())
+                 on conflict (owner, slot) do update
+                 set summary = excluded.summary, state = excluded.state, saved_at = now()",
+            )
+            .bind(owner)
+            .bind(summary.slot as i16)
+            .bind(Json(&summary))
+            .bind(Json(&world))
+            .execute(&pool)
+            .await
+            .map_err(err)?;
+            Ok(())
+        })
+    }
+
+    fn list(&self, owner: String) -> Fut<Vec<SaveSummary>> {
+        let pool = self.0.clone();
+        Box::pin(async move {
+            let rows: Vec<(Json<SaveSummary>,)> =
+                sqlx::query_as("select summary from saves where owner = $1 order by slot")
+                    .bind(owner)
+                    .fetch_all(&pool)
+                    .await
+                    .map_err(err)?;
+            Ok(rows.into_iter().map(|(Json(s),)| s).collect())
+        })
+    }
+
+    fn delete(&self, owner: String, slot: u8) -> Fut<()> {
+        let pool = self.0.clone();
+        Box::pin(async move {
+            sqlx::query("delete from saves where owner = $1 and slot = $2")
+                .bind(owner)
+                .bind(slot as i16)
+                .execute(&pool)
+                .await
+                .map_err(err)?;
+            Ok(())
+        })
+    }
+
+    fn chosen(&self, owner: String) -> Fut<Option<u8>> {
+        let pool = self.0.clone();
+        Box::pin(async move {
+            let row: Option<(i16,)> =
+                sqlx::query_as("select slot from save_choice where owner = $1")
+                    .bind(owner)
+                    .fetch_optional(&pool)
+                    .await
+                    .map_err(err)?;
+            Ok(row.map(|(s,)| s as u8))
+        })
+    }
+
+    fn choose(&self, owner: String, slot: u8) -> Fut<()> {
+        let pool = self.0.clone();
+        Box::pin(async move {
+            sqlx::query(
+                "insert into save_choice (owner, slot) values ($1, $2)
+                 on conflict (owner) do update set slot = excluded.slot",
+            )
+            .bind(owner)
+            .bind(slot as i16)
+            .execute(&pool)
+            .await
+            .map_err(err)?;
+            Ok(())
+        })
+    }
 }
