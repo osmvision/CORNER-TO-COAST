@@ -582,6 +582,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       if (m.dive || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
       const h = hit(e);
       if (!h) { pickWorld(e); return; }
+      if (m.globe?.selected) onPick('country', '');
       if (h.kind === 'state') {
         setHovered(h.id);
         flyToState(h.id);
@@ -1320,6 +1321,8 @@ export function setWorld(json) {
 /** Back to America. */
 export function leaveWorld() {
   if (!m) return;
+  // Tell the page too, so a fogged country's card closes with the flight home.
+  if (m.globe?.selected) m.onPick('country', '');
   selectCountry('');
   resetView();
 }
@@ -1343,6 +1346,8 @@ export function selectCountry(id) {
   s.textContent = g.labels?.soon ?? 'Coming soon';
   t.el.append(b, s);
   t.el.style.display = 'flex';
+  // Over America a tap just past the border names the country; it does not drag the camera away.
+  if (m.camera.position.distanceTo(m.controls.target) < WORLD_AT) return;
   const d = Math.max(at.size, 300) * 1.5 + 500;
   const target = at.pos.clone().setY(0);
   fly(target, target.clone().add(new THREE.Vector3(0, d * 0.85, d * 0.7)), 1000);
