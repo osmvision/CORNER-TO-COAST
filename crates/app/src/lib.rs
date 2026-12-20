@@ -11,6 +11,7 @@ mod place;
 mod privacy;
 mod rise;
 mod shapes;
+mod sound;
 
 use engine::{City, Era, GameDate, Intent, News, Player, Power, Rung, Situation, WorldEvent};
 use leptos::prelude::*;

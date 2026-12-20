@@ -15,6 +15,7 @@ use crate::modes::MapModes;
 use crate::paper::Paper;
 use crate::place::PlaceScene;
 use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar, ShiftCard};
+use crate::sound::{self, SoundControl};
 use crate::{
     JoinForm, Logo, PlayerView, WorldView, claim_shift, decide, get_me, get_world, hustle,
     join_game, recap, shift_preview, spend_money, take_corner,
@@ -498,6 +499,25 @@ pub fn GameScreen() -> impl IntoView {
         }
     });
 
+    // The groove follows the player: the table, a city's streets, or the world.
+    Effect::new(move |_| {
+        sound::fx::set_scene(if in_world.get() {
+            "world"
+        } else if dive.with(Option::is_some) {
+            "street"
+        } else {
+            "table"
+        });
+    });
+    // A new scene to answer earns a soft cue; the scene itself is always on screen.
+    Effect::new(move |was: Option<Option<String>>| {
+        let now = situation.with(|s| s.as_ref().map(|s| s.id.clone()));
+        if now.is_some() && was.is_some_and(|w| w != now) {
+            sound::fx::cue("story");
+        }
+        now
+    });
+
     let _keys = window_event_listener(leptos::ev::keydown, move |e| {
         if e.key() != "Escape" {
             return;
@@ -873,6 +893,7 @@ fn TopBar(
                     {move || t(lang.get(), Key::SwitchLang)}
                 </button>
             </nav>
+            <SoundControl lang/>
         </header>
     }
 }
