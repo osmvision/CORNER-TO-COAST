@@ -71,6 +71,54 @@ pub enum PEffect {
     Cede,
     /// A share of the cash on hand, in percent: negative to lose it.
     CashShare(i64),
+    // ── The life campaign (docs/life-campaign.md) ──
+    /// 0 to 100; at 0 the player dies.
+    Health(i16),
+    /// 0 to 100; low Nerve locks panic choices, 0 brings a breakdown.
+    Nerve(i16),
+    /// 0 to 100: how the neighbourhood sees you.
+    Heart(i16),
+    /// Moves a multi-year arc's counter by this much (arc id, steps).
+    Arc(String, i8),
+    /// Changes one person's Bond, -100 to 100 (cast id, amount).
+    Bond(String, i16),
+    /// The player gains a trait: Hothead, Careful, Charmer, Bookish, Loyal, Greedy, Pious or Cold.
+    Trait(String),
+    /// A sentence of this many weeks.
+    Prison(u16),
+    /// The life ends here; the text id names the cause.
+    Death(String),
+    /// A child is born to the player.
+    Child,
+    /// Offers the next life stage.
+    Promote,
+    /// The campaign ends with this ending id from data/endings.ron.
+    End(String),
+}
+
+/// Where a life stands; see docs/life-campaign.md §3.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+pub enum Stage {
+    #[default]
+    Childhood,
+    CornerKid,
+    Crew,
+    Boss,
+    Kingpin,
+    LastChapter,
+}
+
+/// A number a storylet can be gated on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Stat {
+    Cash,
+    Respect,
+    Heat,
+    Health,
+    Nerve,
+    Heart,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -100,6 +148,15 @@ pub struct Choice {
     /// Cash the choice needs on hand; it cannot be picked without it.
     #[serde(default)]
     pub cost: i64,
+    /// Flags the player must have for this choice to show.
+    #[serde(default)]
+    pub requires: Vec<String>,
+    /// Flags that hide this choice.
+    #[serde(default)]
+    pub lacks: Vec<String>,
+    /// A trait the player must have for this choice to show.
+    #[serde(default)]
+    pub needs_trait: Option<String>,
 }
 
 /// A dilemma. Text may use {city}, {power} and {boss}, filled in from the player's city.
@@ -124,6 +181,33 @@ pub struct Situation {
     pub holds: Option<String>,
     #[serde(default)]
     pub repeatable: bool,
+    // ── Life campaign gates; all optional ──
+    #[serde(default)]
+    pub min_age: Option<u8>,
+    #[serde(default)]
+    pub max_age: Option<u8>,
+    /// The stages it can come up in; empty means any.
+    #[serde(default)]
+    pub stages: Vec<Stage>,
+    #[serde(default)]
+    pub min_year: Option<u16>,
+    #[serde(default)]
+    pub max_year: Option<u16>,
+    /// Months (1 to 12) it can come up in; empty means any.
+    #[serde(default)]
+    pub months: Vec<u8>,
+    /// Flags that keep it away.
+    #[serde(default)]
+    pub lacks: Vec<String>,
+    /// Each stat must be at least this.
+    #[serde(default)]
+    pub at_least: Vec<(Stat, i64)>,
+    /// Each stat must be at most this.
+    #[serde(default)]
+    pub at_most: Vec<(Stat, i64)>,
+    /// An arc beat: comes up only when that arc's counter equals the step.
+    #[serde(default)]
+    pub arc: Option<(String, u8)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -468,6 +552,18 @@ impl Player {
                 PEffect::CashShare(pct) => {
                     self.cash = (self.cash + self.cash * pct / 100).max(0);
                 }
+                // The life systems give these their meaning (see life.rs).
+                PEffect::Health(_)
+                | PEffect::Nerve(_)
+                | PEffect::Heart(_)
+                | PEffect::Arc(..)
+                | PEffect::Bond(..)
+                | PEffect::Trait(_)
+                | PEffect::Prison(_)
+                | PEffect::Death(_)
+                | PEffect::Child
+                | PEffect::Promote
+                | PEffect::End(_) => {}
             }
         }
     }
