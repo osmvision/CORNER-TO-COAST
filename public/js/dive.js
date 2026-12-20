@@ -81,7 +81,8 @@ const blockCenter = (i, j) => new THREE.Vector3(-HALF + i * PITCH + BLOCK / 2, 0
 
 /**
  * data: {id, owner, ink, rivals: [{owner, ink}], heat, hour, mine, income, places: [{id, label}],
- *        corners: [{id, district, label, holder, contested, take}]} — corners only in the player's own city.
+ *        corners: [{id, district, label, holder, contested, take}], districts: [{id, name}]}
+ *        — corners and districts only in the player's own city.
  * emblem(owner, ink) gives a gang badge texture.
  */
 export function buildCity(data, emblem) {
@@ -148,6 +149,7 @@ export function buildCity(data, emblem) {
       );
       slab.position.set(c.x, 0.6, c.z);
       scene.add(slab);
+      const towers = [];
 
       const centre = 1 - Math.min(1, Math.hypot(i - GRID / 2 + 0.5, j - GRID / 2 + 0.5) / (GRID * 0.6));
       const lots = rand() < 0.35 ? [[0, 0, 1, 1]] : [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]];
@@ -171,10 +173,11 @@ export function buildCity(data, emblem) {
         })));
         b.position.set(c.x - BLOCK / 2 + BLOCK * (lx + lw / 2), 1.2 + h / 2, c.z - BLOCK / 2 + BLOCK * (lz + ld / 2));
         scene.add(b);
+        towers.push(b);
         const top = tallest.get(k);
         if (!top || top.h < h) tallest.set(k, { h, pos: b.position.clone().setY(1.2 + h), crew });
       }
-      blocks.push({ i, j, k, c, crew });
+      blocks.push({ i, j, k, c, crew, slab, towers });
     }
   }
 
@@ -245,6 +248,134 @@ export function buildCity(data, emblem) {
       corners.push({ holder: 'you', pad, beam, b });
     }
   }
+  // Provinces: in the player's own city the named districts are drawn on the ground as land
+  // coloured by whoever holds most of their corners, with borders and their names, like the
+  // provinces of a strategy map. District control comes from the corners, never on its own.
+  const provinces = (() => {
+    const list = (data.districts ?? []).map((d) => {
+      const own = corners.filter((c) => c.district === d.id);
+      if (!own.length) return null;
+      const x = own.reduce((a, c) => a + c.b.c.x, 0) / own.length;
+      const z = own.reduce((a, c) => a + c.b.c.z, 0) / own.length;
+      return { ...d, x, z, corners: own };
+    }).filter(Boolean);
+    if (!list.length) return null;
+    const S = PITCH * (GRID + 4);
+    const R = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = R;
+    const tex = keep(new THREE.CanvasTexture(canvas));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    const plane = new THREE.Mesh(
+      keep(new THREE.PlaneGeometry(S, S)),
+      keep(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })),
+    );
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.y = 1.35;
+    plane.renderOrder = 1;
+    scene.add(plane);
+    // Each pixel goes to the nearest district within reach of it; the rest of the city stays bare.
+    const reach = PITCH * 1.9;
+    const id = new Int8Array(R * R).fill(-1);
+    for (let py = 0; py < R; py++) {
+      for (let px = 0; px < R; px++) {
+        const x = ((px + 0.5) / R) * S - S / 2;
+        const z = ((py + 0.5) / R) * S - S / 2;
+        const wx = x + Math.sin(z * 0.045) * 7;
+        const wz = z + Math.sin(x * 0.05) * 7;
+        let best = -1;
+        let bd = reach;
+        list.forEach((d, k) => {
+          const dd = Math.hypot(wx - d.x, wz - d.z);
+          if (dd < bd) { bd = dd; best = k; }
+        });
+        id[py * R + px] = best;
+      }
+    }
+    // The blocks of each district take its colour, and its name floats above the roofs.
+    const at = (x, z) => id[Math.min(R - 1, Math.max(0, Math.floor(((z + S / 2) / S) * R))) * R +
+      Math.min(R - 1, Math.max(0, Math.floor(((x + S / 2) / S) * R)))];
+    for (const b of blocks) b.province = at(b.c.x, b.c.z);
+    for (const d of list) {
+      const t = keep(new THREE.CanvasTexture(document.createElement('canvas')));
+      const c = t.image;
+      c.width = 512; c.height = 80;
+      const g = c.getContext('2d');
+      g.font = '800 44px "Libre Franklin", "Helvetica Neue", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      if ('letterSpacing' in g) g.letterSpacing = '8px';
+      g.lineWidth = 9;
+      g.strokeStyle = 'rgba(15, 14, 13, 0.9)';
+      g.strokeText(d.name.toUpperCase(), 256, 42);
+      g.fillStyle = '#f6f1e3';
+      g.fillText(d.name.toUpperCase(), 256, 42);
+      t.colorSpace = THREE.SRGBColorSpace;
+      const sprite = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })));
+      sprite.scale.set(150, 23.4, 1);
+      sprite.position.set(d.x, 95, d.z);
+      sprite.renderOrder = 8;
+      scene.add(sprite);
+    }
+    return { list, canvas, tex, id, R, S };
+  })();
+
+  function paintProvinces() {
+    if (!provinces) return;
+    const { list, canvas, tex, id, R, S } = provinces;
+    const g = canvas.getContext('2d');
+    const colors = list.map((d) => {
+      const tally = new Map();
+      for (const c of d.corners) tally.set(c.holder, (tally.get(c.holder) ?? 0) + 1);
+      d.holder = [...tally].sort((a, b) => b[1] - a[1])[0][0];
+      d.contested = d.corners.some((c) => c.contested);
+      const top = Math.max(1, ...corners.map((c) => c.take ?? 0));
+      const take = d.corners.reduce((a, c) => a + (c.take ?? 0), 0) / d.corners.length;
+      const col = mode === 'money' ? GOLDEN.clone().lerp(GREY, 1 - take / top)
+        : mode === 'pressure' ? (d.contested ? new THREE.Color(RED) : GREY)
+        : inkOf(d.holder);
+      return [col.r * 255, col.g * 255, col.b * 255];
+    });
+    const img = g.createImageData(R, R);
+    const px = img.data;
+    for (let y = 0; y < R; y++) {
+      for (let x = 0; x < R; x++) {
+        const i = y * R + x;
+        const k = id[i];
+        if (k < 0) continue;
+        let edge = 0;
+        for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= R || yy >= R) continue;
+          const o = id[yy * R + xx];
+          if (o === k) continue;
+          edge = o < 0 ? 1 : 2;
+          if (edge === 2) break;
+        }
+        let c = colors[k];
+        let a = 125;
+        if (edge === 2) { c = [20, 17, 14]; a = 255; }
+        else if (edge === 1) { c = [246, 241, 227]; a = 235; }
+        else if (list[k].contested && (x + y) % 14 < 4) { c = [224, 38, 29]; a = 190; }
+        px[i * 4] = c[0];
+        px[i * 4 + 1] = c[1];
+        px[i * 4 + 2] = c[2];
+        px[i * 4 + 3] = a;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    tex.needsUpdate = true;
+    for (const b of blocks) {
+      if (b.province < 0) continue;
+      const col = new THREE.Color(colors[b.province][0] / 255, colors[b.province][1] / 255, colors[b.province][2] / 255);
+      b.slab.material.color.copy(col).multiplyScalar(0.8);
+      b.slab.material.emissive.copy(col).multiplyScalar(0.35);
+      for (const t of b.towers) t.material.color.copy(col).multiplyScalar(0.42);
+    }
+  }
+
   function setCorners(list) {
     for (const c of corners) {
       const now = list.find((x) => x.id === c.id);
@@ -270,6 +401,7 @@ export function buildCity(data, emblem) {
       c.pad.material.color.copy(color);
       c.beam.material.color.copy(color);
     }
+    paintProvinces();
   }
   function setMode(m) {
     mode = m;

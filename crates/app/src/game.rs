@@ -7,7 +7,7 @@ use leptos::{prelude::*, task::spawn_local};
 
 use crate::auth::{Account, SignIn, SignOut, auth_status, claim_local};
 use crate::cast;
-use crate::cutin::{Callout, Intro, LangPick, SituationStage, Ticker};
+use crate::cutin::{Callout, Intro, LangPick, SituationStage};
 use crate::hood::CornerSheet;
 use crate::i18n::{self, Key, Lang, t};
 use crate::inspect::PlaceInspector;
@@ -15,6 +15,7 @@ use crate::map3d::{self, Hover, Map3D, MapMode, fx};
 use crate::modes::MapModes;
 use crate::paper::Paper;
 use crate::place::PlaceScene;
+use crate::resbar::ResourceBar;
 use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar, ShiftCard};
 use crate::sound::{self, SoundControl};
 use crate::{
@@ -390,9 +391,13 @@ pub fn GameScreen() -> impl IntoView {
         if !mounted.get() {
             return;
         }
-        match me.with(|m| m.as_ref().map(|m| m.player.city.clone())) {
-            Some(city) => {
-                fx::set_player(&city);
+        let label = lang.get().of("YOU", "TOI");
+        match me.with(|m| {
+            m.as_ref()
+                .map(|m| (m.player.city.clone(), m.player.crew.len() as u32 + 1))
+        }) {
+            Some((city, crew)) => {
+                fx::set_player(&city, crew, label);
                 if !flown.get_value() {
                     flown.set_value(true);
                     fx::fly_to_city(&city);
@@ -761,7 +766,7 @@ pub fn GameScreen() -> impl IntoView {
             <Transition>
             <Map3D world=shown animate lang on_pick hover mounted/>
             <PressStrip press world lang/>
-            <TopBar world lang paper in_world/>
+            <TopBar me world lang paper in_world/>
             <WorldCard in_world country lang/>
             {move || ready.get().then(|| if joined.get() {
                 view! {
@@ -906,6 +911,7 @@ fn DiveBar(
 
 #[component]
 fn TopBar(
+    me: RwSignal<Option<PlayerView>>,
     world: Signal<Option<WorldView>>,
     lang: RwSignal<Lang>,
     paper: RwSignal<bool>,
@@ -948,6 +954,9 @@ fn TopBar(
                 </button>
             </nav>
             <SoundControl lang/>
+            <Show when=move || me.with(Option::is_some)>
+                <ResourceBar me lang/>
+            </Show>
         </header>
     }
 }
@@ -1194,11 +1203,7 @@ fn FilePanel(
     let get = move |f: fn(&PlayerView) -> i64| {
         Signal::derive(move || me.with(|m| m.as_ref().map_or(0, f)))
     };
-    let cash = get(|v| v.player.cash);
-    let respect = get(|v| v.player.respect.into());
-    let standing = get(|v| v.player.standing.into());
-    let corners = get(|v| v.player.corners.into());
-    let heat = get(|v| v.player.heat.into());
+    // Cash, pressure, respect, standing and corners live in the resource strip at the top.
     let hustle = get(|v| v.player.hustle.into());
     let hustle_max = get(|v| v.player.hustle_max().into());
     let name = move || {
@@ -1221,7 +1226,6 @@ fn FilePanel(
                 .unwrap_or_default()
         })
     });
-    let prev_heat = StoredValue::new(heat.get_untracked());
 
     view! {
         <section class="panel file">
@@ -1258,22 +1262,6 @@ fn FilePanel(
                     <p class="goal"><span>{l.of("Next", "Prochaine étape")}</span>{text}</p>
                 })
             }}
-            <div class="cash">
-                <span>{tx(Key::Cash)}</span>
-                <strong><Ticker value=cash money=true/></strong>
-            </div>
-            {move || {
-                let h = heat.get();
-                let from = prev_heat.get_value();
-                prev_heat.set_value(h);
-                view! {
-                    <div class="heat" class:hot={h >= 60} class:rising={h > from}>
-                        <span>{tx(Key::Heat)}</span>
-                        <div class="bar"><div style=format!("--from: {from}%; --to: {h}%")></div></div>
-                        <b>{h}</b>
-                    </div>
-                }
-            }}
             {move || {
                 let (threat, city) = me.with(|m| m.as_ref().map(|m| (m.player.threat, m.player.city.clone())))?;
                 let threat = threat?;
@@ -1288,11 +1276,6 @@ fn FilePanel(
                 });
                 Some(view! { <p class="threat"><b>"!"</b>{text}</p> })
             }}
-            <dl class="stats">
-                <div><dt>{tx(Key::Respect)}</dt><dd><Ticker value=respect/></dd></div>
-                <div><dt>{tx(Key::Standing)}</dt><dd><Ticker value=standing/></dd></div>
-                <div><dt>{tx(Key::Corners)}</dt><dd><Ticker value=corners/></dd></div>
-            </dl>
             <div class="hustle">
                 <span>{tx(Key::Hustle)}</span>
                 <div class="pips">

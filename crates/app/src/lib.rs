@@ -10,6 +10,7 @@ mod modes;
 mod paper;
 mod place;
 mod privacy;
+mod resbar;
 mod rise;
 mod shapes;
 mod sound;

@@ -93,6 +93,12 @@ select {
   position: fixed;
   inset: 0;
   overflow: hidden;
+  // Where the side panels start: under the masthead, and under the resource strip once joined.
+  --top: 64px;
+
+  &:has(.resbar) {
+    --top: 100px;
+  }
 }
 
 /* ── The 3D map ─────────────────────────────────────────── */
@@ -454,9 +460,9 @@ button.primary {
   }
 
   left: var(--gap);
-  top: 64px;
+  top: var(--top);
   width: 280px;
-  max-height: calc(100% - 190px);
+  max-height: calc(100% - var(--top) - 126px);
   animation: slide-left 520ms var(--snap) both;
 
   header {
@@ -1335,7 +1341,7 @@ button.primary {
   position: absolute;
   z-index: 30;
   left: 50%;
-  top: 62px;
+  top: calc(var(--top) - 2px);
   display: flex;
   align-items: flex-end;
   width: max-content;
@@ -1536,9 +1542,9 @@ button.primary {
   position: absolute;
   z-index: 4;
   right: var(--gap);
-  top: 64px;
+  top: var(--top);
   width: 300px;
-  max-height: calc(100% - 190px);
+  max-height: calc(100% - var(--top) - 126px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -3033,7 +3039,7 @@ button.clock {
   position: absolute;
   z-index: 5;
   left: 50%;
-  top: 56px;
+  top: calc(var(--top) - 6px);
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -4329,7 +4335,7 @@ button.clock {
 @media (min-width: 1260px) {
   .file,
   .rightcol {
-    max-height: calc(100% - 64px - var(--gap));
+    max-height: calc(100% - var(--top) - var(--gap));
   }
 }
 
@@ -4503,7 +4509,7 @@ button.back-ink {
 @media (min-width: 761px) and (max-width: 1259px) {
   .file,
   .rightcol {
-    max-height: calc(100% - 64px - 84px);
+    max-height: calc(100% - var(--top) - 84px);
   }
 
   .actions button {
@@ -4522,4 +4528,127 @@ button.back-ink {
   border-left: 1px solid rgba(246, 241, 227, 0.35);
   font: 900 1rem/1 var(--display);
   letter-spacing: 0;
+}
+
+/* ── The resource strip under the masthead ─────────────────── */
+
+.topbar {
+  flex-wrap: wrap;
+}
+
+.resbar {
+  order: 10;
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid rgba(246, 241, 227, 0.22);
+}
+
+.res {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+
+  dt {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    font: 700 0.62rem/1 var(--label);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(246, 241, 227, 0.68);
+
+    i {
+      font-style: normal;
+      font-size: 0.82rem;
+      color: var(--paper);
+    }
+  }
+
+  dd {
+    margin: 0;
+    font: 900 1.02rem/1 var(--display);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.res-heat {
+  dd {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .res-bar {
+    width: 56px;
+    height: 7px;
+    border: 1px solid rgba(246, 241, 227, 0.6);
+
+    span {
+      display: block;
+      width: var(--to);
+      height: 100%;
+      background: var(--red);
+      animation: heat-grow 800ms var(--snap) both;
+    }
+  }
+
+  &.hot b {
+    color: #ff6a5e;
+  }
+
+  &.rising .res-bar {
+    animation: shake 420ms ease-out;
+  }
+}
+
+.res-energy.empty dd {
+  color: #ff6a5e;
+}
+
+@media (max-width: 760px) {
+  .game:has(.resbar) .file {
+    top: 112px;
+  }
+
+  .resbar {
+    justify-content: space-between;
+    gap: 4px 8px;
+    padding-top: 5px;
+  }
+
+  .res {
+    gap: 4px;
+
+    dt span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    dd {
+      font-size: 0.92rem;
+    }
+  }
+
+  .res-heat .res-bar {
+    width: 26px;
+  }
+}
+
+/* In a city the header takes the top centre: messages come in under it. */
+.diving .callout {
+  top: calc(var(--top) + 62px);
+}
+
+@media (max-width: 760px) {
+  .game:has(.resbar) .divebar {
+    top: 118px;
+  }
 }

@@ -20,6 +20,10 @@ const BG = 0x0b0907;
 const MUTED = '#8c8372';
 const MODES = ['control', 'pressure', 'money'];
 const EDGE = 0x14110e;
+// States lie almost flat, like a political map on a desk; the relief is painted into them.
+const FLAT = 2.5;
+// Counters are wider than tall, like the pieces of a war game.
+const COUNTER = 1.6;
 
 let m = null;
 let ringGeo = null;
@@ -100,27 +104,25 @@ function lineMaterial(opts) {
   return mat;
 }
 
-/** A round badge with the gang's logo, drawn once per gang. */
+/** A counter: the gang's colour as a flag on the left, its logo on the right. Drawn once per gang. */
 function emblemTexture(owner, ink) {
   if (m.emblems.has(owner)) return m.emblems.get(owner);
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  c.width = 160; c.height = 100;
   const g = c.getContext('2d');
-  const lit = '#' + new THREE.Color(ink).lerp(new THREE.Color(PAPER), 0.3).getHexString();
+  const lit = '#' + new THREE.Color(ink).lerp(new THREE.Color(PAPER), 0.25).getHexString();
   const draw = (img) => {
-    g.clearRect(0, 0, 128, 128);
-    g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2);
-    g.fillStyle = '#0f0e0d'; g.fill();
-    if (img) {
-      g.save();
-      g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.clip();
-      g.drawImage(img, 10, 10, 108, 108);
-      g.restore();
-    }
-    g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2);
-    g.lineWidth = 9; g.strokeStyle = lit; g.stroke();
-    g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2);
-    g.lineWidth = 2; g.strokeStyle = '#0f0e0d'; g.stroke();
+    g.clearRect(0, 0, 160, 100);
+    g.fillStyle = '#0f0e0d';
+    g.fillRect(0, 0, 160, 100);
+    g.fillStyle = lit;
+    g.fillRect(7, 7, 50, 86);
+    g.fillStyle = 'rgba(15, 14, 13, 0.25)';
+    for (let y = 13; y < 93; y += 12) g.fillRect(7, y, 50, 4);
+    if (img) g.drawImage(img, 66, 9, 84, 84);
+    g.lineWidth = 4;
+    g.strokeStyle = lit;
+    g.strokeRect(2, 2, 156, 96);
   };
   draw(null);
   const tex = new THREE.CanvasTexture(c);
@@ -172,12 +174,13 @@ function money(n) {
   return n >= 1000 ? `$${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : `$${n}`;
 }
 
+/** The sea around the board: a quiet slate blue, like the water on a political map. */
 function feltTexture() {
   const t = canvasTexture(64, 64, (g) => {
-    g.fillStyle = '#1d4a32';
+    g.fillStyle = '#34505c';
     g.fillRect(0, 0, 64, 64);
-    for (let i = 0; i < 900; i++) {
-      g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.05)';
+    for (let i = 0; i < 700; i++) {
+      g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.04)';
       g.fillRect(Math.random() * 64, Math.random() * 64, 1, 1);
     }
   });
@@ -289,9 +292,13 @@ function makeArc(from, to, ink) {
   head.position.copy(b).addScaledVector(tangent, -5);
   const target = makeRing(new THREE.Color(RED));
   target.position.copy(cityWorld(to)).setY(cityWorld(to).y + 0.9);
+  // The attacker's counter rides the arrow from its city to the target.
+  const token = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(from.owner || 'table', ink), depthTest: false }));
+  token.scale.set(11 * COUNTER, 11, 1);
+  token.renderOrder = 5;
   const group = new THREE.Group();
-  group.add(tube, head, target);
-  return { group, tex, target };
+  group.add(tube, head, target, token);
+  return { group, tex, target, token, curve, phase: Math.random() };
 }
 
 function outline(shapes, material) {
@@ -396,6 +403,20 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       uOld: { value: blank }, uCenter: { value: new THREE.Vector2() }, uRadius: { value: 1e5 }, uMute: { value: 0 },
     };
     m.top = topMaterial(blank);
+    // The real relief under the gangs' colours, painted in once it arrives.
+    const relief = new Image();
+    relief.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = m.turf.W; c.height = m.turf.H;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(relief, 0, 0, c.width, c.height);
+      m.turf.setRelief(g.getImageData(0, 0, c.width, c.height).data);
+      m.turfSig = null;
+      if (m.last) update(...m.last.slice(0, 3), false);
+    };
+    relief.src = '/atlas/us-relief.webp';
+    // Names are written in the page's fonts: repaint once they are ready.
+    document.fonts?.ready.then(() => { m.turfSig = null; if (m.last) update(...m.last.slice(0, 3), false); });
 
     const svg = '<svg xmlns="http://www.w3.org/2000/svg">' +
       states.map((s) => `<path id="${s.abbr}" d="${s.d}"/>`).join('') + '</svg>';
@@ -428,7 +449,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       const center = new THREE.Vector3((bb.min.x + bb.max.x) / 2, 0, (bb.min.z + bb.max.z) / 2);
       const size = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
       const riseAt = still ? 0 : m.born + 250 + (center.x + 500) * 1.3 + (center.z + 300) * 0.4;
-      m.states.set(abbr, { mesh, line, ink: '', center, size, height: 8, lift: 0, key: '', flash, hit: 0, riseAt });
+      m.states.set(abbr, { mesh, line, ink: '', center, size, height: FLAT, lift: 0, key: '', flash, hit: 0, riseAt });
       m.pickables.push(mesh);
     }
 
@@ -444,11 +465,11 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       head.userData = { kind: 'city', id: c.id };
       const worth = Math.min(c.income, 4800) / 4800;
       const size = 13 + worth * 15;
-      const tall = 9 + worth * 26;
+      const tall = 4 + worth * 6;
       const pole = new THREE.Mesh(poleGeo, poleMat);
       pole.scale.y = tall;
       const emblem = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture('table', '#555555'), alphaTest: 0.5 }));
-      emblem.scale.setScalar(size);
+      emblem.scale.set(size * COUNTER, size, 1);
       emblem.position.y = tall + size / 2;
       emblem.userData = { kind: 'city', id: c.id };
       group.add(pole, head, emblem);
@@ -592,7 +613,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
           c.next = null;
         }
         const size = c.size * (c.hover ? 1.25 : 1) * (since < 1 ? 1 + Math.sin(since * Math.PI) * 0.4 : 1);
-        c.emblem.scale.set(size * (flip < 1 ? Math.abs(Math.cos(flip * Math.PI)) : 1), size, 1);
+        c.emblem.scale.set(size * COUNTER * (flip < 1 ? Math.abs(Math.cos(flip * Math.PI)) : 1), size, 1);
         c.emblem.position.y = c.tall + size / 2 + (still ? 0 : Math.sin(now / 900 + c.phase) * 0.8);
       }
 
@@ -651,6 +672,9 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       });
       for (const mv of m.moves) {
         mv.tex.offset.x = -now / 900;
+        const u = still ? 0.35 : ((now / 4200) + mv.phase) % 1;
+        mv.curve.getPoint(0.08 + u * 0.72, mv.token.position);
+        mv.token.position.y += 7;
         mv.target.scale.setScalar(1.2 + beat * 1.8);
         mv.target.material.opacity = 0.9 * (1 - beat);
       }
@@ -733,7 +757,7 @@ function setHovered(abbr) {
   m.hovered = abbr;
   const st = abbr && m.states.get(abbr);
   if (st) {
-    st.lift = 5;
+    st.lift = 2;
     st.line.material = m.edgeHot;
   }
 }
@@ -780,12 +804,15 @@ export function update(statesJson, citiesJson, movesJson, animate = true) {
     setCrowd(pin, c.crowd ?? 0);
     pin.head.material.color.set(c.ink);
   }
-  const turfKey = m.cityOrder.map((id) => pins.get(id)?.owner).join() + '/' +
-    m.stateOrder.map((a) => states.get(a)?.owner).join();
+  const moveList = JSON.parse(movesJson);
+  const fronts = moveList.filter((mv) => mv.power && mv.holder && mv.power !== mv.holder).map((mv) => [mv.power, mv.holder]);
+  const turfKey = m.cityOrder.map((id) => pins.get(id)?.owner + (pins.get(id)?.name ?? '')).join() + '/' +
+    m.stateOrder.map((a) => states.get(a)?.owner).join() + '/' + fronts.join();
   if (turfKey !== m.turfSig) {
     const canvas = m.turf.paint(
       m.cityOrder.map((id) => pins.get(id) ?? null),
       m.stateOrder.map((a) => states.get(a) ?? null),
+      fronts,
     );
     const tex = turfTexture(canvas);
     const u = m.turfUniforms;
@@ -804,7 +831,7 @@ export function update(statesJson, citiesJson, movesJson, animate = true) {
     m.turfSig = turfKey;
     buildRoutes();
   }
-  const moves = JSON.parse(movesJson);
+  const moves = moveList;
   const sig = moves.map((mv) => mv.from + mv.to + mv.ink).join('|');
   if (sig !== m.moveSig) {
     m.moveSig = sig;
@@ -821,8 +848,33 @@ export function update(statesJson, citiesJson, movesJson, animate = true) {
   applyMode();
 }
 
-export function setPlayer(cityId) {
-  if (!m || m.player?.id === cityId) return;
+/** The player's own counter, red, with the crew's size: drawn on a canvas, redrawn when it changes. */
+function playerTexture(label, crew) {
+  return canvasTexture(180, 110, (g) => {
+    g.fillStyle = '#0f0e0d';
+    g.fillRect(0, 0, 180, 110);
+    g.fillStyle = '#e0261d';
+    g.fillRect(6, 6, 168, 98);
+    g.strokeStyle = '#f6f1e3';
+    g.lineWidth = 3;
+    g.strokeRect(12, 12, 156, 86);
+    g.fillStyle = '#f6f1e3';
+    g.textBaseline = 'middle';
+    g.font = '900 30px "Libre Franklin", sans-serif';
+    g.fillText(label, 22, 38);
+    g.font = '900 46px "Playfair Display", serif';
+    g.textAlign = 'right';
+    g.fillText(String(crew), 158, 68);
+    // A small figure for "people", so the number reads as the crew without words.
+    g.beginPath(); g.arc(34, 70, 7, 0, Math.PI * 2); g.fill();
+    g.fillRect(25, 79, 18, 12);
+  });
+}
+
+export function setPlayer(cityId, crew = 1, label = 'YOU') {
+  if (!m) return;
+  const key = `${cityId}|${crew}|${label}`;
+  if (m.player?.key === key) return;
   if (m.player) {
     m.scene.remove(m.player.group);
     dispose(m.player.group);
@@ -831,19 +883,20 @@ export function setPlayer(cityId) {
   }
   if (!cityId || !m.cities.has(cityId)) return;
   const group = new THREE.Group();
-  const red = new THREE.MeshBasicMaterial({ color: RED });
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 30, 10), red);
-  stick.position.y = 15;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(4.6, 20, 14), red);
-  head.position.y = 33;
-  const glow = makeGlow(RED, 34);
-  glow.position.y = 33;
-  const beam = makeBeam(RED, 90, 5);
+  const counter = new THREE.Sprite(new THREE.SpriteMaterial({ map: playerTexture(label, crew), depthTest: false }));
+  counter.scale.set(26, 15.9, 1);
+  counter.position.set(-24, 22, 0);
+  counter.renderOrder = 6;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 22, 8), new THREE.MeshBasicMaterial({ color: RED }));
+  stem.position.set(-11, 8, 0);
+  stem.rotation.z = 0.95;
+  const glow = makeGlow(RED, 26);
+  glow.position.y = 2;
   const ring = makeRing(RED);
   ring.position.y = 0.6;
-  group.add(beam, stick, head, glow, ring);
+  group.add(glow, stem, counter, ring);
   m.scene.add(group);
-  m.player = { id: cityId, group, ring };
+  m.player = { id: cityId, key, group, ring };
   m.labels.forEach((l) => l.el.classList.toggle('mine', l.id === cityId));
 }
 

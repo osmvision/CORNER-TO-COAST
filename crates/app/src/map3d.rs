@@ -47,9 +47,11 @@ struct PinInk<'a> {
     pattern: String,
     heat: u8,
     crowd: u32,
+    /// The gang's name, written across its territory on the political map.
+    name: &'a str,
 }
 
-fn pins_json(w: &WorldView) -> String {
+fn pins_json(w: &WorldView, l: Lang) -> String {
     let list: Vec<PinInk> = w
         .cities
         .iter()
@@ -66,6 +68,7 @@ fn pins_json(w: &WorldView) -> String {
                     .iter()
                     .find(|(id, _)| *id == c.id)
                     .map_or(0, |(_, n)| *n),
+                name: l.pick(&p.name),
             })
         })
         .collect();
@@ -77,6 +80,9 @@ struct Move<'a> {
     from: &'a str,
     to: &'a str,
     ink: &'a str,
+    /// The gang moving and the gang holding the target: the front runs between them.
+    power: &'a str,
+    holder: &'a str,
 }
 
 fn moves_json(w: &WorldView) -> String {
@@ -88,6 +94,8 @@ fn moves_json(w: &WorldView) -> String {
                 from: &i.from,
                 to: &i.city,
                 ink: &w.power(&i.power)?.ink,
+                power: &i.power,
+                holder: &w.city(&i.city)?.owner,
             })
         })
         .collect();
@@ -160,6 +168,14 @@ struct Dive<'a> {
     income: i64,
     places: Vec<Place>,
     corners: Vec<CornerPin>,
+    /// The named districts, drawn as provinces in the player's own city.
+    districts: Vec<DistrictPin>,
+}
+
+#[derive(Serialize)]
+struct DistrictPin {
+    id: &'static str,
+    name: String,
 }
 
 /// A named corner as the city dive draws it.
@@ -255,6 +271,17 @@ pub fn dive_json(
         mine,
         income: c.income,
         places,
+        districts: if corners.is_empty() {
+            Vec::new()
+        } else {
+            engine::districts()
+                .iter()
+                .map(|d| DistrictPin {
+                    id: &d.id,
+                    name: lang.pick(&d.name).to_string(),
+                })
+                .collect()
+        },
         corners,
     })
     .ok()
@@ -654,7 +681,7 @@ mod js {
         ) -> bool;
         pub fn update(states: &str, cities: &str, moves: &str, animate: bool);
         #[wasm_bindgen(js_name = setPlayer)]
-        pub fn set_player(city: &str);
+        pub fn set_player(city: &str, crew: u32, label: &str);
         #[wasm_bindgen(js_name = flyToCity)]
         pub fn fly_to_city(city: &str);
         #[wasm_bindgen(js_name = resetView)]
@@ -682,11 +709,12 @@ mod js {
 
 /// Commands to the 3D map. They do nothing during server rendering.
 pub mod fx {
-    pub fn set_player(city: &str) {
+    /// The player's counter on the map: their city, the crew's size (the player included).
+    pub fn set_player(city: &str, crew: u32, label: &str) {
         #[cfg(feature = "hydrate")]
-        super::js::set_player(city);
+        super::js::set_player(city, crew, label);
         #[cfg(not(feature = "hydrate"))]
-        let _ = city;
+        let _ = (city, crew, label);
     }
 
     pub fn fly_to_city(city: &str) {
@@ -811,13 +839,18 @@ pub fn Map3D(
                     failed.set(true);
                 }
             }
-            js::update(&styles(&w), &pins_json(&w), &moves_json(&w), animate.get());
+            js::update(
+                &styles(&w),
+                &pins_json(&w, lang.get()),
+                &moves_json(&w),
+                animate.get(),
+            );
         }
         #[cfg(not(feature = "hydrate"))]
         let _ = (
             styles(&w),
             animate,
-            pins_json(&w),
+            pins_json(&w, lang.get()),
             moves_json(&w),
             shapes_json(),
             cities_json(&w),
