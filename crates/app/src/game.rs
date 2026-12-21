@@ -1,8 +1,6 @@
 use std::collections::VecDeque;
 
-use engine::{
-    Act, Entry, Event, Gender, News, PORTRAITS, Recap, ShiftPreview, ThreatKind, Tone, WorldEvent,
-};
+use engine::{Act, Entry, Event, Gender, News, PORTRAITS, Recap, ThreatKind, Tone, WorldEvent};
 use leptos::{prelude::*, task::spawn_local};
 
 use crate::auth::{Account, SignIn, SignOut, auth_status};
@@ -17,11 +15,11 @@ use crate::modes::MapModes;
 use crate::paper::Paper;
 use crate::place::PlaceScene;
 use crate::resbar::ResourceBar;
-use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar, ShiftCard};
+use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar};
 use crate::sound::{self, SoundControl};
 use crate::{
-    JoinForm, Lives, Logo, PlayerView, WorldView, claim_shift, decide, end_week, get_me, get_world,
-    hustle, join_game, list_lives, recap, shift_preview, spend_money, take_corner,
+    JoinForm, Lives, Logo, PlayerView, WorldView, decide, end_week, get_me, get_world, hustle,
+    join_game, list_lives, recap, spend_money, take_corner,
 };
 
 /// Fills {city}, {power}, {boss} and {rival} from the player's city.
@@ -265,14 +263,6 @@ pub fn GameScreen() -> impl IntoView {
     let last_seq = StoredValue::new(None::<u64>);
     let celebrations = RwSignal::new(VecDeque::<Event>::new());
     let away = RwSignal::new(None::<Recap>);
-    let preview = RwSignal::new(None::<ShiftPreview>);
-    let refresh_shift = move |id: String| {
-        spawn_local(async move {
-            if let Ok(p) = shift_preview(id).await {
-                preview.set(Some(p));
-            }
-        })
-    };
 
     let my_city = move || me.with_untracked(|m| m.as_ref().map(|m| m.player.city.clone()));
     let fill_here = Callback::new(move |text: String| {
@@ -356,7 +346,6 @@ pub fn GameScreen() -> impl IntoView {
                         {
                             away.set(Some(r));
                         }
-                        refresh_shift(id);
                         true
                     }
                     _ => false,
@@ -602,7 +591,6 @@ pub fn GameScreen() -> impl IntoView {
                 Ok(v) => {
                     last_seq.set_value(Some(v.player.event_seq));
                     me.set(Some(v));
-                    refresh_shift(id);
                 }
                 Err(e) => fail(e),
             }
@@ -678,19 +666,6 @@ pub fn GameScreen() -> impl IntoView {
                 }
                 Err(e) => fail(e),
             }
-        });
-    });
-
-    let on_claim = Callback::new(move |_| {
-        let Some(id) = pid.get_untracked() else {
-            return;
-        };
-        spawn_local(async move {
-            match claim_shift(id.clone()).await {
-                Ok(v) => apply(v),
-                Err(e) => fail(e),
-            }
-            refresh_shift(id);
         });
     });
 
@@ -783,7 +758,7 @@ pub fn GameScreen() -> impl IntoView {
             <WorldCard country lang/>
             {move || ready.get().then(|| if joined.get() {
                 view! {
-                    <FilePanel me world lang preview on_claim on_enter on_week/>
+                    <FilePanel me world lang on_enter on_week/>
                     <div class="rightcol">
                         <JobsPanel me lang/>
                         <LedgerPanel me world lang/>
@@ -1137,8 +1112,6 @@ fn FilePanel(
     me: RwSignal<Option<PlayerView>>,
     world: Signal<Option<WorldView>>,
     lang: RwSignal<Lang>,
-    preview: RwSignal<Option<ShiftPreview>>,
-    on_claim: Callback<()>,
     on_enter: Callback<String>,
     on_week: Callback<()>,
 ) -> impl IntoView {
@@ -1260,7 +1233,6 @@ fn FilePanel(
                 </div>
             </div>
             {sleep}
-            <ShiftCard preview lang on_claim/>
             <h3>{tx(Key::Crew)}</h3>
             <Show when=move || crew.with(|c| !c.is_empty()) fallback=move || view! { <p class="empty">{tx(Key::NoCrew)}</p> }>
                 <ul class="crew">

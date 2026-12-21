@@ -416,31 +416,6 @@ pub fn Logo(id: String, #[prop(default = 40)] size: u32) -> impl IntoView {
 }
 
 #[server]
-pub async fn claim_shift(id: String) -> Result<PlayerView, ServerFnError> {
-    let id = auth::ssr::player_id(id).await?;
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-    let day = engine::real_day(now.unwrap_or_default().as_secs());
-    play(&id, |w| {
-        w.claim_shift(&id, day)?;
-        Ok(player_view(w.player(&id).expect("claimed")))
-    })
-    .await
-}
-
-#[server]
-pub async fn shift_preview(id: String) -> Result<engine::ShiftPreview, ServerFnError> {
-    let id = auth::ssr::player_id(id).await?;
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-    let day = engine::real_day(now.unwrap_or_default().as_secs());
-    saves()?
-        .read(&id, |w| w.player(&id).map(|p| p.shift_preview(day)))
-        .await
-        .map_err(ServerFnError::new)?
-        .flatten()
-        .ok_or_else(|| ServerFnError::new(engine::GameError::UnknownPlayer.to_string()))
-}
-
-#[server]
 pub async fn recap(id: String) -> Result<engine::Recap, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
     play(&id, |w| w.recap(&id)).await

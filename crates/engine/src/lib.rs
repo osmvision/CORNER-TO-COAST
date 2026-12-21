@@ -284,7 +284,7 @@ mod tests {
         assert!(
             p.ledger
                 .iter()
-                .any(|e| e.text.en.contains("Dutch made bail"))
+                .any(|e| e.text.en.contains("came for the coffee can"))
         );
     }
 }
