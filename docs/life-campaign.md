@@ -97,9 +97,9 @@ Mentors: **Pops Ellery** (the street) and **Earl Duncan** (the straight life, "n
 | **Childhood is over** | 16, first 10 weeks of 1980 | One block | One new verb a week (tutorial woven into story) | Automatic after week 10 |
 | **Corner kid** | 16–18 (1980–82) | Laundry Row | Corner ownership, first crew member, Brody, Pops' errands | Respect 40, 3 corners held, age 18 |
 | **Crew** | 18–23 (1982–86) | The three districts | Crew orders, fronts, love and marriage, rival sit-downs | Hold 2 of 3 districts, Respect 60 |
-| **Boss** | 23–30 (1986–90) | The starter city | City war, politics, the federal case, children growing up | Control the city or beat its ruling gang |
-| **Kingpin** | 30+ (1990–95) | America (other countries fogged, *Coming Soon*) | National councils, Senate hearings, the Black Book endgame | — |
-| **Last chapter** | Epilogue, flash-forward | — | 3 to 6 cards played as your older self (or your heir), then the ending | Campaign end or a terminal event |
+| **Boss** | 22–28 (1986–92) | The starter city | City war, politics, the federal case, children growing up | Control the city or beat its ruling gang |
+| **Kingpin** | 28–41 (1992–2005) | America (other countries fogged, *Coming Soon*) | National councils, Senate hearings, the Black Book endgame | — |
+| **Last chapter** | Old age, 41+ (2005 on) | The map you built | Playable old age: **one turn = one year**. Health declines with age; grandchildren, choosing and grooming the heir, cold cases, confessions, the Black Book's last pages, what the block became | Automatic in January 2005; ends at natural death (about 60–90, depending on Health) or retirement |
 
 Promotion is offered on a card, never forced. A player can stay a neighbourhood boss forever and aim for a small, human ending.
 
@@ -232,13 +232,13 @@ No eligible heir means the life ends and the ending is chosen from §6.
 
 **The heir's first week.** A black-bordered edition of The Daily Ledger: *THE NAME CARRIES ON*. One card (he_name) with three choices. Then the map focuses on the contested corners and one goal appears: *"Hold what's left for four weeks."* If the predecessor is in prison, they become a **counsel card** each season (he_visit), a living mentor behind glass. A late arc can bring them out early.
 
-The campaign end date (default December 1995) doesn't change when play passes to an heir. The heir finishes the story; it doesn't restart.
+The campaign timeline doesn't change when play passes to an heir. The heir finishes the story; it doesn't restart. An heir who takes over in old age plays the Last chapter as their own.
 
 ---
 
 ## 6. Endings
 
-The finale fires in December 1995 (tunable), or earlier on a terminal event. The game checks endings in priority order; the first whose conditions are met wins. Each ending prints a front page, then 3 to 6 Last Chapter cards.
+**Timeline (decided 21 Dec 2026).** Weekly turns run from 1980 to the end of 2004. From January 2005 the Last chapter makes old age playable at one turn per year. The full ending is decided when the old character dies or retires, or earlier on a terminal event (early endings). The game checks endings in priority order; the first whose conditions are met wins. Each ending prints a front page and an epilogue looking back on 1980–2005 and forward to the heir. Conditions below that say "in 1995" now read "at the end of the life".
 
 ### Full endings (14)
 
@@ -282,10 +282,10 @@ The finale fires in December 1995 (tunable), or earlier on a terminal event. The
 |---|---|---|---|---|---|
 | Childhood is over + Corner kid | 1980–82 | 104 | ~90 | 1.0 | 1.5 |
 | Crew | 1982–86 | 208 | ~140 | 1.2 | 2.8 |
-| Boss | 1986–90 | 208 | ~130 | 1.5 | 3.3 |
-| Kingpin | 1990–95 | 260 | ~120 | 1.8 | 3.6 |
-| Finale and Last Chapter | — | — | — | — | 0.5 |
-| **Total** | | 780 | ~480 | | **≈ 11.7 h** |
+| Boss | 1986–92 | 312 | ~150 | 1.5 | 3.8 |
+| Kingpin | 1992–2005 | 676 | ~170 | 1.8 | 5.1 |
+| Last chapter (old age, one turn per year) | 2005 on | 20–45 turns | ~25 | 2.5 | 1.0 |
+| **Total** | | | ~575 | | **≈ 14.2 h** |
 
 An heir handover adds about 10–20 minutes. Early endings fall at 2 to 6 hours because the protection ends after 1980 and the first big risks (y_booked, bo_rain) come in years 3 to 7.
 
@@ -313,8 +313,10 @@ An heir handover adds about 10–20 minutes. Early endings fall at 2 to 6 hours 
 | 1985–86 | The Odell sit-down, the White Wave arrives, promotion to Boss |
 | 1986–88 | Hale opens the case; Brody's Internal Affairs crisis; Pops dies |
 | 1989 | Junie Odell takes the Yards; Deacon's empty chairs |
-| 1990–92 | Kingpin; the Long Table; children turn 16 |
-| 1993–95 | Hearings, Hale's offer, the trial, the last Black Book page, the finale |
+| 1990–92 | The Long Table; promotion to Kingpin |
+| 1993–2000 | Hearings, Hale's offer, the trial, the crack era's aftermath, children turn 16 |
+| 2001–04 | The world changes; the block gentrifies; the last Black Book page |
+| 2005 on | Old age, one year per turn: the heir, cold cases, the last birthday, the ending |
 
 ### Always one clear next goal
 
@@ -325,6 +327,7 @@ An heir handover adds about 10–20 minutes. Early endings fall at 2 to 6 hours 
 | Crew | Win two districts, choose a partner, deal with Dutch and Odell |
 | Boss | Take the city from `{power}`, stay ahead of Hale, keep your people loyal |
 | Kingpin | Choose what America becomes: rule it, share it, clean it, or expose it |
+| Last chapter | Choose who carries the name, settle or face the old debts, and decide how you'll be remembered |
 
 ---
 
