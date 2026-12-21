@@ -14,8 +14,8 @@ use crate::hood::{Holder, corners, districts};
 use crate::identity::Temperament;
 use crate::life::{Ending, endings, life_events};
 use crate::player::{
-    Choice, Entry, GameError, PEffect, Player, Situation, Stage, Stat, Tone, situation, situations,
-    tx,
+    Choice, CrewMember, Entry, GameError, PEffect, Player, Situation, Stage, Stat, Tone, situation,
+    situations, tx,
 };
 use crate::rng::{Rng, fnv};
 use crate::world::{Text, World};
@@ -47,7 +47,24 @@ pub const FALLBACK_EARLY_ENDING: &str = "cut_short";
 /// Robin is 12 in 1980.
 const ROBIN_BORN: i32 = 1968;
 /// Family keeps its Bond across a succession.
-const FAMILY: [&str; 2] = ["mother", "robin"];
+const FAMILY: [&str; 2] = ["mom", "robin"];
+/// Flags about one person's own heart and body: an heir does not inherit them.
+const PERSONAL: [&str; 14] = [
+    "alone_by_choice",
+    "close_call",
+    "did_ninety",
+    "died",
+    "died_young",
+    "engaged",
+    "forebear_inside",
+    "inside",
+    "inside_for_life",
+    "love_grace",
+    "love_left",
+    "love_sol",
+    "love_waits",
+    "together",
+];
 const CHILD_NAMES: [&str; 12] = [
     "Jordan", "Alex", "Sam", "Casey", "Jamie", "Morgan", "Taylor", "Riley", "Avery", "Quinn",
     "Reese", "Devon",
@@ -882,13 +899,9 @@ impl Player {
                     self.release(tick);
                 }
             }
-            // Rest heals, up to a ceiling that falls with age past 40.
-            None => {
-                let cap = (100 - (self.life.age as i16 - 40).max(0) * 2).max(0) as u8;
-                if self.life.health < cap {
-                    self.life.health += 1;
-                }
-            }
+            // Rest heals the young; past 50 only care does (laying low, storylets).
+            None if self.life.age < 50 => self.life.health = clamp_stat(self.life.health, 1),
+            None => {}
         }
         while date_at(tick).year > self.life.year {
             self.close_year(tick);
@@ -966,6 +979,10 @@ impl Player {
             _ => -(1 + (age as i16 - 50) / 5),
         };
         self.life.health = clamp_stat(self.life.health, body);
+        if age < OLD_AGE_DEATH {
+            // Ageing alone never kills before 60.
+            self.life.health = self.life.health.max(1);
+        }
         self.note(
             tick,
             tx(
@@ -1088,13 +1105,9 @@ impl Player {
         }
     }
 
-    /// A crew member's Bond: their cast Bond if they have one, else their loyalty.
-    fn crew_bond(&self, name: &str, loyalty: u8) -> i16 {
-        self.life
-            .bonds
-            .get(&cast_id(name))
-            .copied()
-            .unwrap_or(loyalty as i16)
+    /// How far a crew member can be trusted: their loyalty, moved by their cast Bond.
+    fn crew_bond(&self, m: &CrewMember) -> i16 {
+        (m.loyalty as i16 + self.bond(&cast_id(&m.name))).clamp(-100, 100)
     }
 
     /// Who takes over (doc §5): a child of 14+, Robin, a protégé, then a young child under a regent.
@@ -1138,10 +1151,11 @@ impl Player {
             .crew
             .iter()
             .filter(|m| {
-                self.crew_bond(&m.name, m.loyalty) >= 60
+                self.crew_bond(m) >= 60
+                    && cast_id(&m.name) != "robin"
                     && !self.has_flag(&format!("betrayed:{}", cast_id(&m.name)))
             })
-            .max_by_key(|m| self.crew_bond(&m.name, m.loyalty));
+            .max_by_key(|m| self.crew_bond(m));
         if let Some(m) = protege {
             return Some(Plan {
                 kind: HeirKind::Protege,
@@ -1170,7 +1184,8 @@ impl Player {
     }
 
     /// Settles a life that just ended: an heir takes over, or the campaign ends.
-    /// In the last chapter the story ends with a full ending, and the heir is only named.
+    /// In the last chapter, death and retirement close the story with a full ending and the heir
+    /// is only named; after a life sentence the heir still plays on.
     pub(crate) fn settle_fall(&mut self, tick: u64, list: &[Ending]) {
         let Some(fall) = self.life.fallen.take() else {
             return;
@@ -1184,8 +1199,9 @@ impl Player {
         if matches!(fall, Fall::Death(_)) && self.life.age < 21 {
             self.flags.push("died_young".into());
         }
-        if self.life.stage == Stage::LastChapter {
-            let plan = self.heir_plan(tick);
+        let plan = self.heir_plan(tick);
+        let plays_on = matches!(fall, Fall::Sentence(_)) && plan.is_some();
+        if self.life.stage == Stage::LastChapter && !plays_on {
             let forebear = self.forebear(year, fall.clone());
             self.finish_with(tick, list, false);
             if let Some(plan) = plan {
@@ -1210,7 +1226,7 @@ impl Player {
             self.life.lineage.push(forebear);
             return;
         }
-        match self.heir_plan(tick) {
+        match plan {
             Some(plan) => self.succeed(tick, fall, plan),
             None => self.finish_with(tick, list, true),
         }
@@ -1224,7 +1240,7 @@ impl Player {
         let guards = self
             .crew
             .iter()
-            .filter(|m| m.loyalty >= 50 && m.name != plan.name)
+            .filter(|m| self.crew_bond(m) >= 50 && m.name != plan.name)
             .count() as u32;
         let kept = (guards * 2).min(self.corners);
         let lost = self.corners - kept;
@@ -1264,6 +1280,7 @@ impl Player {
         bonds.extend(enemies.iter().cloned());
         if plan.kind == HeirKind::Robin {
             bonds.remove("robin");
+            self.crew.retain(|m| cast_id(&m.name) != "robin");
             self.flags.push("robin_took_over".into());
         }
         bonds.remove(&cast_id(&plan.name));
@@ -1287,12 +1304,8 @@ impl Player {
         self.life.promotion = None;
         self.life.declined = None;
         self.life.regent = plan.regent.clone();
-        self.flags.retain(|f| {
-            !matches!(
-                f.as_str(),
-                "inside" | "died" | "died_young" | "inside_for_life" | "forebear_inside"
-            )
-        });
+        self.flags
+            .retain(|f| f != "heir" && f != "married" && !PERSONAL.contains(&f.as_str()));
         self.flags.push("heir".into());
         if inside {
             self.flags.push("forebear_inside".into());
@@ -1974,7 +1987,7 @@ mod tests {
             born: t.saturating_sub(15 * 1252),
         });
         pl.life.bonds = [
-            ("mother".to_string(), 40),
+            ("mom".to_string(), 40),
             ("deacon".to_string(), 40),
             ("brody".to_string(), -80),
             ("hale".to_string(), -60),
@@ -1995,7 +2008,7 @@ mod tests {
         assert_eq!(pl.life.lineage.len(), 1);
         assert_eq!(pl.life.lineage[0].name, "Rosa Vance");
         assert_eq!(pl.life.traits, vec!["Cold".to_string()]);
-        assert_eq!(pl.bond("mother"), 40);
+        assert_eq!(pl.bond("mom"), 40);
         assert_eq!(pl.bond("deacon"), 20);
         assert_eq!(pl.bond("brody"), -40);
         assert_eq!(
@@ -2164,6 +2177,78 @@ mod tests {
             !ending(pl.life.ending.as_deref().unwrap()).unwrap().early,
             "a full ending in the last chapter"
         );
+    }
+
+    #[test]
+    fn a_life_sentence_in_old_age_hands_the_last_chapter_to_the_heir() {
+        let mut w = world();
+        jump_to(&mut w, 2010);
+        let t = w.tick;
+        let pl = pm(&mut w);
+        pl.start_life(t);
+        pl.life.stage = Stage::LastChapter;
+        pl.flags.extend(["married".into(), "kept_promise".into()]);
+        pl.crew.push(CrewMember {
+            name: "Robin".into(),
+            trait_: crate::Trait::Loyal,
+            loyalty: 60,
+            hurt: false,
+        });
+        pl.apply(t, &[PEffect::Prison(LIFE_SENTENCE_WEEKS)]);
+        w.settle(ID).unwrap();
+        let pl = p(&w);
+        assert!(!pl.campaign_over());
+        assert_eq!(
+            (pl.name.as_str(), pl.life.stage),
+            ("Robin Vance", Stage::LastChapter)
+        );
+        assert!(pl.crew.is_empty(), "Robin no longer works for Robin");
+        assert!(pl.has_flag("heir") && pl.has_flag("kept_promise"));
+        assert!(!pl.has_flag("married"));
+    }
+
+    /// Whole lives, played with careless choices over whatever content is in data/.
+    #[test]
+    fn whole_lives_play_through_to_an_ending() {
+        for seed in 0..6u64 {
+            let mut w = crate::starting_world(seed).unwrap();
+            let city = w.cities[0].id.clone();
+            w.join(ID, "Rosa Vance", "", &city).unwrap();
+            let mut rng = Rng::for_tick(seed, 99);
+            let mut turns = 0u32;
+            while !p(&w).campaign_over() {
+                turns += 1;
+                assert!(turns < 6_000, "seed {seed} never ends");
+                while let Some(id) = p(&w).situation.clone() {
+                    let s = situation(&id).unwrap_or_else(|| panic!("no storylet {id}"));
+                    let pl = p(&w);
+                    let open: Vec<usize> = pl
+                        .open_choices(s)
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, o)| **o && s.choices[*i].cost <= pl.cash)
+                        .map(|(i, _)| i)
+                        .collect();
+                    if open.is_empty() {
+                        pm(&mut w).cash += 5_000;
+                        continue;
+                    }
+                    let i = open[rng.range(0, open.len() as i64 - 1) as usize];
+                    w.choose(ID, &id, i).unwrap();
+                }
+                if p(&w).campaign_over() {
+                    break;
+                }
+                if p(&w).life.promotion.is_some() {
+                    w.accept_promotion(ID).unwrap();
+                }
+                w.clear_succession(ID).unwrap();
+                w.fast_forward(ID, 4).unwrap();
+            }
+            let pl = p(&w);
+            assert!(ending(pl.life.ending.as_deref().unwrap()).is_some());
+            assert_eq!(pl.life.stage, Stage::LastChapter);
+        }
     }
 
     #[test]
