@@ -1748,10 +1748,10 @@
     ),
     (
         id: "y_booked",
-        weight: 10,
-        stages: [Crew],
+        weight: 14,
+        stages: [Crew, Boss],
         min_year: Some(1982),
-        at_least: [(Heat, 55)],
+        at_least: [(Heat, 25)],
         title: (en: "Booked", fr: "Au poste"),
         body: (
             en: "Fingerprints, a mugshot, belt and laces in a paper envelope. Seventy-two hours in a holding cell that smells of bleach. A detective drops a folder on the table: your corners, your crew, your photo with a circle round it. \"Help me, and you sleep in your own bed tonight.\"",

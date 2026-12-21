@@ -1016,7 +1016,7 @@ impl Player {
                     Tone::Bad,
                 );
             }
-            None if self.outnumbered() && rng.range(1, 1000) <= 4 => {
+            None if self.outnumbered() && rng.range(1, 1000) <= 2 => {
                 self.threat = Some(Threat {
                     kind: ThreatKind::Rivals,
                     due: tick + THREAT_NOTICE,
