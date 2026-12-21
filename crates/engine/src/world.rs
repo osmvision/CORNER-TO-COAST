@@ -363,6 +363,9 @@ impl World {
         if p.in_first_night() {
             return Err(GameError::FirstNightFirst);
         }
+        if p.threat_at_door() {
+            return Err(GameError::AnswerFirst);
+        }
         if p.life.stage == crate::Stage::LastChapter {
             return self.end_year(id);
         }
