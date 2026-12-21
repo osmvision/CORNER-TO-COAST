@@ -74,4 +74,21 @@ mod tests {
             assert!(ends.insert(e.id.clone()), "duplicate ending id {}", e.id);
         }
     }
+
+    /// The game prints story text as it is written: *emphasis* would show its asterisks.
+    #[test]
+    fn story_text_has_no_markdown() {
+        for (file, text) in [
+            ("life_early", include_str!("../../../data/life_early.ron")),
+            ("life_late", include_str!("../../../data/life_late.ron")),
+            ("endings", include_str!("../../../data/endings.ron")),
+            ("situations", include_str!("../../../data/situations.ron")),
+        ] {
+            let bad: Vec<_> = (text.lines().enumerate())
+                .filter(|(_, l)| !l.trim_start().starts_with("//") && l.contains('*'))
+                .map(|(n, _)| n + 1)
+                .collect();
+            assert!(bad.is_empty(), "{file}.ron, lines {bad:?}");
+        }
+    }
 }
