@@ -41,8 +41,8 @@
                 effects: [Heart(6), Respect(-3), Bond("robin", 10), Arc("dutch_comes_home", 1)],
                 faces: ["robin"],
                 flags: ["dutch_fell", "walked_school"],
-                later: [(in_ticks: 31200, effects: [Bond("robin", 10), Heart(3)], tone: Good,
-                    note: (en: "1980: the morning Dutch fell, you walked Robin to school. Twenty-five years on, Robin still tells it every Thanksgiving.", fr: "1980 : le matin où Dutch est tombé, tu as accompagné Robin à l'école. Vingt-cinq ans plus tard, Robin le raconte encore à chaque Thanksgiving."))],
+                later: [(in_ticks: 31200, effects: [Heart(3)], tone: Good,
+                    note: (en: "1980: the morning Dutch fell, you walked Robin to school. Twenty-five years on, the old crossing guard still tells people which way you went.", fr: "1980 : le matin où Dutch est tombé, tu as accompagné Robin à l'école. Vingt-cinq ans plus tard, la dame du passage piéton raconte encore de quel côté tu es [parti|partie]."))],
             ),
         ],
     ),
@@ -474,7 +474,7 @@
                 hint: (en: "Own up to the staple. Pops may like that.", fr: "Avouer pour l'agrafe. Pops pourrait apprécier."),
                 result: (en: "Pops laughs until he coughs. \"Good. A runner who never looks is a runner who never thinks.\" He pushes the ledger across.", fr: "Pops rit jusqu'à tousser. « Tant mieux. Un coursier qui ne regarde jamais ne réfléchit jamais. » Il fait glisser le registre vers toi."),
                 requires: ["knows_bank"],
-                effects: [Bond("pops", 15), Respect(3), Arc("pops_debt", 2)],
+                effects: [Bond("pops", 15), Respect(3), Arc("pops_debt", 1)],
                 faces: ["pops"],
                 flags: ["pops_clerk"],
             ),
@@ -561,7 +561,7 @@
             ),
             (
                 label: (en: "Pay the nurse to skip the police report", fr: "Payer l'infirmière pour éviter la police"),
-                hint: (en: "$100 keeps it off a desk. Your mother hears you ask.", fr: "100 $ pour que ça ne finisse pas sur un bureau. Ta mère t'entend."),
+                hint: (en: "$100 keeps it off a desk. Your mother hears you ask.", fr: "100 $, et aucun rapport. Ta mère entend tout."),
                 result: (en: "The night nurse pockets the hundred and writes \"fell down stairs\". Your mother heard every word.", fr: "L'infirmière de nuit empoche les cent dollars et écrit « chute dans l'escalier ». Ta mère a entendu chaque mot."),
                 cost: 100,
                 effects: [Health(15), Cash(-100), Heat(-10), Bond("mom", -10)],
@@ -609,10 +609,10 @@
         stages: [CornerKid, Crew],
         min_year: Some(1981),
         arc: Some(("dutch_comes_home", 1)),
-        title: (en: "A Letter from Upstate", fr: "Une lettre de là-haut"),
+        title: (en: "A Letter from Upstate", fr: "Une lettre de la prison"),
         body: (
-            en: "An envelope with a prison stamp, your name in careful capitals. Dutch Mahler, state penitentiary, four to seven. \"People tell me things about you. About my stoop too. My mother's alone on Laundry Row and they cut off her heat. I'll want my step back. We'll talk then.\"",
-            fr: "Une enveloppe au tampon de la prison, ton nom en majuscules appliquées. Dutch Mahler, pénitencier d'État, quatre à sept ans. « On me raconte des choses sur toi. Sur mon perron aussi. Ma mère est seule rue des Laveries et on lui a coupé le chauffage. Je voudrai récupérer ma marche. On en parlera à ce moment-là. »",
+            en: "An envelope with a prison stamp, your name in careful capitals. Dutch Mahler, state penitentiary, three to seven. \"People tell me things about you. About my stoop too. My mother's alone on Laundry Row and they cut off her heat. I'll want my step back. We'll talk then.\"",
+            fr: "Une enveloppe au tampon de la prison, ton nom en majuscules appliquées. Dutch Mahler, pénitencier d'État, trois à sept ans. « On me raconte des choses sur toi. Sur mon perron aussi. Ma mère est seule rue des Laveries et on lui a coupé le chauffage. Je voudrai récupérer ma marche. On en parlera à ce moment-là. »",
         ),
         choices: [
             (
@@ -660,7 +660,7 @@
             ),
             (
                 label: (en: "Warn Odell too", fr: "Prévenir Odell aussi"),
-                hint: (en: "The Yards owe you. Brody may learn you spread it.", fr: "Les Voies ferrées te doivent un service. Brody pourrait savoir que tu as parlé."),
+                hint: (en: "The Yards owe you. Brody may learn you spread it.", fr: "Odell te doit un service. Brody pourrait l'apprendre."),
                 result: (en: "You send a kid to Shorty's barbershop with one word: Thursday. The Yards are clean too. Marcus Odell sends back a bottle of rum.", fr: "Tu envoies un gamin au salon de Shorty avec un seul mot : jeudi. Les Voies ferrées sont propres aussi. Marcus Odell te renvoie une bouteille de rhum."),
                 effects: [Heat(-10), Bond("marcus", 15), Bond("brody", -10), Arc("brodys_envelope", 1)],
                 flags: ["owe_brody", "odell_owes"],
@@ -711,7 +711,7 @@
     ),
     (
         id: "ck_talked",
-        speaker: Some("tommy"),
+        speaker: Some("pops"),
         weight: 12,
         stages: [CornerKid, Crew],
         arc: Some(("brodys_envelope", 2)),
@@ -763,8 +763,8 @@
         months: [6, 7, 8],
         title: (en: "The Block Party", fr: "La fête de quartier"),
         body: (
-            en: "July, ninety-four degrees, hydrants open. The Laundry Row block party needs a sound system, and DJ Kool Breeze wants $200 to bring his. Mrs. Ortiz is collecting quarters in a hat. Everyone keeps glancing at you.",
-            fr: "Juillet, trente-quatre degrés, les bouches d'incendie ouvertes. La fête de la rue des Laveries a besoin d'une sono, et DJ Kool Breeze veut 200 $ pour apporter la sienne. Mme Ortiz fait la quête dans un chapeau. Tout le monde te jette des coups d'œil.",
+            en: "Ninety-four degrees, hydrants open. The Laundry Row block party needs a sound system, and DJ Kool Breeze wants $200 to bring his. Mrs. Ortiz is collecting quarters in a hat. Everyone keeps glancing at you.",
+            fr: "Trente-quatre degrés, les bouches d'incendie ouvertes. La fête de la rue des Laveries a besoin d'une sono, et DJ Kool Breeze veut 200 $ pour apporter la sienne. Mme Ortiz fait la quête dans un chapeau. Tout le monde te jette des coups d'œil.",
         ),
         choices: [
             (
@@ -842,7 +842,7 @@
         title: (en: "The Fee", fr: "La redevance"),
         body: (
             en: "Mr. Kim stops paying. He shows you this year's second brick through his window. \"Fifteen dollars a week for protection. Protection from what? Not from bricks.\" Grace stands behind the register, ledger open, ready to show you the numbers.",
-            fr: "M. Kim arrête de payer. Il te montre la deuxième brique de l'année passée à travers sa vitrine. « Quinze dollars par semaine pour la protection. Protection contre quoi ? Pas contre les briques. » Grace se tient derrière la caisse, registre ouvert, prête à te montrer les chiffres.",
+            fr: "M. Kim arrête de payer. Il te montre la brique qui a traversé sa vitrine, la deuxième cette année. « Quinze dollars par semaine pour la protection. Protection contre quoi ? Pas contre les briques. » Grace se tient derrière la caisse, registre ouvert, prête à te montrer les chiffres.",
         ),
         choices: [
             (
@@ -956,14 +956,14 @@
         lacks: ["love_grace", "love_sol"],
         title: (en: "A Second Chance", fr: "Une deuxième chance"),
         body: (
-            en: "A year after you worked the Rialto door, Robin catches you on the stoop staring from the garage to the grocery and back, like someone choosing a bus. \"Just go and ask,\" Robin says. \"You're embarrassing the whole family.\"",
-            fr: "Un an après la soirée où tu tenais la porte du Rialto, Robin te surprend sur le perron à regarder le garage, puis l'épicerie, puis le garage, comme quelqu'un qui hésite entre deux bus. « Vas-y, demande, dit Robin. Tu fais honte à toute la famille. »",
+            en: "You worked the Rialto door while everyone else danced. Now Robin catches you on the stoop staring from the garage to the grocery and back, like someone choosing a bus. \"Just go and ask,\" Robin says. \"You're embarrassing the whole family.\"",
+            fr: "Tu tenais la porte du Rialto pendant que les autres dansaient. Maintenant, Robin te surprend sur le perron à regarder le garage, puis l'épicerie, puis le garage, comme quelqu'un qui hésite entre deux bus. « Vas-y, demande, dit Robin. Tu fais honte à toute la famille. »",
         ),
         choices: [
             (
                 label: (en: "Ask Grace to the movies", fr: "Inviter Grace au cinéma"),
                 hint: (en: "She might have waited. She might not.", fr: "Elle a peut-être attendu. Peut-être pas."),
-                result: (en: "Grace says she's been waiting a year, then says she's joking, then holds your hand through both features.", fr: "Grace dit qu'elle attend depuis un an, puis qu'elle plaisante, puis te tient la main pendant les deux films."),
+                result: (en: "Grace says she's been waiting since the dance, then says she's joking, then holds your hand through both features.", fr: "Grace dit qu'elle attend depuis le bal, puis qu'elle plaisante, puis te tient la main pendant les deux films."),
                 effects: [Bond("grace", 15), Nerve(4)],
                 faces: ["grace"],
                 flags: ["love_grace"],
@@ -979,7 +979,7 @@
             (
                 label: (en: "Stay married to the corner", fr: "Rester [marié|mariée] au coin"),
                 hint: (en: "No distractions. No one to come home to.", fr: "Pas de distraction. Personne chez qui rentrer."),
-                result: (en: "Robin rolls their eyes so hard it's audible, and goes inside.", fr: "Robin lève les yeux au ciel si fort qu'on l'entend presque, et rentre."),
+                result: (en: "Robin's sigh can be heard from the overpass. The front door closes behind it.", fr: "Le soupir de Robin s'entend jusqu'à l'échangeur. La porte de l'immeuble se referme derrière."),
                 effects: [Respect(2), Nerve(-3), Bond("robin", -2)],
                 flags: ["alone_by_choice"],
             ),
@@ -1136,7 +1136,7 @@
         choices: [
             (
                 label: (en: "Hire them as lookouts", fr: "Les embaucher comme guetteurs"),
-                hint: (en: "$200 a week. A bigger crew of good men, in a bad trade.", fr: "200 $ la semaine. Une équipe plus grande, des gens bien, un sale métier."),
+                hint: (en: "$200. More eyes: good men in a bad trade.", fr: "200 $. Plus d'yeux : des gens bien, un sale métier."),
                 result: (en: "Grown men with mortgages watch your corners for twenty a day. Earl won't take the money. He watches anyway, for free, and hates himself.", fr: "Des pères de famille avec un crédit sur le dos surveillent tes coins pour vingt dollars par jour. Earl refuse l'argent. Il surveille quand même, gratuitement, et s'en veut."),
                 cost: 200,
                 effects: [Cash(-200), Respect(8), Heart(-6), Bond("earl", -10), Arc("the_plant", 1)],
@@ -1157,7 +1157,7 @@
             ),
             (
                 label: (en: "Picket the gates with Earl", fr: "Faire le piquet de grève avec Earl"),
-                hint: (en: "The union remembers friends. The street calls it a waste.", fr: "Le syndicat se souvient de ses amis. La rue appelle ça du temps perdu."),
+                hint: (en: "The union remembers friends. The street calls it a waste.", fr: "Le syndicat s'en souviendra. La rue rigole."),
                 result: (en: "Three cold weeks with a sign and a thermos. The plant stays shut. The union steward writes your name in a book of people who showed up.", fr: "Trois semaines au froid avec une pancarte et un thermos. L'usine reste fermée. Le délégué syndical inscrit ton nom dans le cahier de ceux qui sont venus."),
                 requires: ["legit"],
                 effects: [Bond("earl", 20), Heart(5), Respect(-3), Arc("the_plant", 1)],
@@ -1176,7 +1176,7 @@
         id: "y_dutchhome",
         speaker: Some("dutch"),
         weight: 12,
-        stages: [Crew],
+        stages: [Crew, Boss],
         min_year: Some(1983),
         arc: Some(("dutch_comes_home", 2)),
         title: (en: "Dutch Comes Home", fr: "Dutch rentre"),
@@ -1214,7 +1214,7 @@
         id: "y_odell",
         speaker: Some("marcus"),
         weight: 12,
-        stages: [Crew],
+        stages: [Crew, Boss],
         min_corners: 4,
         arc: Some(("odell_line", 2)),
         title: (en: "The Yards Sit-Down", fr: "La réunion des Voies ferrées"),
@@ -1253,12 +1253,12 @@
         id: "y_overpass",
         speaker: Some("junie"),
         weight: 12,
-        stages: [Crew],
+        stages: [Crew, Boss],
         arc: Some(("odell_line", 3)),
         title: (en: "The Kid on the Overpass", fr: "L'enfant de l'échangeur"),
         body: (
-            en: "Your lookouts bring in a skinny kid they caught on the overpass: Junie Odell, fifteen, Marcus's youngest, with a notebook full of your crew's names and times. Junie doesn't cry or beg. Junie just stares at you, learning your face for later.",
-            fr: "Tes guetteurs ramènent un enfant maigre trouvé sur l'échangeur : Junie Odell, quinze ans, la benjamine ou le benjamin de Marcus, on ne sait plus, avec un carnet plein des noms et des horaires de ton équipe. Junie ne pleure pas, ne supplie pas. Junie te fixe, et apprend ton visage pour plus tard.",
+            en: "Your lookouts bring in a skinny kid they caught on the overpass: Junie Odell, Marcus's youngest, with a notebook full of your crew's names and times. Junie doesn't cry or beg. Junie just stares at you, learning your face for later.",
+            fr: "Tes guetteurs ramènent un enfant maigre trouvé sur l'échangeur : Junie Odell, le dernier enfant de Marcus, avec un carnet plein des noms et des horaires de ton équipe. Junie ne pleure pas, ne supplie pas. Junie te fixe, et apprend ton visage pour plus tard.",
         ),
         choices: [
             (
@@ -1278,7 +1278,7 @@
             ),
             (
                 label: (en: "Hire Junie, secretly", fr: "Prendre Junie à ton service, en secret"),
-                hint: (en: "$20 a week. A spy in Odell's house. If it leaks, war.", fr: "20 $ par semaine. Un espion chez Odell. Si ça se sait, la guerre."),
+                hint: (en: "$20 a week. Ears in Odell's house. A leak means war.", fr: "20 $ par semaine. Une oreille chez Odell. Gros risque."),
                 result: (en: "\"What does your father pay you?\" Nothing, it turns out. You pay twenty a week. Junie counts it twice and smiles for the first time.", fr: "« Combien ton père te paie ? » Rien, en fait. Toi, tu paies vingt dollars par semaine. Junie les compte deux fois et sourit pour la première fois."),
                 cost: 20,
                 effects: [Cash(-20), Bond("junie", 30), Heat(3), Arc("odell_line", 1)],
@@ -1293,7 +1293,7 @@
         id: "y_toofar",
         speaker: Some("tommy"),
         weight: 12,
-        stages: [Crew],
+        stages: [Crew, Boss],
         requires: ["has_tommy"],
         arc: Some(("tommys_fuse", 1)),
         title: (en: "Tommy Went Too Far", fr: "Tommy est allé trop loin"),
@@ -1323,7 +1323,7 @@
             ),
             (
                 label: (en: "Send him out of state", fr: "L'envoyer hors de l'État"),
-                hint: (en: "$500 for a bus and a cousin in Ohio. You lose your muscle.", fr: "500 $ pour un bus et un cousin dans l'Ohio. Tu perds tes muscles."),
+                hint: (en: "$500 for a bus and a cousin in Ohio. You lose your muscle.", fr: "500 $. Tommy est à l'abri. Tu perds tes muscles."),
                 result: (en: "A Greyhound at dawn, five hundred in a paper bag, a cousin in Ohio. Tommy hugs you so hard your ribs creak.", fr: "Un Greyhound à l'aube, cinq cents dollars dans un sac en papier, un cousin dans l'Ohio. Tommy te serre si fort que tes côtes craquent."),
                 cost: 500,
                 effects: [Cash(-500), Lose("Tommy Vance"), Bond("tommy", 15), Heat(-5), Arc("tommys_fuse", 1)],
@@ -1336,7 +1336,7 @@
         id: "y_haul",
         speaker: Some("lulu"),
         weight: 12,
-        stages: [Crew],
+        stages: [Crew, Boss],
         requires: ["has_lulu"],
         arc: Some(("lulus_wheels", 0)),
         title: (en: "The Long Haul", fr: "Le long trajet"),
@@ -1348,7 +1348,7 @@
             (
                 label: (en: "Send Lulu", fr: "Envoyer Lulu"),
                 hint: (en: "Money in three weeks. Lulu carries all the risk.", fr: "De l'argent dans trois semaines. Lulu prend tous les risques."),
-                result: (en: "Lulu leaves at 4 a.m. with a thermos, a shoebox of cassettes and your whole bankroll in the spare tyre.", fr: "Lulu part à quatre heures du matin avec un thermos, une boîte à chaussures pleine de cassettes et toute ta mise dans la roue de secours."),
+                result: (en: "Lulu leaves at 4 a.m. with a thermos, a shoebox of cassettes and your phone number written on her wrist.", fr: "Lulu part à quatre heures du matin avec un thermos, une boîte à chaussures pleine de cassettes et ton numéro écrit sur le poignet."),
                 effects: [Bond("lulu", 10), Heat(3), Arc("lulus_wheels", 1)],
                 faces: ["lulu"],
                 flags: ["lulu_runs"],
@@ -1377,7 +1377,7 @@
         id: "y_haul_miami",
         speaker: Some("lulu"),
         weight: 10,
-        stages: [Crew],
+        stages: [Crew, Boss],
         min_year: Some(1984),
         requires: ["has_lulu"],
         arc: Some(("lulus_wheels", 1)),
@@ -1407,7 +1407,7 @@
             ),
             (
                 label: (en: "Shut it down, keep Lulu home", fr: "Tout arrêter, garder Lulu ici"),
-                hint: (en: "No route. Lulu drives your cab stand, bored and safe.", fr: "Pas de route. Lulu conduit pour la station de taxis, à l'abri et à l'ennui."),
+                hint: (en: "No route. Lulu drives your cab stand, bored and safe.", fr: "Pas de route. Lulu s'ennuie, mais elle est à l'abri."),
                 result: (en: "Lulu parks the Cutlass for good and drives a Checker cab on the Avenue. She hates it. She's alive.", fr: "Lulu gare la Cutlass pour de bon et conduit un taxi Checker sur l'Avenue. Elle déteste ça. Elle est vivante."),
                 effects: [Bond("lulu", -10), Heat(-5), Heart(2), Arc("lulus_wheels", 1)],
                 flags: ["lulu_home"],
@@ -1438,7 +1438,7 @@
             ),
             (
                 label: (en: "Buy it in Grace's name", fr: "L'acheter au nom de Grace"),
-                hint: (en: "$2,000. Cleaner on paper. Grace's name on every page.", fr: "2 000 $. Plus propre sur le papier. Le nom de Grace sur chaque page."),
+                hint: (en: "$2,000. Cleaner on paper. Grace's name on every page.", fr: "2 000 $. Plus propre. Mais c'est Grace qui signe."),
                 result: (en: "Grace signs the deed with her good pen and reads every line twice. \"If this goes wrong,\" she says, \"it goes wrong for me.\"", fr: "Grace signe l'acte avec son beau stylo et lit chaque ligne deux fois. « Si ça tourne mal, dit-elle, ça tourne mal pour moi. »"),
                 requires: ["grace_books"],
                 cost: 2000,
@@ -1458,7 +1458,7 @@
         id: "y_twobooks",
         speaker: Some("grace"),
         weight: 12,
-        stages: [Crew],
+        stages: [Crew, Boss],
         requires: ["love_grace"],
         arc: Some(("two_sets_of_books", 3)),
         title: (en: "Two Sets of Books", fr: "Deux comptabilités"),
@@ -1498,7 +1498,7 @@
         id: "y_twobooks_sol",
         speaker: Some("sol"),
         weight: 12,
-        stages: [Crew],
+        stages: [Crew, Boss],
         requires: ["love_sol"],
         lacks: ["love_grace"],
         arc: Some(("two_sets_of_books", 3)),
@@ -1539,7 +1539,7 @@
         id: "y_wedding",
         speaker: Some("pops"),
         weight: 12,
-        stages: [Crew],
+        stages: [Crew, Boss],
         requires: ["engaged"],
         arc: Some(("two_sets_of_books", 4)),
         title: (en: "A Wedding on Laundry Row", fr: "Un mariage rue des Laveries"),
@@ -1565,7 +1565,7 @@
             ),
             (
                 label: (en: "Move it far from home", fr: "Faire la noce loin d'ici"),
-                hint: (en: "$800 for a hall across the river. Safe. The block isn't invited.", fr: "800 $ pour une salle de l'autre côté du fleuve. Sûr. La rue n'est pas invitée."),
+                hint: (en: "$800 for a hall across the river. Safe. The block isn't invited.", fr: "800 $. Tranquille, mais la rue n'est pas invitée."),
                 result: (en: "A rented hall in the suburbs, a DJ nobody knows, no squad cars. Half of Laundry Row reads about your wedding in the paper.", fr: "Une salle louée en banlieue, un DJ que personne ne connaît, pas de voiture de police. La moitié de la rue des Laveries apprend ton mariage dans le journal."),
                 cost: 800,
                 effects: [Cash(-800), Heart(-5), Nerve(5), Arc("two_sets_of_books", 1)],
@@ -1576,13 +1576,13 @@
     (
         id: "y_twobooks_after",
         weight: 10,
-        stages: [Crew],
+        stages: [Crew, Boss],
         lacks: ["engaged"],
         arc: Some(("two_sets_of_books", 4)),
         title: (en: "What Comes After", fr: "Et après"),
         body: (
-            en: "Months since the second ledger came out on the table. No ring, no goodbye, just a toothbrush that is sometimes in your bathroom and sometimes not. Tonight it's packed in a bag by the door, and the bag is waiting for you to say something.",
-            fr: "Des mois depuis que le deuxième registre est apparu sur la table. Pas de bague, pas d'adieu, juste une brosse à dents qui est parfois dans ta salle de bains, et parfois non. Ce soir, elle est rangée dans un sac près de la porte, et le sac attend que tu dises quelque chose.",
+            en: "Nothing has been the same since the second ledger came out on the table. No ring, no goodbye, just a toothbrush that is sometimes in your bathroom and sometimes not. Tonight it's packed in a bag by the door, and the bag is waiting for you to say something.",
+            fr: "Rien n'est plus pareil depuis que le deuxième registre est sorti au grand jour. Pas de bague, pas d'adieu, juste une brosse à dents qui est parfois dans ta salle de bains, et parfois non. Ce soir, elle est rangée dans un sac près de la porte, et le sac attend que tu dises quelque chose.",
         ),
         choices: [
             (
@@ -1625,7 +1625,7 @@
         id: "y_child",
         speaker: Some("mom"),
         weight: 6,
-        stages: [Crew],
+        stages: [Crew, Boss],
         requires: ["married"],
         title: (en: "A Child", fr: "Un enfant"),
         body: (
@@ -1643,7 +1643,7 @@
             ),
             (
                 label: (en: "Move to the suburbs", fr: "Partir en banlieue"),
-                hint: (en: "$1,500 down on a house. Safe. The street calls it running.", fr: "1 500 $ d'apport pour une maison. À l'abri. La rue appelle ça fuir."),
+                hint: (en: "$1,500 down on a house. Safe. The street calls it running.", fr: "1 500 $. À l'abri. La rue appelle ça fuir."),
                 result: (en: "A yard, a fence, a street where nobody knows your name. You drive back to Laundry Row every morning like it's a job.", fr: "Un jardin, une clôture, une rue où personne ne connaît ton nom. Chaque matin, tu reviens rue des Laveries en voiture, comme on va au travail."),
                 cost: 1500,
                 effects: [Child, Cash(-1500), Respect(-5), Nerve(5)],
@@ -1655,7 +1655,7 @@
         id: "y_unit",
         speaker: Some("pops"),
         weight: 12,
-        stages: [Crew],
+        stages: [Crew, Boss],
         at_least: [(Heat, 60)],
         arc: Some(("the_case", 0)),
         title: (en: "The Gang Unit", fr: "La brigade des gangs"),
@@ -1690,7 +1690,7 @@
         id: "y_cough",
         speaker: Some("pops"),
         weight: 12,
-        stages: [Crew],
+        stages: [Crew, Boss],
         min_year: Some(1984),
         arc: Some(("pops_debt", 3)),
         title: (en: "Pops Coughs", fr: "Pops tousse"),
@@ -1731,7 +1731,7 @@
         id: "y_robin",
         speaker: Some("robin"),
         weight: 12,
-        stages: [Crew],
+        stages: [Crew, Boss],
         min_year: Some(1985),
         arc: Some(("robin", 2)),
         title: (en: "Robin at the Crossroads", fr: "Robin à la croisée"),
@@ -1752,7 +1752,7 @@
             (
                 label: (en: "Bring Robin in", fr: "Faire entrer Robin"),
                 hint: (en: "A sharp mind in the crew. Your mother never forgives it.", fr: "Un esprit vif dans l'équipe. Ta mère ne le pardonnera jamais."),
-                result: (en: "Robin's first job is counting the Suds-n-Duds quarters. Robin's second is lying to your mother about it. Both go perfectly.", fr: "Premier boulot de Robin : compter les pièces du Suds-n-Duds. Deuxième : mentir à ta mère à ce sujet. Les deux se passent parfaitement."),
+                result: (en: "Robin's first job is counting the week's take. Robin's second is lying to your mother about it. Both go perfectly.", fr: "Premier boulot de Robin : compter la recette de la semaine. Deuxième : mentir à ta mère à ce sujet. Les deux se passent parfaitement."),
                 effects: [Recruit("Robin"), Bond("robin", 15), Bond("mom", -30), Heart(-4), Arc("robin", 1)],
                 faces: ["robin"],
                 flags: ["robin_crew"],
@@ -1790,7 +1790,7 @@
         id: "y_notebook",
         speaker: Some("deacon"),
         weight: 12,
-        stages: [Crew],
+        stages: [Crew, Boss],
         requires: ["has_deacon"],
         arc: Some(("deacons_ambition", 1)),
         title: (en: "Deacon's Notebook", fr: "Le carnet de Deacon"),
@@ -1850,7 +1850,7 @@
             (
                 label: (en: "Stay silent", fr: "Garder le silence"),
                 hint: (en: "Respect for good. Ninety days in county.", fr: "Le respect pour toujours. Quatre-vingt-dix jours au comté."),
-                result: (en: "Three days staring at the wall. The DA settles for possession: ninety days in county. The whole block hears you never said a word.", fr: "Trois jours à fixer le mur. Le procureur se contente de la détention : quatre-vingt-dix jours au comté. Toute la rue apprend que tu n'as pas dit un mot."),
+                result: (en: "Three days staring at the wall. All the DA can prove is possession: ninety days in county. The whole block hears you never said a word.", fr: "Trois jours à fixer le mur. Le procureur ne peut prouver qu'une simple possession : quatre-vingt-dix jours au comté. Toute la rue apprend que tu n'as pas dit un mot."),
                 effects: [Respect(10), Heat(-5), Prison(13)],
                 flags: ["did_ninety"],
             ),
@@ -1876,7 +1876,7 @@
         id: "y_ninety",
         speaker: Some("shaw"),
         weight: 15,
-        stages: [Crew],
+        stages: [Crew, Boss],
         requires: ["did_ninety"],
         arc: Some(("black_book", 0)),
         title: (en: "Ninety Days", fr: "Quatre-vingt-dix jours"),
@@ -1913,7 +1913,7 @@
         id: "y_ninety_letter",
         speaker: Some("shaw"),
         weight: 8,
-        stages: [Crew],
+        stages: [Crew, Boss],
         min_year: Some(1985),
         lacks: ["did_ninety"],
         arc: Some(("black_book", 0)),
@@ -1950,7 +1950,7 @@
     (
         id: "y_goldstar",
         weight: 10,
-        stages: [Crew],
+        stages: [Crew, Boss],
         arc: Some(("black_book", 1)),
         title: (en: "The Old Man Remembers", fr: "Le vieux se souvient"),
         body: (
