@@ -157,6 +157,7 @@
     ),
     (
         id: "rival",
+        stages: [Childhood, CornerKid, Crew],
         speaker: Some("soldier"),
         weight: 10,
         min_corners: 1,
@@ -517,9 +518,9 @@
         choices: [
             (
                 label: (en: "Stand on it with your crew", fr: "Le tenir avec ton équipe"),
-                hint: (en: "Respect, if you have enough people. If not, you lose it.", fr: "Du respect, si tu as assez de monde. Sinon, tu le perds."),
+                hint: (en: "You'll get hurt. Respect, if you have enough people.", fr: "Tu prendras des coups. Du respect, si tu as assez de monde."),
                 result: (en: "Your crew walks out and takes the corner, shoulder to shoulder.", fr: "Ton équipe sort et prend position, épaule contre épaule."),
-                effects: [Heat(4), RivalMove],
+                effects: [Heat(4), Health(-12), RivalMove],
             ),
             (
                 label: (en: "Pay them to walk", fr: "Les payer pour qu'ils partent"),

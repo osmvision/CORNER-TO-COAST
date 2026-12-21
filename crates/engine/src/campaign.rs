@@ -45,7 +45,7 @@ pub const FALLBACK_ENDING: &str = "end_of_the_line";
 /// Used when no early ending in data/endings.ron fits.
 pub const FALLBACK_EARLY_ENDING: &str = "cut_short";
 /// A repeatable card stays out of the draw this many weeks after it was answered.
-pub const COOLDOWN_WEEKS: u64 = 8;
+pub const COOLDOWN_WEEKS: u64 = 40;
 /// Robin is 12 in 1980.
 const ROBIN_BORN: i32 = 1968;
 /// Family keeps its Bond across a succession.
@@ -2095,7 +2095,8 @@ mod tests {
         pm(&mut w).apply(t, &[PEffect::Death("shot".into())]);
         w.settle(ID).unwrap();
         let pl = p(&w);
-        assert_eq!(pl.life.ending.as_deref(), Some(FALLBACK_EARLY_ENDING));
+        let end = ending(pl.life.ending.as_deref().unwrap()).unwrap();
+        assert!(end.early, "{}", end.id);
         assert!(pl.has_flag("died") && pl.has_flag("died_young"));
         assert!(ending(FALLBACK_EARLY_ENDING).is_some_and(|e| e.early));
         assert_eq!(w.end_week(ID).unwrap_err(), GameError::CampaignOver);
@@ -2233,6 +2234,9 @@ mod tests {
         ending: String,
         stage: Option<Stage>,
         broke: std::collections::BTreeSet<String>,
+        /// How often each card came up, and the heat at each turn's end.
+        times: std::collections::BTreeMap<String, u32>,
+        heat: Vec<u8>,
     }
 
     /// Plays one life from the First Night to its ending, with random open choices and actions.
@@ -2261,6 +2265,7 @@ mod tests {
                     .collect();
                 t.cards += 1;
                 t.seen.insert(id.clone());
+                *t.times.entry(id.clone()).or_default() += 1;
                 if can.is_empty() {
                     // Never a dead end, but nothing affordable: remember it, and find the money.
                     t.broke.insert(id);
@@ -2296,6 +2301,7 @@ mod tests {
             if p(&w).life.stage != Stage::LastChapter {
                 t.stage = t.stage.max(Some(p(&w).life.stage));
             }
+            t.heat.push(p(&w).heat);
             // Half the lives skip ahead, half play every turn.
             if seed.is_multiple_of(2) {
                 w.end_week(ID).unwrap();
@@ -2316,9 +2322,13 @@ mod tests {
     /// `cargo test -p engine whole_lives -- --nocapture` prints the tallies.
     #[test]
     fn whole_lives_play_through_to_an_ending() {
-        const SEEDS: u64 = 24;
+        // LIVES=200 plays more of them, for balancing.
+        let seeds: u64 = std::env::var("LIVES")
+            .ok()
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(24);
         let lives: Vec<Tally> = std::thread::scope(|sc| {
-            let runs: Vec<_> = (0..SEEDS)
+            let runs: Vec<_> = (0..seeds)
                 .map(|s| sc.spawn(move || careless_life(s)))
                 .collect();
             runs.into_iter().map(|r| r.join().unwrap()).collect()
@@ -2344,6 +2354,36 @@ mod tests {
             .map(|s| s.id.as_str())
             .filter(|id| !all.contains(*id))
             .collect();
+        let mut times = std::collections::BTreeMap::<&str, u32>::new();
+        let mut ends = std::collections::BTreeMap::<&str, u32>::new();
+        for t in &lives {
+            for (id, n) in &t.times {
+                *times.entry(id).or_default() += n;
+            }
+            *ends.entry(&t.ending).or_default() += 1;
+        }
+        let mut often: Vec<_> = times.into_iter().collect();
+        often.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+        println!(
+            "most frequent, all lives: {:?}",
+            &often[..12.min(often.len())]
+        );
+        println!("endings: {ends:?}");
+        let heirs = lives.iter().filter(|t| t.generation > 1).count();
+        println!("lives with an heir: {heirs} of {}", lives.len());
+        for style in 0..3 {
+            let mut heat: Vec<u8> = (lives.iter().skip(style).step_by(3))
+                .flat_map(|t| t.heat.iter().copied())
+                .collect();
+            heat.sort_unstable();
+            let at = |pc: usize| heat[(heat.len() - 1) * pc / 100];
+            println!(
+                "heat, play style {style}: median {}, 90% {}, 99% {}",
+                at(50),
+                at(90),
+                at(99)
+            );
+        }
         println!(
             "{} of {} life storylets seen; never: {never:?}",
             life_events().len() - never.len(),

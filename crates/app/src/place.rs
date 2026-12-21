@@ -207,7 +207,7 @@ pub fn PlaceScene(
             "store" => Some((
                 Spend::Doctor,
                 l.of("Call the doctor", "Appeler le médecin"),
-                l.of("Doc Abernathy patches up your hurt crew.", "Doc Abernathy soigne ton équipe blessée."),
+                l.of("Doc Abernathy patches up you and your crew.", "Doc Abernathy vous soigne, toi et ton équipe."),
             )),
             _ => None,
         }

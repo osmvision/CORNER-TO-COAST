@@ -64,9 +64,15 @@ impl Player {
                 .then_some(LAWYER_COST),
             Spend::Doctor => {
                 let hurt = self.crew.iter().filter(|m| m.hurt).count() as i64;
-                (hurt > 0).then_some(hurt * DOCTOR_COST)
+                let bills = hurt + self.life_hurt() as i64;
+                (bills > 0).then_some(bills * DOCTOR_COST)
             }
         }
+    }
+
+    /// The player needs a doctor too.
+    fn life_hurt(&self) -> bool {
+        self.life.health < 60
     }
 
     pub fn spend(&mut self, tick: u64, what: Spend, corner_id: &str) -> Result<Entry, GameError> {
@@ -143,12 +149,15 @@ impl Player {
                     m.hurt = false;
                     m.loyalty = (m.loyalty + 10).min(100);
                 }
+                if self.life_hurt() {
+                    self.apply(tick, &[PEffect::Health(30)]);
+                }
                 tx(
                     format!(
-                        "Doc Abernathy comes up the back stairs with his bag. ${cost}, no questions, and your crew is on its feet."
+                        "Doc Abernathy comes up the back stairs with his bag. ${cost}, no questions, and everyone is on their feet."
                     ),
                     format!(
-                        "Doc Abernathy monte par l'escalier de service avec sa sacoche. {cost} $, pas de questions, et ton équipe est sur pied."
+                        "Doc Abernathy monte par l'escalier de service avec sa sacoche. {cost} $, pas de questions, et tout le monde est sur pied."
                     ),
                 )
             }

@@ -307,18 +307,19 @@ impl Player {
             s.since = tick;
             s.upgrade = None;
             self.sync_corners();
-            let effects: &[(i32, i16, i32)] = match approach {
-                Approach::Force => &[(6, 8, -1)],
-                Approach::Pay => &[(2, 2, 0)],
-                Approach::Talk => &[(4, 1, 2)],
+            // Even a fight you win leaves marks.
+            let (respect, heat, standing, health) = match approach {
+                Approach::Force => (6, 8, -1, -5),
+                Approach::Pay => (2, 2, 0, 0),
+                Approach::Talk => (4, 1, 2, 0),
             };
-            let (respect, heat, standing) = effects[0];
             self.apply(
                 tick,
                 &[
                     crate::player::PEffect::Respect(respect),
                     crate::player::PEffect::Heat(heat),
                     crate::player::PEffect::Standing(standing),
+                    crate::player::PEffect::Health(health),
                 ],
             );
             let (n_en, n_fr) = if self.corners == 1 {
@@ -383,6 +384,7 @@ impl Player {
                         &[
                             crate::player::PEffect::Heat(10),
                             crate::player::PEffect::Respect(-3),
+                            crate::player::PEffect::Health(-15),
                         ],
                     );
                     let mut text = tx(

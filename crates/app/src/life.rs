@@ -81,8 +81,8 @@ pub fn LifePanel(me: Me, lang: RwSignal<Lang>, fill: Fill) -> impl IntoView {
             });
             let hurt = (life.health < 25 && inside.is_none()).then(|| {
                 l.of(
-                    "Too hurt to work. Lie low and heal.",
-                    "Trop mal en point pour bosser. Fais-toi oublier et soigne-toi.",
+                    "Too hurt to work. Lie low, or call the doctor from Pops' store.",
+                    "Trop mal en point pour bosser. Fais-toi oublier, ou appelle le médecin chez Pops.",
                 )
             });
             Some(view! {

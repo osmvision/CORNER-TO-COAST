@@ -290,6 +290,9 @@ pub struct Player {
     pub life: crate::campaign::Life,
 }
 
+/// A threat is announced a full week ahead, so there is always a turn to answer it in.
+const THREAT_NOTICE: u64 = crate::calendar::TICKS_PER_WEEK;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ThreatKind {
     Raid,
@@ -840,9 +843,16 @@ impl Player {
         self.ensure_hood();
         self.hustle = (self.hustle + 1).min(self.hustle_max());
         self.bank_night(tick);
-        if tick.is_multiple_of(2) {
+        // Three points a week (24 ticks): what you did last month still counts.
+        if tick.is_multiple_of(8) {
             let cool = 1 + self.perks(Perk::CoolHead) as u8;
-            self.heat = self.heat.saturating_sub(cool);
+            // It never cools below your profile: the more corners you hold, the more they look.
+            let profile = self.profile();
+            if self.heat > profile {
+                self.heat = self.heat.saturating_sub(cool).max(profile);
+            } else if self.heat < profile {
+                self.heat += 1;
+            }
         }
 
         self.threats(tick, rng);
@@ -944,6 +954,11 @@ impl Player {
         );
     }
 
+    /// The attention the police pay to what you hold, whatever you do: 4 per corner, 36 at most.
+    fn profile(&self) -> u8 {
+        (self.corners * 4).min(36) as u8
+    }
+
     fn outnumbered(&self) -> bool {
         self.corners >= 2 && self.respect < self.corners as i32 * 10
     }
@@ -985,11 +1000,12 @@ impl Player {
                 self.note(tick, text, Tone::Good);
             }
             None if self.heat >= floor
-                && rng.range(1, 100) <= (self.heat as i64 - floor as i64 + 5) =>
+                // Rolled every tick, so about a third of the hot weeks at the line, most of them above.
+                && rng.range(1, 400) <= (self.heat as i64 - floor as i64 + 5) =>
             {
                 self.threat = Some(Threat {
                     kind: ThreatKind::Raid,
-                    due: tick + 2,
+                    due: tick + THREAT_NOTICE,
                 });
                 self.note(
                     tick,
@@ -1000,10 +1016,10 @@ impl Player {
                     Tone::Bad,
                 );
             }
-            None if self.outnumbered() && rng.range(1, 100) <= 8 => {
+            None if self.outnumbered() && rng.range(1, 1000) <= 4 => {
                 self.threat = Some(Threat {
                     kind: ThreatKind::Rivals,
-                    due: tick + 3,
+                    due: tick + THREAT_NOTICE,
                 });
                 self.note(
                     tick,
@@ -1094,8 +1110,12 @@ mod tests {
         p.corners = 6;
         p.respect = 0;
         p.cash = 10_000;
-        for t in 1..200 {
+        for t in 1..1000 {
             p.heat = p.heat.max(90);
+            // Only a threat at the door may wait here, not the story.
+            if !p.threat_at_door() {
+                p.situation = None;
+            }
             run(&mut p, t, 1);
         }
         assert_eq!(p.corners, 6, "a threat waits for the player's answer");
@@ -1105,7 +1125,7 @@ mod tests {
             .expect("a threat is waiting at the door");
         assert!(door == RAID_DOOR || door == RIVALS_DOOR, "{door}");
         let ride_it_out = if door == RAID_DOOR { 2 } else { 0 };
-        p.choose(200, &door, ride_it_out).unwrap();
+        p.choose(1000, &door, ride_it_out).unwrap();
         assert_eq!(p.corners, 5);
     }
 }

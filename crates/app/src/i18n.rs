@@ -312,12 +312,12 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
         LedgerEmpty => l.of("Nothing written yet.", "Rien d'écrit pour l'instant."),
         YouAreHere => l.of("Your corner is here", "Ton coin est ici"),
         ThreatRaid => l.of(
-            "Gang unit coming in {n} turns. Cool your heat.",
-            "La brigade arrive dans {n} tours. Fais baisser ta chaleur.",
+            "The gang unit is coming within a week. Cool your heat now.",
+            "La brigade arrive d'ici une semaine. Fais baisser la pression maintenant.",
         ),
         ThreatRivals => l.of(
-            "{power} soldiers move in {n} turns. Earn respect.",
-            "Les soldats de {power} bougent dans {n} tours. Gagne du respect.",
+            "{power} soldiers move within a week. Earn respect now.",
+            "Les soldats de {power} bougent d'ici une semaine. Gagne du respect maintenant.",
         ),
         MovingIn => l.of("{power} moving on {city} · {n} turns", "{power} marchent sur {city} · {n} tours"),
         TurfDeck => l.of(
