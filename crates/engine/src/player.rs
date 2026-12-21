@@ -285,6 +285,9 @@ pub struct Player {
     /// Losses taken since the player last looked; at most one per absence.
     #[serde(default)]
     pub losses: u8,
+    /// The life campaign: age, stage, body, family, heirs and ending. See campaign.rs.
+    #[serde(default)]
+    pub life: crate::campaign::Life,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -358,6 +361,18 @@ pub enum GameError {
     CannotAfford,
     CannotSpend,
     NoNight,
+    /// The choice's gates (flags, trait, Nerve) keep it closed.
+    ChoiceClosed,
+    /// Inside: only the week can end, and storylets can be answered.
+    InPrison,
+    /// Health under 25: only resting is possible.
+    TooHurt,
+    /// The campaign has ended; only the ending screen is left.
+    CampaignOver,
+    /// No promotion is on offer.
+    NoPromotion,
+    /// Years pass one per turn only in the last chapter.
+    NotLastChapter,
 }
 
 /// Player ids come from the browser: 8 to 64 letters, digits or dashes.
@@ -388,8 +403,12 @@ pub fn situations() -> &'static [Situation] {
     })
 }
 
+/// A storylet by id, from the old catalog or the life storylets.
 pub fn situation(id: &str) -> Option<&'static Situation> {
-    situations().iter().find(|s| s.id == id)
+    situations()
+        .iter()
+        .chain(crate::life::life_events())
+        .find(|s| s.id == id)
 }
 
 fn first_night_member(name: &str) -> Option<CrewMember> {
@@ -469,6 +488,11 @@ impl Player {
             }
             Background::Greyhound => self.cash += 60,
         }
+        if let Some(t) = crate::campaign::temperament_trait(identity.temperament)
+            && !self.has_trait(t)
+        {
+            self.life.traits.push(t.into());
+        }
         self.identity = identity;
     }
 
@@ -481,11 +505,14 @@ impl Player {
         }
     }
 
+    /// The First Night scenes (weight 0 in the old catalog) must be answered before anything else.
     pub fn in_first_night(&self) -> bool {
-        self.situation
-            .as_deref()
-            .and_then(situation)
-            .is_some_and(|s| s.weight == 0)
+        self.situation.as_deref().is_some_and(|id| {
+            situations()
+                .iter()
+                .find(|s| s.id == id)
+                .is_some_and(|s| s.weight == 0)
+        })
     }
 
     fn has(&self, t: Trait) -> bool {
@@ -552,7 +579,7 @@ impl Player {
                 PEffect::CashShare(pct) => {
                     self.cash = (self.cash + self.cash * pct / 100).max(0);
                 }
-                // The life systems give these their meaning (see life.rs).
+                // The life systems give these their meaning (see campaign.rs).
                 PEffect::Health(_)
                 | PEffect::Nerve(_)
                 | PEffect::Heart(_)
@@ -563,7 +590,7 @@ impl Player {
                 | PEffect::Death(_)
                 | PEffect::Child
                 | PEffect::Promote
-                | PEffect::End(_) => {}
+                | PEffect::End(_) => self.life_effect(tick, e),
             }
         }
     }
@@ -578,7 +605,23 @@ impl Player {
             return Err(GameError::NotYourSituation);
         }
         let s = situation(situation_id).ok_or(GameError::NotYourSituation)?;
+        self.resolve(tick, s, index)
+    }
+
+    /// Plays out a choice of a storylet the player is facing.
+    pub(crate) fn resolve(
+        &mut self,
+        tick: u64,
+        s: &Situation,
+        index: usize,
+    ) -> Result<Entry, GameError> {
+        if self.campaign_over() {
+            return Err(GameError::CampaignOver);
+        }
         let c = s.choices.get(index).ok_or(GameError::NoSuchChoice)?;
+        if !self.open_choices(s)[index] {
+            return Err(GameError::ChoiceClosed);
+        }
         if self.cash < c.cost {
             return Err(GameError::CannotAfford);
         }
@@ -596,9 +639,24 @@ impl Player {
                 tone: l.tone,
             });
         }
-        self.flags.extend(c.flags.iter().cloned());
+        // Two flags move the bloodline's name instead of being kept.
+        for f in &c.flags {
+            match f.as_str() {
+                "family_name+1" => self.life.family_name = (self.life.family_name + 1).min(3),
+                "family_name-1" => self.life.family_name = (self.life.family_name - 1).max(-3),
+                _ => self.flags.push(f.clone()),
+            }
+        }
         self.flags.push(format!("seen:{}", s.id));
-        self.situation = c.next.clone();
+        if crate::life::life_events().iter().any(|l| l.id == s.id) {
+            self.headline(if s.arc.is_some() { 3 } else { 2 }, result.clone());
+        }
+        // A life that just ended has no next scene.
+        self.situation = if self.campaign_over() || self.life.fallen.is_some() {
+            None
+        } else {
+            c.next.clone()
+        };
         self.last_situation = tick;
         self.after_choice(tick, s.weight > 0);
         self.note(tick, result, Tone::Plain);
@@ -745,6 +803,7 @@ impl Player {
                     -12
                 };
                 self.apply(tick, &[PEffect::Heat(cool), PEffect::Standing(1)]);
+                self.life.health = (self.life.health + 3).min(100);
                 (
                     tx(
                         "You stayed off the street, helped Pops stock shelves. The heat cooled.",
@@ -761,6 +820,10 @@ impl Player {
 
     /// One world tick for this player: hustle, income, heat, raids, rivals, consequences, new situations.
     pub fn tick(&mut self, tick: u64, rng: &mut Rng) {
+        // A life that ended waits for the world to settle it; a finished campaign stands still.
+        if self.life.fallen.is_some() || self.campaign_over() {
+            return;
+        }
         self.ensure_hood();
         self.hustle = (self.hustle + 1).min(self.hustle_max());
         self.bank_night(tick);
@@ -783,7 +846,7 @@ impl Player {
         if self.situation.is_none()
             && tick >= self.last_situation + 4
             && rng.range(1, 100) <= 30
-            && let Some(id) = self.pick_situation(rng)
+            && let Some(id) = self.draw_storylet(tick, rng)
         {
             self.situation = Some(id);
             self.last_situation = tick;
@@ -940,32 +1003,6 @@ impl Player {
             }
             _ => {}
         }
-    }
-
-    fn pick_situation(&self, rng: &mut Rng) -> Option<String> {
-        let eligible: Vec<&Situation> = situations()
-            .iter()
-            .filter(|s| s.weight > 0 && self.corners >= s.min_corners)
-            .filter(|s| {
-                s.holds
-                    .as_ref()
-                    .is_none_or(|c| self.holder(c) == Holder::You)
-            })
-            .filter(|s| s.requires.iter().all(|f| self.flags.contains(f)))
-            .filter(|s| s.repeatable || !self.flags.contains(&format!("seen:{}", s.id)))
-            .collect();
-        let total: u32 = eligible.iter().map(|s| s.weight).sum();
-        if total == 0 {
-            return None;
-        }
-        let mut roll = rng.range(1, total as i64) as u32;
-        for s in eligible {
-            if roll <= s.weight {
-                return Some(s.id.clone());
-            }
-            roll -= s.weight;
-        }
-        None
     }
 }
 

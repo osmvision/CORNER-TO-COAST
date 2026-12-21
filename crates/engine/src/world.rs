@@ -233,7 +233,7 @@ impl World {
         self.players.iter().find(|p| p.id == id)
     }
 
-    fn player_mut(&mut self, id: &str) -> Result<&mut Player, GameError> {
+    pub(crate) fn player_mut(&mut self, id: &str) -> Result<&mut Player, GameError> {
         self.players
             .iter_mut()
             .find(|p| p.id == id)
@@ -301,7 +301,21 @@ impl World {
         Ok(self.players.last().expect("just pushed"))
     }
 
+    /// What stops this player acting now: the campaign is over, they are inside, or (for
+    /// anything but resting) their Health is under 25.
+    fn can_act(&self, id: &str, resting: bool) -> Result<(), GameError> {
+        let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
+        if let Some(e) = p.blocked() {
+            return Err(e);
+        }
+        if !resting && p.life.health < crate::campaign::HURT_HEALTH {
+            return Err(GameError::TooHurt);
+        }
+        Ok(())
+    }
+
     pub fn act(&mut self, id: &str, act: Act) -> Result<Entry, GameError> {
+        self.can_act(id, act == Act::LayLow)?;
         let (seed, tick) = (self.seed, self.tick);
         let p = self.player_mut(id)?;
         let mut rng = Rng::for_tick(seed ^ fnv(id), tick.wrapping_mul(1_000) + p.actions);
@@ -317,6 +331,7 @@ impl World {
         corner: &str,
         approach: Approach,
     ) -> Result<Entry, GameError> {
+        self.can_act(id, false)?;
         let (seed, tick) = (self.seed, self.tick);
         let p = self.player_mut(id)?;
         let mut rng = Rng::for_tick(seed ^ fnv(id), tick.wrapping_mul(1_000) + p.actions);
@@ -327,6 +342,7 @@ impl World {
 
     /// Ends the player's day: a banked night for a full crew in the morning.
     pub fn end_day(&mut self, id: &str) -> Result<Entry, GameError> {
+        self.can_act(id, true)?;
         let tick = self.tick;
         let p = self.player_mut(id)?;
         let entry = p.end_day(tick)?;
@@ -336,19 +352,28 @@ impl World {
 
     /// Ends the player's week: the rest of it plays out at once (rivals move, the Law works, the
     /// take comes in, the paper closes) and a fresh week starts with full energy. Time only moves
-    /// when the player says so.
+    /// when the player says so. The week's end also ages the life: birthdays, prison time, stage
+    /// offers, and an heir if the life ended. In the last chapter a turn is a whole year: this
+    /// does what `end_year` does. Works in prison; refused once the campaign is over.
     pub fn end_week(&mut self, id: &str) -> Result<Entry, GameError> {
         let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
+        if p.campaign_over() {
+            return Err(GameError::CampaignOver);
+        }
         if p.in_first_night() {
             return Err(GameError::FirstNightFirst);
         }
-        let left = crate::calendar::TICKS_PER_WEEK - self.tick % crate::calendar::TICKS_PER_WEEK;
-        for _ in 0..left {
-            self.tick();
+        if p.life.stage == crate::Stage::LastChapter {
+            return self.end_year(id);
         }
+        self.play_week(id)?;
         let tick = self.tick;
         let p = self.player_mut(id)?;
         p.hustle = p.hustle_max();
+        // The last edition, or the heir's first page, is the last word of its week.
+        if p.campaign_over() || p.life.succession.as_ref().is_some_and(|s| s.tick == tick) {
+            return Ok(p.ledger.last().cloned().expect("just written"));
+        }
         let text = crate::player::tx(
             "A new week. The crew is on the stoop at dawn, rested and ready.",
             "Nouvelle semaine. L'équipe est sur le perron à l'aube, reposée et prête.",
@@ -365,6 +390,7 @@ impl World {
         what: crate::money::Spend,
         corner: &str,
     ) -> Result<Entry, GameError> {
+        self.can_act(id, true)?;
         let tick = self.tick;
         let p = self.player_mut(id)?;
         let entry = p.spend(tick, what, corner)?;
@@ -384,11 +410,14 @@ impl World {
         let p = self.player_mut(id)?;
         let entry = p.choose(tick, situation, choice)?;
         p.mark_seen(tick);
+        // A choice can end a life: the heir takes over, or the campaign ends.
+        self.settle(id)?;
         Ok(entry)
     }
 
     /// The daily shift; `day` is the real calendar day, supplied by the server.
     pub fn claim_shift(&mut self, id: &str, day: u32) -> Result<ShiftPreview, GameError> {
+        self.can_act(id, true)?;
         let tick = self.tick;
         let p = self.player_mut(id)?;
         let shift = p.claim_shift(tick, day)?;
