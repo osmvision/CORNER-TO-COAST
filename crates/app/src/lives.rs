@@ -120,7 +120,14 @@ pub fn LivesMenu(
                 } else {
                     format!("{} “{}”", s.name, s.nickname)
                 };
-                let where_ = format!("{} · {}", s.city, i18n::rung(l, s.rung));
+                let place = match &s.ending {
+                    Some(title) => l.of("Finished: ", "Terminée : ").to_string() + l.pick(title),
+                    None => i18n::rung(l, s.rung).to_string(),
+                };
+                let where_ = match s.age {
+                    0 => format!("{} · {place}", s.city),
+                    n => format!("{} · {n} {} · {place}", s.city, l.of("y/o", "ans")),
+                };
                 let when = format!(
                     "{} · {} · {} · {} {}",
                     l.of("Week {n}", "Semaine {n}").replace("{n}", &s.week.to_string()),

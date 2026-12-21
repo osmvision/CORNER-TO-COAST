@@ -3,6 +3,7 @@ use std::time::Duration;
 use engine::{Situation, Tone};
 use leptos::prelude::*;
 
+use crate::Door;
 use crate::cast;
 use crate::i18n::{self, Key, Lang, t};
 
@@ -170,6 +171,8 @@ pub fn SituationStage(
     s: Situation,
     /// Cash on hand: choices that cost more are shown but locked.
     cash: i64,
+    /// One per choice; choices from another life stay out of sight.
+    doors: Vec<Door>,
     fill: Callback<String, String>,
     lang: RwSignal<Lang>,
     on_choose: Callback<(String, usize)>,
@@ -180,26 +183,41 @@ pub fn SituationStage(
     let choices = s
         .choices
         .iter()
-        .map(|c| {
+        .enumerate()
+        .map(|(i, c)| (doors.get(i).copied().unwrap_or(Door::Open), c))
+        .filter(|(door, _)| *door != Door::Hidden)
+        .map(|(door, c)| {
             let cost = c.cost;
             StageChoice {
                 label: text(c.label.clone()),
                 hint: text(c.hint.clone()),
                 faces: c.faces.clone(),
-                locked: (cash < cost).then(|| {
+                locked: (cash < cost || door == Door::Nerves).then(|| {
                     Signal::derive(move || {
-                        lang.get()
-                            .of("Needs ${n} on hand.", "Il faut {n} $ en poche.")
-                            .replace("{n}", &cost.to_string())
+                        let l = lang.get();
+                        if cash < cost {
+                            l.of("Needs ${n} on hand.", "Il faut {n} $ en poche.")
+                                .replace("{n}", &cost.to_string())
+                        } else {
+                            l.of(
+                                "Your nerves won't hold for this. Rest first.",
+                                "Tes nerfs ne tiendront pas. Repose-toi d'abord.",
+                            )
+                            .into()
+                        }
                     })
                 }),
             }
         })
         .collect();
+    // The buttons on screen, back to the storylet's own numbering.
+    let real: Vec<usize> = (0..s.choices.len())
+        .filter(|i| doors.get(*i) != Some(&Door::Hidden))
+        .collect();
     let id = s.id.clone();
     view! {
         <Stage speaker title=text(s.title.clone()) body=text(s.body.clone()) choices lang fill
-            on_pick=Callback::new(move |i| on_choose.run((id.clone(), i)))/>
+            on_pick=Callback::new(move |i: usize| if let Some(n) = real.get(i) { on_choose.run((id.clone(), *n)) })/>
     }
 }
 

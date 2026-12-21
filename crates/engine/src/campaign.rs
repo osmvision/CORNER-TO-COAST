@@ -361,7 +361,7 @@ pub fn stage_goal(stage: Stage) -> Text {
         ),
         Stage::CornerKid => tx(
             "Hold three corners of Laundry Row, keep your family afloat, turn 18 free.",
-            "Tiens trois coins de Laundry Row, garde ta famille à flot, aie 18 ans en liberté.",
+            "Tiens trois coins de la rue des Laveries, garde ta famille à flot, arrive à 18 ans en liberté.",
         ),
         Stage::Crew => tx(
             "Win two districts, choose a partner, deal with Dutch and Odell.",
@@ -1469,7 +1469,7 @@ impl World {
             tick,
             tx(
                 "Another year goes by on Laundry Row.",
-                "Une année de plus passe sur Laundry Row.",
+                "Une année de plus passe rue des Laveries.",
             ),
             Tone::Plain,
         );

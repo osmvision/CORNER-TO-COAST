@@ -5,6 +5,7 @@ mod game;
 mod hood;
 pub mod i18n;
 mod inspect;
+mod life;
 mod lives;
 mod map3d;
 mod modes;
@@ -105,7 +106,23 @@ pub struct PlayerView {
     pub player: Player,
     pub rung: Rung,
     pub situation: Option<Situation>,
+    /// One per choice of the situation.
+    pub doors: Vec<Door>,
     pub first_night: bool,
+    /// The world's clock, for ages and time left inside.
+    pub tick: u64,
+    /// Set once the campaign is over.
+    pub ending: Option<engine::Ending>,
+}
+
+/// Whether a choice can be picked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Door {
+    Open,
+    /// The player's nerves won't hold for this one: shown, but locked.
+    Nerves,
+    /// Belongs to another life than this one: not shown.
+    Hidden,
 }
 
 /// Lives a player can keep at once.
@@ -126,6 +143,11 @@ pub struct SaveSummary {
     pub corners: u32,
     pub cash: i64,
     pub respect: i32,
+    #[serde(default)]
+    pub age: u8,
+    /// The ending's title once the life is over.
+    #[serde(default)]
+    pub ending: Option<engine::Text>,
     /// Unix seconds.
     pub saved_at: u64,
 }
@@ -168,19 +190,43 @@ pub fn view_of(w: &engine::World) -> WorldView {
 }
 
 #[cfg(feature = "ssr")]
-fn player_view(p: &Player) -> PlayerView {
+fn player_view(w: &engine::World, p: &Player) -> PlayerView {
     let mut player = p.clone();
     player.scheduled.clear();
+    let situation = p.situation.as_deref().and_then(engine::situation);
+    let doors = situation.map_or_else(Vec::new, |s| {
+        s.choices
+            .iter()
+            .zip(p.open_choices(s))
+            .map(|(c, open)| {
+                let other_life = c.requires.iter().any(|f| !p.has_flag(f))
+                    || c.lacks.iter().any(|f| p.has_flag(f))
+                    || c.needs_trait.as_ref().is_some_and(|t| !p.has_trait(t));
+                match (open, other_life) {
+                    (true, _) => Door::Open,
+                    (false, true) => Door::Hidden,
+                    (false, false) => Door::Nerves,
+                }
+            })
+            .collect()
+    });
     PlayerView {
         rung: p.rung(),
-        situation: p
-            .situation
-            .as_deref()
-            .and_then(engine::situation)
-            .map(|s| named(p, s)),
+        situation: situation.map(|s| named(p, s)),
+        doors,
         first_night: p.in_first_night(),
+        tick: w.tick,
+        ending: p.life.ending.as_deref().and_then(engine::ending).cloned(),
         player,
     }
+}
+
+/// The player's own view after a move.
+#[cfg(feature = "ssr")]
+fn view_for(w: &engine::World, id: &str) -> Result<PlayerView, engine::GameError> {
+    w.player(id)
+        .map(|p| player_view(w, p))
+        .ok_or(engine::GameError::UnknownPlayer)
 }
 
 /// The Situation with `{corner}` filled in, since only the engine knows which corner is at stake.
@@ -237,7 +283,7 @@ pub async fn get_me(id: String) -> Result<Option<PlayerView>, ServerFnError> {
         return Ok(None);
     };
     Ok(saves()?
-        .read(&id, |w| w.player(&id).map(player_view))
+        .read(&id, |w| view_for(w, &id).ok())
         .await
         .map_err(ServerFnError::new)?
         .flatten())
@@ -277,7 +323,63 @@ pub async fn end_week(id: String) -> Result<PlayerView, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
     play(&id, |w| {
         w.end_week(&id)?;
-        Ok(player_view(w.player(&id).expect("played the week")))
+        view_for(w, &id)
+    })
+    .await
+}
+
+/// The longest fast-forward in one tap: half a year of weeks, or as many years in old age.
+#[cfg(feature = "ssr")]
+const SKIP_MAX: u32 = 26;
+
+/// Plays turns until something needs the player.
+#[server]
+pub async fn fast_forward(id: String) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    play(&id, |w| {
+        w.fast_forward(&id, SKIP_MAX)?;
+        view_for(w, &id)
+    })
+    .await
+}
+
+/// Answers a promotion offer.
+#[server]
+pub async fn promotion(id: String, accept: bool) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    play(&id, |w| {
+        if accept {
+            w.accept_promotion(&id)?;
+        } else {
+            w.decline_promotion(&id)?;
+        }
+        view_for(w, &id)
+    })
+    .await
+}
+
+/// Steps away for good in old age: the story ends here.
+#[server]
+pub async fn retire(id: String) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    play(&id, |w| {
+        w.retire(&id)?;
+        view_for(w, &id)
+    })
+    .await
+}
+
+/// The heir steps in with the face the player gives them.
+#[server]
+pub async fn meet_heir(
+    id: String,
+    gender: String,
+    portrait: String,
+) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    play(&id, |w| {
+        w.meet_heir(&id, &gender, &portrait)?;
+        view_for(w, &id)
     })
     .await
 }
@@ -295,8 +397,8 @@ pub async fn join_game(id: String, form: JoinForm) -> Result<PlayerView, ServerF
     saves()?
         .write(&id, true, |w| {
             w.join_as(&id, &form.name, &form.nickname, &form.city, who)
-                .map(player_view)
-                .map_err(|e| e.to_string())
+                .map_err(|e| e.to_string())?;
+            view_for(w, &id).map_err(|e| e.to_string())
         })
         .await
         .map_err(ServerFnError::new)
@@ -320,7 +422,7 @@ pub async fn hustle(id: String, act: String) -> Result<PlayerView, ServerFnError
     let act = engine::Act::parse(&act).ok_or_else(|| ServerFnError::new("unknown action"))?;
     play(&id, |w| {
         w.act(&id, act)?;
-        Ok(player_view(w.player(&id).expect("acted")))
+        view_for(w, &id)
     })
     .await
 }
@@ -334,7 +436,7 @@ pub async fn decide(
     let id = auth::ssr::player_id(id).await?;
     play(&id, |w| {
         w.choose(&id, &situation, choice)?;
-        Ok(player_view(w.player(&id).expect("chose")))
+        view_for(w, &id)
     })
     .await
 }
@@ -351,7 +453,7 @@ pub async fn take_corner(
         engine::Approach::parse(&approach).ok_or_else(|| ServerFnError::new("unknown approach"))?;
     play(&id, |w| {
         w.take_corner(&id, &corner, approach)?;
-        Ok(player_view(w.player(&id).expect("took")))
+        view_for(w, &id)
     })
     .await
 }
@@ -368,7 +470,7 @@ pub async fn spend_money(
     let what = engine::Spend::parse(&what).ok_or_else(|| ServerFnError::new("unknown spend"))?;
     play(&id, |w| {
         w.spend(&id, what, &corner)?;
-        Ok(player_view(w.player(&id).expect("spent")))
+        view_for(w, &id)
     })
     .await
 }

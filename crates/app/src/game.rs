@@ -9,6 +9,7 @@ use crate::cutin::{Callout, Intro, LangPick, SituationStage};
 use crate::hood::CornerSheet;
 use crate::i18n::{self, Key, Lang, t};
 use crate::inspect::PlaceInspector;
+use crate::life::{LifeCards, LifePanel, Move, TimeButtons};
 use crate::lives::LivesMenu;
 use crate::map3d::{self, Hover, Map3D, MapMode, fx};
 use crate::modes::MapModes;
@@ -18,8 +19,9 @@ use crate::resbar::ResourceBar;
 use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar};
 use crate::sound::{self, SoundControl};
 use crate::{
-    JoinForm, Lives, Logo, PlayerView, WorldView, decide, end_week, get_me, get_world, hustle,
-    join_game, list_lives, recap, spend_money, take_corner,
+    JoinForm, Lives, Logo, PlayerView, WorldView, decide, end_week, fast_forward, get_me,
+    get_world, hustle, join_game, list_lives, meet_heir, promotion, recap, retire, spend_money,
+    take_corner,
 };
 
 /// Fills {city}, {power}, {boss} and {rival} from the player's city.
@@ -263,6 +265,9 @@ pub fn GameScreen() -> impl IntoView {
     let last_seq = StoredValue::new(None::<u64>);
     let celebrations = RwSignal::new(VecDeque::<Event>::new());
     let away = RwSignal::new(None::<Recap>);
+    let year = RwSignal::new(None::<engine::YearReport>);
+    let show_end = RwSignal::new(false);
+    let busy = RwSignal::new(false);
 
     let my_city = move || me.with_untracked(|m| m.as_ref().map(|m| m.player.city.clone()));
     let fill_here = Callback::new(move |text: String| {
@@ -323,6 +328,16 @@ pub fn GameScreen() -> impl IntoView {
             celebrations.update(|q| q.extend(fresh));
         }
         last_seq.set_value(Some(v.player.event_seq));
+        // A year printed since the last look: the special edition.
+        let read = me.with_untracked(|m| {
+            m.as_ref()
+                .map(|m| m.player.life.years.last().map_or(0, |y| y.tick))
+        });
+        if let (Some(read), Some(y)) = (read, v.player.life.years.last())
+            && y.tick > read
+        {
+            year.set(Some(y.clone()));
+        }
         me.set(Some(v));
     };
 
@@ -653,15 +668,41 @@ pub fn GameScreen() -> impl IntoView {
         });
     });
 
-    let on_week = Callback::new(move |_| {
-        let Some(id) = pid.get_untracked() else {
+    // Everything that moves the life on: a turn, a skip, a promotion, an heir, retirement.
+    let on_move = Callback::new(move |what: Move| {
+        let Some(id) = pid.get_untracked().filter(|_| !busy.get_untracked()) else {
             return;
         };
+        busy.set(true);
         voice.set_value("you");
         spawn_local(async move {
-            match end_week(id).await {
+            let skipping = what == Move::Skip;
+            let answer = match what {
+                Move::Turn => end_week(id).await,
+                Move::Skip => fast_forward(id).await,
+                Move::Promote => promotion(id, true).await,
+                Move::Stay => promotion(id, false).await,
+                Move::Retire => retire(id).await,
+                Move::Heir(gender, portrait) => meet_heir(id, gender, portrait).await,
+            };
+            busy.set(false);
+            match answer {
                 Ok(v) => {
+                    let skipped = v
+                        .player
+                        .life
+                        .skip
+                        .clone()
+                        .filter(|s| skipping && s.turns > 0);
+                    let old = v.player.life.stage == engine::Stage::LastChapter;
                     apply(v);
+                    if let Some(s) = skipped {
+                        show(
+                            i18n::skipped(lang.get_untracked(), &s, old),
+                            Tone::Plain,
+                            "you",
+                        );
+                    }
                     ticks.update(|t| *t += 1);
                 }
                 Err(e) => fail(e),
@@ -758,7 +799,7 @@ pub fn GameScreen() -> impl IntoView {
             <WorldCard country lang/>
             {move || ready.get().then(|| if joined.get() {
                 view! {
-                    <FilePanel me world lang on_enter on_week/>
+                    <FilePanel me world lang fill=fill_here on_enter busy on_move show_end/>
                     <div class="rightcol">
                         <JobsPanel me lang/>
                         <LedgerPanel me world lang/>
@@ -768,8 +809,8 @@ pub fn GameScreen() -> impl IntoView {
                     <MapModes mode me dive lang before has_before/>
                     <PlaceInspector target=inspect world me lang on_enter/>
                     {move || situation.get().map(|s| {
-                        let cash = me.with_untracked(|m| m.as_ref().map_or(0, |m| m.player.cash));
-                        view! { <SituationStage s cash fill=fill_here lang on_choose/> }
+                        let (cash, doors) = me.with_untracked(|m| m.as_ref().map_or((0, Vec::new()), |m| (m.player.cash, m.doors.clone())));
+                        view! { <SituationStage s cash doors fill=fill_here lang on_choose/> }
                     })}
                 }.into_any()
             } else if intro_done.get() && auth.get().needs_sign_in() {
@@ -786,6 +827,7 @@ pub fn GameScreen() -> impl IntoView {
                 view! { <LangPick suggested=browser_lang() on_pick/> }.into_any()
             })}
             <RecapCard recap=away lang fill=fill_here weekly on_paper=Callback::new(move |_| paper.set(true))/>
+            {move || (ready.get() && joined.get()).then(|| view! { <LifeCards me lang fill=fill_here year show_end show_lives busy on_move/> })}
             <Celebration queue=celebrations lang/>
             <HoverCard hover world me lang/>
             <DiveBar dive place world lang/>
@@ -1112,41 +1154,13 @@ fn FilePanel(
     me: RwSignal<Option<PlayerView>>,
     world: Signal<Option<WorldView>>,
     lang: RwSignal<Lang>,
+    fill: Callback<String, String>,
     on_enter: Callback<String>,
-    on_week: Callback<()>,
+    busy: RwSignal<bool>,
+    on_move: Callback<Move>,
+    show_end: RwSignal<bool>,
 ) -> impl IntoView {
     let tx = move |k: Key| move || t(lang.get(), k);
-    // Ending the week: the world plays out the rest of it and the energy comes back.
-    let sleep = move || {
-        let l = lang.get();
-        let (left, first) = me.with(|m| {
-            m.as_ref()
-                .map_or((0, true), |m| (m.player.hustle, m.first_night))
-        });
-        if first {
-            return None;
-        }
-        let note = if left == 0 {
-            l.of(
-                "Out of energy. End the week: the others make their moves, then you start fresh.",
-                "Plus d'énergie. Finis la semaine : les autres jouent leur coup, puis tu repars à fond.",
-            )
-            .to_string()
-        } else {
-            l.of(
-                "{n} energy left this week. Ending it now lets the world move.",
-                "Encore {n} d'énergie cette semaine. La finir maintenant fait bouger le monde.",
-            )
-            .replace("{n}", &left.to_string())
-        };
-        let urgent = left == 0;
-        Some(view! {
-            <div class="sleep" class:urgent=urgent>
-                <button type="button" on:click=move |_| on_week.run(())>{l.of("End the week", "Finir la semaine")}</button>
-                <small>{note}</small>
-            </div>
-        })
-    };
     let get = move |f: fn(&PlayerView) -> i64| {
         Signal::derive(move || me.with(|m| m.as_ref().map_or(0, f)))
     };
@@ -1197,6 +1211,7 @@ fn FilePanel(
                     </button>
                 })
             })}
+            <LifePanel me lang fill/>
             <RepBar me lang/>
             {move || {
                 let l = lang.get();
@@ -1204,7 +1219,7 @@ fn FilePanel(
                     m.as_ref()
                         .map(|m| (l.pick(&m.player.goal()).to_string(), m.player.city.clone()))
                 })?;
-                let text = world.with(|w| fill(&text, l, w.as_ref(), &city));
+                let text = world.with(|w| crate::game::fill(&text, l, w.as_ref(), &city));
                 Some(view! {
                     <p class="goal"><span>{l.of("Next", "Prochaine étape")}</span>{text}</p>
                 })
@@ -1219,7 +1234,7 @@ fn FilePanel(
                 };
                 let text = world.with(|w| {
                     let n = threat.due.saturating_sub(w.as_ref().map_or(0, |w| w.tick)).max(1);
-                    fill(t(l, key), l, w.as_ref(), &city).replace("{n}", &n.to_string())
+                    crate::game::fill(t(l, key), l, w.as_ref(), &city).replace("{n}", &n.to_string())
                 });
                 Some(view! { <p class="threat"><b>"!"</b>{text}</p> })
             }}
@@ -1232,7 +1247,7 @@ fn FilePanel(
                     }}
                 </div>
             </div>
-            {sleep}
+            <TimeButtons me lang busy on_move show_end/>
             <h3>{tx(Key::Crew)}</h3>
             <Show when=move || crew.with(|c| !c.is_empty()) fallback=move || view! { <p class="empty">{tx(Key::NoCrew)}</p> }>
                 <ul class="crew">

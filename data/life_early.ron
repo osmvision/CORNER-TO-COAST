@@ -457,7 +457,7 @@
         speaker: Some("mom"),
         weight: 15,
         stages: [CornerKid, Crew],
-        at_most: [(Health, 30)],
+        at_most: [(Health, 45)],
         title: (en: "County General", fr: "L'hôpital du comté"),
         body: (
             en: "You wake under fluorescent lights with eleven stitches and a drip in your arm. Your mother is asleep in the plastic chair, still in her work smock, holding your hand like you're six. When she wakes, she doesn't yell. That's worse.",
@@ -1575,7 +1575,7 @@
         speaker: Some("pops"),
         weight: 12,
         stages: [Crew, Boss],
-        at_least: [(Heat, 60)],
+        at_least: [(Heat, 45)],
         arc: Some(("the_case", 0)),
         title: (en: "The Gang Unit", fr: "La brigade des gangs"),
         body: (
@@ -1751,7 +1751,7 @@
         weight: 10,
         stages: [Crew],
         min_year: Some(1982),
-        at_least: [(Heat, 70)],
+        at_least: [(Heat, 55)],
         title: (en: "Booked", fr: "Au poste"),
         body: (
             en: "Fingerprints, a mugshot, belt and laces in a paper envelope. Seventy-two hours in a holding cell that smells of bleach. A detective drops a folder on the table: your corners, your crew, your photo with a circle round it. \"Help me, and you sleep in your own bed tonight.\"",

@@ -268,6 +268,13 @@ pub fn summary_of(w: &World, owner: &str, slot: u8) -> Option<SaveSummary> {
         corners: p.corners,
         cash: p.cash,
         respect: p.respect,
+        age: p.life.age,
+        ending: p
+            .life
+            .ending
+            .as_deref()
+            .and_then(engine::ending)
+            .map(|e| p.says(&e.title)),
         saved_at: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs()),

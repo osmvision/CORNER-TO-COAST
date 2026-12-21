@@ -4625,7 +4625,7 @@ button.back-ink {
 
 @media (max-width: 760px) {
   .game:has(.resbar) .file {
-    top: 112px;
+    top: 134px;
   }
 
   .resbar {
@@ -4663,7 +4663,7 @@ button.back-ink {
 
 @media (max-width: 760px) {
   .game:has(.resbar) .divebar {
-    top: 118px;
+    top: 140px;
   }
 }
 
@@ -4800,5 +4800,293 @@ button.back-ink {
       background: var(--red);
       border-color: var(--red);
     }
+  }
+}
+
+/* Growing up: the life box in the player's file, and the big cards a life brings. */
+.lifebox {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.life-age {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0;
+
+  b {
+    font: 900 1.15rem/1.1 var(--display);
+  }
+
+  span,
+  em {
+    font: 700 0.72rem/1.3 var(--label);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+}
+
+.gauges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gauge {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 4px;
+  align-items: baseline;
+  font: 700 0.72rem/1.2 var(--label);
+
+  b {
+    font-variant-numeric: tabular-nums;
+  }
+
+  &.low {
+    color: var(--red-text);
+  }
+}
+
+.gauge-bar {
+  grid-column: 1 / -1;
+  height: 7px;
+  border: 1.5px solid var(--ink);
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+    transition: width 500ms var(--ease-out);
+  }
+
+  .low & i,
+  .gauge-heart & i {
+    background: var(--red);
+  }
+}
+
+.life-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &:empty {
+    display: none;
+  }
+
+  li {
+    padding: 3px 7px;
+    font: 700 0.7rem/1.2 var(--label);
+    color: var(--paper);
+    background: var(--ink);
+  }
+
+  .kid {
+    color: var(--ink);
+    background: transparent;
+    border: 1.5px solid var(--ink);
+  }
+}
+
+.sleep .retire.asking {
+  color: var(--paper);
+  background: var(--red);
+}
+
+.life-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: var(--gap);
+  background: rgba(18, 17, 16, 0.78);
+  animation: fade 250ms var(--ease-out);
+}
+
+.life-card {
+  display: grid;
+  gap: 10px;
+  width: min(560px, 100%);
+  padding: 18px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-top: 6px double var(--ink);
+  animation: rise 360ms var(--snap) both;
+
+  p,
+  ul,
+  ol,
+  dl {
+    margin: 0;
+  }
+
+  h2 {
+    margin: 0;
+    font: 900 1.9rem/1.05 var(--display);
+    text-wrap: balance;
+  }
+
+  h3 {
+    margin: 6px 0 0;
+    font: 900 1.1rem/1.1 var(--display);
+  }
+
+  .masthead {
+    padding-bottom: 6px;
+    font: 400 1.5rem/1 "UnifrakturMaguntia", serif;
+    text-align: center;
+    border-bottom: 1.5px solid var(--ink);
+  }
+
+  .kicker {
+    font: 700 0.8rem/1.35 var(--label);
+    color: var(--red-text);
+  }
+
+  &.mourning {
+    border: 9px solid var(--ink);
+  }
+
+  &.ending h2 {
+    font-size: 2.3rem;
+  }
+}
+
+.year-news,
+.epilogue,
+.lineage,
+.heir-gets {
+  display: grid;
+  gap: 6px;
+  padding-left: 1.2em;
+  line-height: 1.45;
+}
+
+.year-sums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: solid var(--ink);
+  border-width: 1.5px 0;
+
+  div {
+    padding: 8px 4px;
+    text-align: center;
+  }
+
+  dt {
+    font: 700 0.7rem/1.2 var(--label);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font: 900 1.15rem/1.1 var(--display);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.life-choices {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.life-choices button,
+.heir-genders button {
+  min-height: 46px;
+  font: 800 0.85rem/1.15 var(--label);
+  color: var(--ink);
+  background: transparent;
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+
+  &.go,
+  &[aria-pressed="true"] {
+    color: var(--paper);
+    background: var(--ink);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+  }
+}
+
+.heir-genders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.heir-faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(62px, 1fr));
+  gap: 6px;
+}
+
+.heir-face {
+  height: 74px;
+  padding: 0;
+  background: var(--paper-shade);
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  &[aria-pressed="true"] {
+    outline: 3px solid var(--red);
+    outline-offset: 1px;
+  }
+}
+
+/* Only the main button is loud; skipping and retiring stay quiet beside it. */
+.file .sleep.urgent .skip-time,
+.file .sleep .retire:not(.asking) {
+  color: var(--ink);
+  background: transparent;
+}
+
+@media (max-width: 760px) {
+  .file .lifebox {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .life-card {
+    padding: 14px;
+  }
+}
+
+.life-card .goal {
+  padding: 8px 10px;
+  background: var(--paper-shade);
+  border-left: 3px solid var(--red);
+
+  span {
+    display: block;
+    margin-bottom: 2px;
+    font: 700 0.72rem/1.3 var(--label);
+    color: var(--red-text);
+  }
+}
+
+/* The phone's masthead is two rows plus the resources: everything under it starts below. */
+@media (max-width: 760px) {
+  .game:has(.resbar) {
+    --top: 134px;
   }
 }

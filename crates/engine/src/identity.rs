@@ -102,6 +102,26 @@ impl Identity {
     }
 }
 
+impl crate::World {
+    /// The heir steps in with the gender and face the player gives them; closes the handover card.
+    pub fn meet_heir(
+        &mut self,
+        id: &str,
+        gender: &str,
+        portrait: &str,
+    ) -> Result<(), crate::GameError> {
+        let who = Identity::parse(gender, portrait, "block", "cool")
+            .ok_or(crate::GameError::ChoiceClosed)?;
+        let p = self.player_mut(id)?;
+        if !p.life.succession.as_ref().is_some_and(|s| s.took_over) {
+            return Err(crate::GameError::ChoiceClosed);
+        }
+        p.identity.gender = who.gender;
+        p.identity.portrait = who.portrait;
+        self.clear_succession(id)
+    }
+}
+
 /// Resolves gendered markers: `[m|f]` or `[m|f|n]`.
 ///
 /// Without an explicit third form, non-binary players get an inclusive form built from the

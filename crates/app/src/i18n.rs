@@ -267,8 +267,8 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
         ),
         JoinTitle => l.of("January 1980. Pick your corner.", "Janvier 1980. Choisis ton coin."),
         JoinBody => l.of(
-            "You're nineteen, with forty dollars and a borrowed jacket. Pick the city where it starts.",
-            "Tu as dix-neuf ans, quarante dollars et une veste empruntée. Choisis la ville où tout commence.",
+            "You're sixteen, with forty dollars and a borrowed jacket. Pick the city where it starts.",
+            "Tu as seize ans, quarante dollars et une veste empruntée. Choisis la ville où tout commence.",
         ),
         JoinCity => l.of("City", "Ville"),
         JoinPickOnMap => l.of("Pick on the map, or choose here", "Clique sur la carte, ou choisis ici"),
@@ -457,6 +457,38 @@ pub fn trait_name(lang: Lang, t: Trait) -> &'static str {
 }
 
 pub fn error(lang: Lang, message: &str) -> &'static str {
+    // The life campaign's refusals.
+    for (name, en, fr) in [
+        (
+            "ChoiceClosed",
+            "That door is closed to you.",
+            "Cette porte t'est fermée.",
+        ),
+        (
+            "InPrison",
+            "Not from inside. Let the weeks pass.",
+            "Pas depuis la prison. Laisse passer les semaines.",
+        ),
+        (
+            "TooHurt",
+            "You can barely stand. Lie low and heal first.",
+            "Tu tiens à peine debout. Fais-toi oublier et soigne-toi d'abord.",
+        ),
+        (
+            "AnswerFirst",
+            "They're at your door. Answer them first.",
+            "Ils sont à ta porte. Réponds-leur d'abord.",
+        ),
+        (
+            "CampaignOver",
+            "This life is over. Read its last page, or start another.",
+            "Cette vie est terminée. Lis sa dernière page, ou commences-en une autre.",
+        ),
+    ] {
+        if message.contains(name) {
+            return lang.of(en, fr);
+        }
+    }
     let key = if message.contains("NoHustle") {
         Key::ErrNoHustle
     } else if message.contains("FirstNightFirst") {
@@ -539,6 +571,35 @@ pub fn month_year(lang: Lang, month: u32, year: i32) -> String {
         Lang::En => format!("{} {year}", MONTHS_EN[mo]),
         Lang::Fr => format!("{} {year}", MONTHS_FR[mo]),
     }
+}
+
+/// What a fast-forward passed over, in one line.
+pub fn skipped(lang: Lang, s: &engine::Skip, years: bool) -> String {
+    let signed = |n: i64| {
+        if n > 0 {
+            format!("+{n}")
+        } else {
+            n.to_string()
+        }
+    };
+    let time = match (years, s.turns) {
+        (false, 1) => lang.of("1 week", "1 semaine").to_string(),
+        (true, 1) => lang.of("1 year", "1 an").to_string(),
+        (false, n) => format!("{n} {}", lang.of("weeks", "semaines")),
+        (true, n) => format!("{n} {}", lang.of("years", "ans")),
+    };
+    let cash = if s.cash > 0 {
+        format!("+{}", money(s.cash))
+    } else {
+        money(s.cash)
+    };
+    format!(
+        "{time} : {cash}, {} {}, {} {}.",
+        lang.of("heat", "pression"),
+        signed(s.heat),
+        lang.of("respect", "respect"),
+        signed(s.respect)
+    )
 }
 
 pub fn era(lang: Lang, era: Era) -> &'static str {
