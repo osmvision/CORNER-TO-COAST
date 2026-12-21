@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use engine::{Event, EventKind, Job, Recap, ShiftPreview, Text, titles};
+use engine::{Event, EventKind, Job, Recap, Text, titles};
 use leptos::prelude::*;
 
 use crate::i18n::{self, Key, Lang, t};
@@ -85,36 +85,6 @@ pub fn JobsPanel(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> impl
                 </ul>
             </Show>
         </section>
-    }
-}
-
-#[component]
-pub fn ShiftCard(
-    preview: RwSignal<Option<ShiftPreview>>,
-    lang: RwSignal<Lang>,
-    on_claim: Callback<()>,
-) -> impl IntoView {
-    move || {
-        let p = preview.get()?;
-        let today = p.streak.clamp(1, 7);
-        let stamps = (1..=7u32)
-            .map(|d| view! { <i class:on={d < today || (!p.ready && d == today)} class:today={d == today && p.ready}>{d}</i> })
-            .collect_view();
-        Some(view! {
-            <div class="shift">
-                <div class="punch" title=move || t(lang.get(), Key::Streak)>{stamps}</div>
-                {if p.ready {
-                    view! {
-                        <button class="clock" on:click=move |_| on_claim.run(())>
-                            <b>{move || t(lang.get(), Key::ClockIn)}</b>
-                            <span>{move || format!("{} · {}", tr(lang.get(), Key::ShiftDay, &[("n", today.to_string())]), i18n::money(p.cash))}</span>
-                        </button>
-                    }.into_any()
-                } else {
-                    view! { <p>{move || tr(lang.get(), Key::ShiftDone, &[("n", (p.streak + 1).min(7).to_string())])}</p> }.into_any()
-                }}
-            </div>
-        })
     }
 }
 
