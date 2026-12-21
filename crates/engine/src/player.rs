@@ -299,6 +299,8 @@ pub enum ThreatKind {
 /// The scenes a due threat turns into: the player answers them, nothing lands while they are away.
 pub const RAID_DOOR: &str = "raid_door";
 pub const RIVALS_DOOR: &str = "rivals_door";
+/// The opening, played before the first week.
+pub const FIRST_NIGHT: [&str; 3] = ["stash", "crew", "brody"];
 
 /// A loss announced ahead. On `due`, if the danger still stands, it waits as a scene to answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -373,6 +375,8 @@ pub enum GameError {
     NoPromotion,
     /// Years pass one per turn only in the last chapter.
     NotLastChapter,
+    /// A raid or the rivals are at the door: answer that scene first.
+    AnswerFirst,
 }
 
 /// Player ids come from the browser: 8 to 64 letters, digits or dashes.
@@ -505,14 +509,17 @@ impl Player {
         }
     }
 
-    /// The First Night scenes (weight 0 in the old catalog) must be answered before anything else.
+    /// The opening scenes must be answered before anything else. Other cards reached by `next`
+    /// also have weight 0, so this goes by name.
     pub fn in_first_night(&self) -> bool {
-        self.situation.as_deref().is_some_and(|id| {
-            situations()
-                .iter()
-                .find(|s| s.id == id)
-                .is_some_and(|s| s.weight == 0)
-        })
+        self.situation
+            .as_deref()
+            .is_some_and(|id| FIRST_NIGHT.contains(&id))
+    }
+
+    /// A raid or the rivals are at the door: nothing else moves until the player answers.
+    pub fn threat_at_door(&self) -> bool {
+        matches!(self.situation.as_deref(), Some(RAID_DOOR | RIVALS_DOOR))
     }
 
     fn has(&self, t: Trait) -> bool {
@@ -647,7 +654,13 @@ impl Player {
                 _ => self.flags.push(f.clone()),
             }
         }
-        self.flags.push(format!("seen:{}", s.id));
+        if s.repeatable {
+            self.life.answered.insert(s.id.clone(), tick);
+        }
+        let seen = format!("seen:{}", s.id);
+        if !self.flags.contains(&seen) {
+            self.flags.push(seen);
+        }
         if crate::life::life_events().iter().any(|l| l.id == s.id) {
             self.headline(if s.arc.is_some() { 3 } else { 2 }, result.clone());
         }

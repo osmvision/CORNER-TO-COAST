@@ -44,6 +44,8 @@ pub const OLDEST: u8 = 90;
 pub const FALLBACK_ENDING: &str = "end_of_the_line";
 /// Used when no early ending in data/endings.ron fits.
 pub const FALLBACK_EARLY_ENDING: &str = "cut_short";
+/// A repeatable card stays out of the draw this many weeks after it was answered.
+pub const COOLDOWN_WEEKS: u64 = 8;
 /// Robin is 12 in 1980.
 const ROBIN_BORN: i32 = 1968;
 /// Family keeps its Bond across a succession.
@@ -123,6 +125,8 @@ pub struct Life {
     pub succession: Option<Succession>,
     /// What the last fast-forward skipped.
     pub skip: Option<Skip>,
+    /// When each repeatable card was last answered, for its cooldown.
+    pub answered: BTreeMap<String, u64>,
 }
 
 impl Default for Life {
@@ -154,6 +158,7 @@ impl Default for Life {
             headlines: Vec::new(),
             succession: None,
             skip: None,
+            answered: BTreeMap::new(),
         }
     }
 }
@@ -597,42 +602,46 @@ impl Player {
             && s.choices.iter().any(|c| self.choice_allowed(c))
     }
 
-    /// The weekly draw: a weighted bag of every open storylet, arc beats counting triple.
+    /// The weekly draw, in three tiers so the story is never starved by filler: an arc beat that
+    /// is ready (the heaviest first, so writers order beats by weight), then any other one-time
+    /// life storylet, then everything else. The last two are weighted bags.
     /// In the last chapter only life storylets are drawn; under a regent, none.
     pub(crate) fn draw_storylet(&self, tick: u64, rng: &mut Rng) -> Option<String> {
         if self.life.regent.is_some() {
             return None;
         }
-        let old: &[Situation] = if self.life.stage == Stage::LastChapter {
-            &[]
-        } else {
-            situations()
+        let rested = |id: &str| {
+            let last = self.life.answered.get(id);
+            last.is_none_or(|t| tick >= t + COOLDOWN_WEEKS * TICKS_PER_WEEK)
         };
-        let eligible: Vec<(&Situation, u32)> = old
+        let open = |s: &&Situation| s.weight > 0 && rested(&s.id) && self.storylet_open(s, tick);
+        let life: Vec<&Situation> = life_events().iter().filter(open).collect();
+        // Reversed because `max_by_key` keeps the last of equals; the first listed should win.
+        let beat = life
             .iter()
-            .chain(life_events())
-            .filter(|s| s.weight > 0 && self.storylet_open(s, tick))
-            .map(|s| {
-                (
-                    s,
-                    if s.arc.is_some() {
-                        s.weight * 3
-                    } else {
-                        s.weight
-                    },
-                )
-            })
-            .collect();
-        let total: u32 = eligible.iter().map(|(_, w)| w).sum();
+            .rev()
+            .filter(|s| s.arc.is_some())
+            .max_by_key(|s| s.weight);
+        if let Some(s) = beat {
+            return Some(s.id.clone());
+        }
+        let (mut bag, filler): (Vec<_>, Vec<_>) = life.into_iter().partition(|s| !s.repeatable);
+        if bag.is_empty() {
+            bag = filler;
+            if self.life.stage != Stage::LastChapter {
+                bag.extend(situations().iter().filter(open));
+            }
+        }
+        let total: u32 = bag.iter().map(|s| s.weight).sum();
         if total == 0 {
             return None;
         }
         let mut roll = rng.range(1, total as i64) as u32;
-        for (s, w) in eligible {
-            if roll <= w {
+        for s in bag {
+            if roll <= s.weight {
                 return Some(s.id.clone());
             }
-            roll -= w;
+            roll -= s.weight;
         }
         None
     }
@@ -643,6 +652,8 @@ impl Player {
             Some(GameError::CampaignOver)
         } else if self.in_prison() {
             Some(GameError::InPrison)
+        } else if self.threat_at_door() {
+            Some(GameError::AnswerFirst)
         } else {
             None
         }
@@ -1444,6 +1455,9 @@ impl World {
         if p.life.stage != Stage::LastChapter {
             return Err(GameError::NotLastChapter);
         }
+        if p.threat_at_door() {
+            return Err(GameError::AnswerFirst);
+        }
         self.play_year(id)?;
         let tick = self.tick;
         let p = self.player_mut(id)?;
@@ -2207,47 +2221,171 @@ mod tests {
         assert!(!pl.has_flag("married"));
     }
 
-    /// Whole lives, played with careless choices over whatever content is in data/.
+    /// Tallies from one simulated life.
+    #[derive(Default)]
+    struct Tally {
+        cards: u32,
+        seen: std::collections::BTreeSet<String>,
+        turns: u32,
+        weeks: u64,
+        years: i32,
+        generation: u32,
+        ending: String,
+        stage: Option<Stage>,
+        broke: std::collections::BTreeSet<String>,
+    }
+
+    /// Plays one life from the First Night to its ending, with random open choices and actions.
+    fn careless_life(seed: u64) -> Tally {
+        let mut w = crate::starting_world(seed).unwrap();
+        let city = w.cities[0].id.clone();
+        w.join(ID, "Rosa Vance", "", &city).unwrap();
+        let mut rng = Rng::for_tick(seed, 99);
+        let mut t = Tally::default();
+        while !p(&w).campaign_over() {
+            t.turns += 1;
+            assert!(t.turns < 3_000, "seed {seed} never ends");
+            let mut chain = 0;
+            while let Some(id) = p(&w).situation.clone() {
+                chain += 1;
+                assert!(chain < 20, "seed {seed}: {id} loops");
+                let s = situation(&id).unwrap_or_else(|| panic!("no storylet {id}"));
+                let pl = p(&w);
+                assert!(
+                    s.choices.iter().any(|c| pl.choice_allowed(c)),
+                    "seed {seed}: every choice of {id} is closed"
+                );
+                let open = pl.open_choices(s);
+                let can: Vec<usize> = (0..open.len())
+                    .filter(|i| open[*i] && s.choices[*i].cost <= pl.cash)
+                    .collect();
+                t.cards += 1;
+                t.seen.insert(id.clone());
+                if can.is_empty() {
+                    // Never a dead end, but nothing affordable: remember it, and find the money.
+                    t.broke.insert(id);
+                    pm(&mut w).cash += 10_000;
+                    continue;
+                }
+                let i = can[rng.range(0, can.len() as i64 - 1) as usize];
+                w.choose(ID, &id, i).unwrap();
+            }
+            if p(&w).campaign_over() {
+                break;
+            }
+            if p(&w).life.promotion.is_some() {
+                if rng.range(1, 4) == 1 {
+                    w.decline_promotion(ID).unwrap();
+                } else {
+                    w.accept_promotion(ID).unwrap();
+                }
+            }
+            w.clear_succession(ID).unwrap();
+            // A third of the lives are reckless, a third random, a third play to win.
+            for _ in 0..3 {
+                let hot = p(&w).heat > 50;
+                let act = match seed % 3 {
+                    0 => [crate::Act::TakeCorner, crate::Act::Dice][rng.range(0, 1) as usize],
+                    1 => crate::Act::ALL[rng.range(0, 4) as usize],
+                    _ if hot => crate::Act::LayLow,
+                    _ if p(&w).crew.len() < 4 => crate::Act::Recruit,
+                    _ => crate::Act::TakeCorner,
+                };
+                let _ = w.act(ID, act);
+            }
+            if p(&w).life.stage != Stage::LastChapter {
+                t.stage = t.stage.max(Some(p(&w).life.stage));
+            }
+            // Half the lives skip ahead, half play every turn.
+            if seed.is_multiple_of(2) {
+                w.end_week(ID).unwrap();
+            } else {
+                assert!(w.fast_forward(ID, 4).unwrap() > 0, "seed {seed} stuck");
+            }
+        }
+        let pl = p(&w);
+        t.weeks = w.tick / TICKS_PER_WEEK;
+        t.years = date_at(w.tick).year;
+        t.generation = pl.life.generation;
+        t.ending = pl.life.ending.clone().unwrap();
+        assert!(ending(&t.ending).is_some(), "unknown ending {}", t.ending);
+        t
+    }
+
+    /// Whole lives over the real data: no panic, no dead-end card, always an ending.
+    /// `cargo test -p engine whole_lives -- --nocapture` prints the tallies.
     #[test]
     fn whole_lives_play_through_to_an_ending() {
-        for seed in 0..6u64 {
+        const SEEDS: u64 = 24;
+        let lives: Vec<Tally> = std::thread::scope(|sc| {
+            let runs: Vec<_> = (0..SEEDS)
+                .map(|s| sc.spawn(move || careless_life(s)))
+                .collect();
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        let mut all = std::collections::BTreeSet::new();
+        for (seed, t) in lives.iter().enumerate() {
+            println!(
+                "life {seed:>2}: {} cards ({} different), {} turns, {} weeks, ended {} as {} (gen {}, {:?}), unaffordable {:?}",
+                t.cards,
+                t.seen.len(),
+                t.turns,
+                t.weeks,
+                t.years,
+                t.ending,
+                t.generation,
+                t.stage,
+                t.broke
+            );
+            all.extend(t.seen.iter().cloned());
+        }
+        let never: Vec<&str> = life_events()
+            .iter()
+            .map(|s| s.id.as_str())
+            .filter(|id| !all.contains(*id))
+            .collect();
+        println!(
+            "{} of {} life storylets seen; never: {never:?}",
+            life_events().len() - never.len(),
+            life_events().len()
+        );
+    }
+
+    #[test]
+    fn childhood_opens_with_dutch_and_fits_its_cards_in_ten_weeks() {
+        let real = life_events().iter().any(|s| s.id == "s16_morning");
+        assert!(real, "the early life is written");
+        for seed in 0..12u64 {
             let mut w = crate::starting_world(seed).unwrap();
             let city = w.cities[0].id.clone();
             w.join(ID, "Rosa Vance", "", &city).unwrap();
-            let mut rng = Rng::for_tick(seed, 99);
-            let mut turns = 0u32;
-            while !p(&w).campaign_over() {
-                turns += 1;
-                assert!(turns < 6_000, "seed {seed} never ends");
-                while let Some(id) = p(&w).situation.clone() {
-                    let s = situation(&id).unwrap_or_else(|| panic!("no storylet {id}"));
-                    let pl = p(&w);
-                    let open: Vec<usize> = pl
-                        .open_choices(s)
-                        .iter()
-                        .enumerate()
-                        .filter(|(i, o)| **o && s.choices[*i].cost <= pl.cash)
-                        .map(|(i, _)| i)
-                        .collect();
-                    if open.is_empty() {
-                        pm(&mut w).cash += 5_000;
-                        continue;
-                    }
-                    let i = open[rng.range(0, open.len() as i64 - 1) as usize];
-                    w.choose(ID, &id, i).unwrap();
-                }
-                if p(&w).campaign_over() {
-                    break;
-                }
-                if p(&w).life.promotion.is_some() {
-                    w.accept_promotion(ID).unwrap();
-                }
-                w.clear_succession(ID).unwrap();
-                w.fast_forward(ID, 4).unwrap();
+            for id in crate::FIRST_NIGHT {
+                assert!(p(&w).in_first_night());
+                w.choose(ID, id, 0).unwrap();
             }
-            let pl = p(&w);
-            assert!(ending(pl.life.ending.as_deref().unwrap()).is_some());
-            assert_eq!(pl.life.stage, Stage::LastChapter);
+            let mut seen = Vec::new();
+            while p(&w).life.stage == Stage::Childhood {
+                w.end_week(ID).unwrap();
+                while let Some(id) = p(&w).situation.clone() {
+                    // A follow-up reached by `next` is not the First Night.
+                    assert!(!p(&w).in_first_night(), "{id}");
+                    let open = p(&w).open_choices(situation(&id).unwrap());
+                    let cash = p(&w).cash;
+                    pm(&mut w).cash = 1_000;
+                    w.choose(ID, &id, open.iter().position(|o| *o).unwrap())
+                        .unwrap();
+                    pm(&mut w).cash = cash;
+                    seen.push(id);
+                }
+            }
+            assert_eq!(seen[0], "s16_morning", "seed {seed}");
+            for beat in ["s16_rent", "s16_sneakers", "s16_window", "s16_bell"] {
+                assert!(seen.iter().any(|s| s == beat), "seed {seed}: no {beat}");
+            }
+            assert!(
+                seen.iter().filter(|s| s.starts_with("s16_")).count() >= 7,
+                "seed {seed}: {seen:?}"
+            );
         }
     }
 
