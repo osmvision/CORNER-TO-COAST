@@ -365,7 +365,7 @@
     ),
     (
         id: "bo_odellfuneral",
-        speaker: Some("marcus"),
+        speaker: Some("junie"),
         weight: 20,
         stages: [Boss, Kingpin],
         min_year: Some(1987),

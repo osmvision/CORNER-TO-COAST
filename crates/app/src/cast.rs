@@ -110,7 +110,7 @@ pub const CAST: &[Member] = &[
         "mom",
         ("Your mother", "Ta mère"),
         ("Knows more than she says", "En sait plus qu'elle n'en dit"),
-        false,
+        true,
     ),
     m(
         "robin",
@@ -119,13 +119,13 @@ pub const CAST: &[Member] = &[
             "Your family. Watches everything.",
             "Ta famille. Observe tout.",
         ),
-        false,
+        true,
     ),
     m(
         "grace",
         ("Grace Kim", "Grace Kim"),
         ("Keeps Mr. Kim's books", "Tient les comptes de M. Kim"),
-        false,
+        true,
     ),
     m(
         "sol",
@@ -134,19 +134,19 @@ pub const CAST: &[Member] = &[
             "Fixes engines at the cab stand",
             "Répare les moteurs à la station de taxis",
         ),
-        false,
+        true,
     ),
     m(
         "marcus",
         ("Marcus \u{201c}Rail\u{201d} Odell", "Marcus « Rail » Odell"),
         ("Runs the Rail Yards", "Tient les Voies ferrées"),
-        false,
+        true,
     ),
     m(
         "junie",
         ("Junie Odell", "Junie Odell"),
         ("The Odell name, next in line", "La relève des Odell"),
-        false,
+        true,
     ),
     m(
         "shaw",
@@ -155,7 +155,7 @@ pub const CAST: &[Member] = &[
             "Kept the books for The Table",
             "Tenait les comptes de la Table",
         ),
-        false,
+        true,
     ),
     m(
         "marsh",
@@ -164,7 +164,7 @@ pub const CAST: &[Member] = &[
             "City hall. Always campaigning.",
             "La mairie. Toujours en campagne.",
         ),
-        false,
+        true,
     ),
     m(
         "you",
