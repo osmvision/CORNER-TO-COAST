@@ -346,7 +346,7 @@ fn YearCard(
 /// One line for how a life ended.
 fn fall_line(l: Lang, f: &Forebear) -> String {
     match &f.end {
-        Fall::Death(_) => l.of("died in {y}", "mort en {y}"),
+        Fall::Death(_) => l.of("died in {y}", "décès en {y}"),
         Fall::Sentence(_) => l.of("locked up in {y}", "en prison depuis {y}"),
         Fall::Retired => l.of("retired in {y}", "à la retraite en {y}"),
     }
@@ -415,15 +415,21 @@ fn HeirCard(
                 ),
                 HeirKind::Protege => l.of(
                     "{heir} stood by you. That counts as family here.",
-                    "{heir} est resté à tes côtés. Ici, ça vaut la famille.",
+                    "{heir} a toujours tenu bon à tes côtés. Ici, ça vaut la famille.",
                 ),
                 HeirKind::YoungChild => l.of(
                     "{heir} was too young. {regent} held the block until {heir} turned {n}.",
                     "{heir} était trop jeune. {regent} a tenu le quartier jusqu'à ses {n} ans.",
                 ),
             };
+            let regent = match s.regent.as_deref() {
+                // The engine's word for a regent when no crew is left.
+                Some("your mother") => l.of("Your mother", "Ta mère"),
+                Some(name) => name,
+                None => "Pops",
+            };
             who.replace("{heir}", &s.heir)
-                .replace("{regent}", s.regent.as_deref().unwrap_or("Pops"))
+                .replace("{regent}", regent)
                 .replace("{n}", &s.age.to_string())
         };
         let f = s.forebear.clone();
@@ -463,7 +469,7 @@ fn HeirCard(
                     <div class="life-choices">
                         <button class="go" disabled=move || busy.get()
                             on:click=move |_| on_move.run(Move::Heir(gender.get_untracked().into(), portrait.get_untracked().into()))>
-                            {move || lang.get().of("Play as {heir}", "Jouer {heir}").replace("{heir}", &heir.get_value())}
+                            {move || lang.get().of("Play as {heir}", "Incarner {heir}").replace("{heir}", &heir.get_value())}
                         </button>
                     </div>
                 </section>
