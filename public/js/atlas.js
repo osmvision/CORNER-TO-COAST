@@ -43,7 +43,8 @@ function normalsFrom(img) {
   g.drawImage(img, 0, 0);
   const src = g.getImageData(0, 0, w, h).data;
   const out = g.createImageData(w, h);
-  const at = (x, y) => src[(((y + h) % h) * w + ((x + w) % w)) * 4];
+  // East meets west, but the North Pole does not touch Antarctica.
+  const at = (x, y) => src[(Math.min(h - 1, Math.max(0, y)) * w + ((x + w) % w)) * 4];
   const k = 2.2;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -61,16 +62,35 @@ function normalsFrom(img) {
   return new THREE.CanvasTexture(c);
 }
 
+/** Closed land: paper with a fine engraver's hatching, light enough to stay quiet up close. */
 function hatch(g) {
   const p = document.createElement('canvas');
-  p.width = p.height = 8;
+  p.width = p.height = 128;
   const pg = p.getContext('2d');
-  pg.fillStyle = '#8f897b';
-  pg.fillRect(0, 0, 8, 8);
-  pg.strokeStyle = 'rgba(30, 26, 20, 0.18)';
-  pg.lineWidth = 1;
-  pg.beginPath(); pg.moveTo(0, 8); pg.lineTo(8, 0); pg.stroke();
+  pg.fillStyle = '#948c7a';
+  pg.fillRect(0, 0, 128, 128);
+  pg.strokeStyle = 'rgba(30, 26, 20, 0.1)';
+  pg.lineWidth = 0.8;
+  pg.beginPath();
+  for (let i = -128; i < 128; i += 4) { pg.moveTo(i, 128); pg.lineTo(i + 128, 0); }
+  pg.stroke();
   return g.createPattern(p, 'repeat');
+}
+
+/** Paper grain, laid once over the whole sheet: baked in, so it costs nothing to draw. */
+function grain(g, W, H) {
+  const N = 256;
+  const p = document.createElement('canvas');
+  p.width = p.height = N;
+  const pg = p.getContext('2d');
+  const img = pg.createImageData(N, N);
+  for (let i = 0; i < N * N; i++) {
+    const v = Math.random();
+    img.data.set(v < 0.5 ? [20, 16, 10, (0.5 - v) * 44] : [255, 246, 226, (v - 0.5) * 30], i * 4);
+  }
+  pg.putImageData(img, 0, 0);
+  g.fillStyle = g.createPattern(p, 'repeat');
+  g.fillRect(0, 0, W, H);
 }
 
 /** A soft, tiling cloud texture: a few octaves of smoothed noise. */
@@ -124,9 +144,9 @@ uniform vec2 uSpan;
 varying vec2 vUv;
 
 float fbm(vec2 p) {
-  float s = texture2D(uNoise, p).r * 0.6;
-  s += texture2D(uNoise, p * 2.03 + vec2(0.37, 0.71)).r * 0.28;
-  s += texture2D(uNoise, p * 4.07 + vec2(0.13, 0.29)).r * 0.12;
+  float s = texture2D(uNoise, p).r * 0.66;
+  s += texture2D(uNoise, p * 2.03 + vec2(0.37, 0.71)).r * 0.26;
+  s += texture2D(uNoise, p * 4.07 + vec2(0.13, 0.29)).r * 0.08;
   return s;
 }
 
@@ -140,16 +160,16 @@ void main() {
   vec2 drift = vec2(uTime * 0.0035, uTime * 0.0012);
   // Warp the clouds by a slower field: billows instead of speckle.
   vec2 q = vec2(texture2D(uNoise, p * 0.5 + drift * 0.6).r, texture2D(uNoise, p * 0.5 + vec2(0.52, 0.13) - drift * 0.4).r);
-  vec2 at = p + (q - 0.5) * 0.16 + drift;
+  vec2 at = p + (q - 0.5) * 0.1 + drift;
   float n = fbm(at);
   // A wall of cloud where the open land ends, as on a map still being uncovered.
   float rim = smoothstep(0.0, 0.5, m) * smoothstep(1.0, 0.55, m);
-  float dens = smoothstep(0.4, 0.62, n + rim * 0.25);
+  float dens = smoothstep(0.37, 0.66, n + rim * 0.25);
   // Light from the north-west: tops bright, the side away from it in soft shadow.
   float behind = texture2D(uNoise, at + vec2(0.035, -0.025)).r * 0.6 + n * 0.4;
   float shade = clamp(0.6 + (n - behind) * 3.5, 0.0, 1.0);
-  vec3 shadow = vec3(0.5, 0.55, 0.6);
-  vec3 lit = vec3(0.98, 0.97, 0.94);
+  vec3 shadow = vec3(0.45, 0.47, 0.48);
+  vec3 lit = vec3(0.97, 0.94, 0.88);
   vec3 col = mix(shadow, lit, mix(0.35, 1.0, shade) * mix(0.55, 1.0, dens));
   float land = inside ? texture2D(uLand, w).r : 0.0;
   col = mix(col, col * vec3(0.8, 0.77, 0.72), land * (1.0 - dens * 0.75));
@@ -196,21 +216,9 @@ export async function buildAtlas(opts) {
   };
   const paths = new Map(countries.map((c) => [c.id, pathOf(c, px, py)]));
   const line = W / 2048;
-  function paint(selected) {
-    g.fillStyle = '#34505c';
-    g.fillRect(0, 0, W, H);
-    g.strokeStyle = 'rgba(220, 230, 230, 0.1)';
-    g.lineWidth = line;
-    for (let lon = -180; lon <= 180; lon += 15) { g.beginPath(); g.moveTo(px(lon), 0); g.lineTo(px(lon), H); g.stroke(); }
-    for (let lat = -75; lat <= 75; lat += 15) { g.beginPath(); g.moveTo(0, py(lat)); g.lineTo(W, py(lat)); g.stroke(); }
-    for (const c of countries) {
-      const p = paths.get(c.id);
-      g.fillStyle = c.id === PLAYABLE ? '#2a2620' : c.id === selected ? '#b3ab98' : land;
-      g.fill(p, 'evenodd');
-      g.strokeStyle = c.id === selected ? '#121110' : 'rgba(30, 27, 22, 0.6)';
-      g.lineWidth = (c.id === selected ? 2.4 : 0.8) * line;
-      g.stroke(p);
-    }
+  const coasts = new Path2D();
+  for (const p of paths.values()) coasts.addPath(p);
+  function drawRivers() {
     g.strokeStyle = 'rgba(52, 86, 104, 0.7)';
     g.lineCap = 'round';
     g.lineJoin = 'round';
@@ -221,12 +229,74 @@ export async function buildAtlas(opts) {
       for (let i = 2; i < r.pts.length; i += 2) g.lineTo(px(r.pts[i]), py(r.pts[i + 1]));
       g.stroke();
     }
+  }
+  /** The whole sheet, drawn once. */
+  function paint() {
+    g.fillStyle = '#34505c';
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(220, 230, 230, 0.1)';
+    g.lineWidth = line;
+    for (let lon = -180; lon <= 180; lon += 15) { g.beginPath(); g.moveTo(px(lon), 0); g.lineTo(px(lon), H); g.stroke(); }
+    for (let lat = -75; lat <= 75; lat += 15) { g.beginPath(); g.moveTo(0, py(lat)); g.lineTo(W, py(lat)); g.stroke(); }
+    // Waterlines: the sea pales in bands towards every coast, as on an engraved chart.
+    g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(196, 214, 210, 0.13)';
+    for (const w of [15, 9.5, 5]) {
+      g.lineWidth = w * line;
+      g.stroke(coasts);
+    }
+    for (const c of countries) {
+      const p = paths.get(c.id);
+      // America lies under the board: what shows between its states is water, the Great Lakes.
+      g.fillStyle = c.id === PLAYABLE ? '#3b5a66' : land;
+      g.fill(p, 'evenodd');
+      g.strokeStyle = 'rgba(30, 27, 22, 0.6)';
+      g.lineWidth = 0.8 * line;
+      g.stroke(p);
+    }
+    drawRivers();
+    grain(g, W, H);
+  }
+  // Selecting a country paints it alone and keeps what was under it, to put back afterwards.
+  let under = null;
+  function select(id) {
+    if (under) g.drawImage(under.patch, under.x, under.y);
+    under = null;
+    const c = id && id !== PLAYABLE && countries.find((o) => o.id === id);
+    if (c) {
+      let [x0, y0, x1, y1] = [W, H, 0, 0];
+      for (const rings of c.polys) {
+        const o = rings[0];
+        for (let i = 0; i < o.length; i += 2) {
+          x0 = Math.min(x0, px(o[i])); x1 = Math.max(x1, px(o[i]));
+          y0 = Math.min(y0, py(o[i + 1])); y1 = Math.max(y1, py(o[i + 1]));
+        }
+      }
+      const pad = 4 * line;
+      const x = Math.max(0, Math.floor(x0 - pad));
+      const y = Math.max(0, Math.floor(y0 - pad));
+      const patch = document.createElement('canvas');
+      patch.width = Math.min(W, Math.ceil(x1 + pad)) - x;
+      patch.height = Math.min(H, Math.ceil(y1 + pad)) - y;
+      patch.getContext('2d').drawImage(canvas, -x, -y);
+      under = { patch, x, y };
+      const p = paths.get(c.id);
+      g.fillStyle = '#b3ab98';
+      g.fill(p, 'evenodd');
+      g.save();
+      g.clip(p, 'evenodd');
+      drawRivers();
+      g.restore();
+      g.strokeStyle = '#121110';
+      g.lineWidth = 2.4 * line;
+      g.stroke(p);
+    }
     tex.needsUpdate = true;
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  paint(null);
+  paint();
 
   const SW = 360 * kx;
   const SH = 180 * k;
@@ -277,6 +347,16 @@ export async function buildAtlas(opts) {
     mg.globalAlpha = 1;
     mg.fill(usPath, 'evenodd');
     mg.filter = 'none';
+    // The Aleutians reach the edge of the sheet: close the fog again before it, or the edge shows as a cut.
+    mg.globalCompositeOperation = 'source-over';
+    for (const [edge, inner] of [[0, F * 0.045], [F, F * 0.955]]) {
+      const fade = mg.createLinearGradient(edge, 0, inner, 0);
+      fade.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      fade.addColorStop(0.15, 'rgba(255, 255, 255, 1)');
+      fade.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      mg.fillStyle = fade;
+      mg.fillRect(Math.min(edge, inner), 0, F * 0.045, F / 2);
+    }
   }
   const mask = new THREE.CanvasTexture(maskCanvas);
   // Land in white on black, softened: lets the fog shade the continents it hides.
@@ -392,5 +472,5 @@ export async function buildAtlas(opts) {
     landTex.dispose();
   }
 
-  return { group, mesh, fog, countries, names, pick, select: paint, centre, name, setLang, tick, dispose, hasRelief: !!relief };
+  return { group, mesh, fog, countries, names, pick, select, centre, name, setLang, tick, dispose, hasRelief: !!relief };
 }

@@ -117,6 +117,8 @@ const TURF_GLSL = `
   vec4 stale = texture2D(uOld, vMapUv);
   vec4 turf = mix(fresh, stale, behind);
   float grey = dot(turf.rgb, vec3(0.299, 0.587, 0.114));
+  // Printed ink on paper rather than bright paint.
+  turf.rgb = mix(vec3(grey), turf.rgb, 0.8) * vec3(0.97, 0.93, 0.86);
   turf.rgb = mix(turf.rgb, vec3(0.93, 0.89, 0.8) * (0.5 + grey * 0.4), uMute);
   float rim = smoothstep(uRadius - 22.0, uRadius - 2.0, d) * (1.0 - behind) * step(0.04, distance(fresh.rgb, stale.rgb));
   diffuseColor *= turf;
@@ -744,6 +746,16 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       const w = container.clientWidth;
       const h = container.clientHeight;
       const zoomedIn = camera.position.distanceTo(controls.target) < 650;
+      const placed = [];
+      const yours = m.player?.id;
+      const labelsFor = `${yours} ${m.mode} ${document.fonts?.status}`;
+      if (m.labelsFor !== labelsFor) {
+        m.labelsFor = labelsFor;
+        // Their width follows the font and what each map mode writes beside the name.
+        for (const l of m.labels) l.w = 0;
+        const weight = (l) => (l.id === yours ? 2 : m.cities.get(l.id).big ? 1 : 0);
+        m.labels.sort((a, b) => weight(b) - weight(a));
+      }
       for (const l of m.labels) {
         const c = m.cities.get(l.id);
         v.copy(c.group.position);
@@ -761,6 +773,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
             l.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
             l.x = x; l.y = y;
           }
+          labelFits(l, x, y, placed);
         }
       }
 
@@ -821,6 +834,23 @@ function setHovered(abbr) {
   if (st) {
     st.lift = 2;
     st.line.material = m.edgeHot;
+  }
+}
+
+/**
+ * City names that would cover a more important one step back: the player's city first, then the
+ * big ones, then the rest. `rects` holds the names already placed this frame.
+ */
+function labelFits(l, x, y, rects) {
+  if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
+  // A name already on screen gives way a little later, so it does not flicker at the limit.
+  const slack = l.faded ? 6 : 2;
+  const a = [x - l.w / 2 - slack, y - l.h - slack, x + l.w / 2 + slack, y + slack];
+  const free = rects.every((b) => a[2] <= b[0] || a[0] >= b[2] || a[3] <= b[1] || a[1] >= b[3]);
+  if (free) rects.push(a);
+  if (!!l.faded === free) {
+    l.faded = !free;
+    l.el.style.visibility = free ? '' : 'hidden';
   }
 }
 
