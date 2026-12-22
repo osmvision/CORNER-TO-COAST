@@ -319,6 +319,7 @@ pub fn summary_of(w: &World, owner: &str, slot: u8) -> Option<SaveSummary> {
         cash: p.cash,
         respect: p.respect,
         age: p.life.age,
+        difficulty: p.difficulty,
         ending: p
             .life
             .ending

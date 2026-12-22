@@ -238,7 +238,7 @@ impl Player {
                 } else {
                     70 - self.heat as i64 / 4
                 };
-                (c.clamp(20, 95), 80 + guard * 6, 2)
+                (c.clamp(20, 95), self.price(80 + guard * 6), 2)
             }
             Approach::Talk => {
                 let smooth = if temper == Temperament::Smooth { 10 } else { 0 };
@@ -254,6 +254,7 @@ impl Player {
             chance
         }
         .min(95);
+        let chance = (chance + self.difficulty.odds()).clamp(5, 95);
         let blocker = if self.holder(id) == Holder::You {
             Some(Blocker::Yours)
         } else if self.in_first_night() {
@@ -532,7 +533,7 @@ impl Player {
     /// What a corner pays this player at the end of a week, perks and front included.
     pub fn take_of(&self, id: &str) -> i64 {
         let Some(c) = corner(id) else { return 0 };
-        let base = c.take * (100 + self.take_bonus()) / 100;
+        let base = c.take * (100 + self.take_bonus()) / 100 * self.difficulty.income() / 100;
         if self.spot(id).and_then(|s| s.upgrade) == Some(Upgrade::Front) {
             base * 3 / 2
         } else {

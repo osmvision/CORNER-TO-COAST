@@ -44,7 +44,10 @@ pub fn life_events() -> &'static [Situation] {
         let back: Vec<Situation> = ron::from_str(include_str!("../../../data/life_back.ron"))
             .expect("data/life_back.ron is valid");
         all.extend(late);
+        let quiet: Vec<Situation> = ron::from_str(include_str!("../../../data/life_quiet.ron"))
+            .expect("data/life_quiet.ron is valid");
         all.extend(back);
+        all.extend(quiet);
         all
     })
 }

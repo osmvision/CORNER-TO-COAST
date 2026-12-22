@@ -20,7 +20,7 @@ pub fn Paper(
     let neighbourhood = goal.map(|goal| {
         let changes = week.as_ref().map(|r| r.changes.clone()).unwrap_or_default();
         let quiet = changes.is_empty();
-        let stats = week.as_ref().map(|r| (r.week, r.cash, r.heat, r.respect, r.held, r.take));
+        let stats = week.as_ref().map(|r| (r.week, r.cash, r.heat, r.respect, r.held, r.take, r.cut, r.walked));
         view! {
             <section class="paper-week">
                 <h3 class="rule-title"><span>{move || {
@@ -30,7 +30,7 @@ pub fn Paper(
                         None => l.of("Your block", "Ton quartier").to_string(),
                     }
                 }}</span></h3>
-                {stats.map(|(_, cash, heat, respect, held, take)| view! {
+                {stats.map(|(_, cash, heat, respect, held, take, cut, walked)| view! {
                     <p class="week-stats">{move || {
                         let l = lang.get();
                         let sign = |v: i64| if v >= 0 { format!("+{v}") } else { format!("\u{2212}{}", v.abs()) };
@@ -43,6 +43,19 @@ pub fn Paper(
                             l.of("Corners held", "Coins tenus"),
                         )
                     }}</p>
+                    {(cut > 0 || walked > 0).then(|| view! {
+                        <p class="week-stats">{move || {
+                            let l = lang.get();
+                            let mut out = Vec::new();
+                            if cut > 0 {
+                                out.push(format!("{} \u{2212}{cut}", l.of("The crew's cut", "La part de l'équipe")));
+                            }
+                            if walked > 0 {
+                                out.push(format!("{} \u{2212}{walked}", l.of("Cash with nowhere to hide", "Argent sans cachette")));
+                            }
+                            out.join(" · ")
+                        }}</p>
+                    })}
                 })}
                 <ul class="week-changes">
                     {if quiet {

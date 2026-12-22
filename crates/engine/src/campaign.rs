@@ -47,6 +47,10 @@ pub const FALLBACK_ENDING: &str = "end_of_the_line";
 pub const FALLBACK_EARLY_ENDING: &str = "cut_short";
 /// A repeatable card stays out of the draw this many weeks after it was answered.
 pub const COOLDOWN_WEEKS: u64 = 40;
+/// The longest the life story ever makes the player wait for its next card.
+const STORY_GAP_MOST: u64 = 40;
+/// After this long without any card, the small ones of `data/life_quiet.ron` may come up.
+const QUIET_WEEKS: u64 = 26;
 /// Robin is 12 in 1980.
 const ROBIN_BORN: i32 = 1968;
 /// Family keeps its Bond across a succession.
@@ -128,6 +132,8 @@ pub struct Life {
     pub skip: Option<Skip>,
     /// When each repeatable card was last answered, for its cooldown.
     pub answered: BTreeMap<String, u64>,
+    /// The life story's next card waits until this tick.
+    pub story_next: u64,
     /// Choices that have yet to come back, and the ones that did (see `echo`).
     pub echoes: Vec<Owed>,
     pub echoed: Vec<String>,
@@ -167,6 +173,7 @@ impl Default for Life {
             succession: None,
             skip: None,
             answered: BTreeMap::new(),
+            story_next: 0,
             echoes: Vec::new(),
             echoed: Vec::new(),
             echo_at: 0,
@@ -616,6 +623,30 @@ impl Player {
             && s.choices.iter().any(|c| self.choice_allowed(c))
     }
 
+    /// Weeks to leave between two life cards: the ones still to come, spread over the years they
+    /// have, a little denser at first. So the story neither burns out early nor falls silent.
+    pub(crate) fn story_gap(&self, tick: u64) -> u64 {
+        let year = date_at(tick).year;
+        let (until, dense) = match self.life.stage {
+            Stage::Childhood | Stage::LastChapter => return 0,
+            Stage::CornerKid | Stage::Crew => (1986.max(year + 1), 40),
+            Stage::Boss | Stage::Kingpin => (OLD_AGE_YEAR, 60),
+        };
+        let left = (life_events().iter())
+            .filter(|s| {
+                s.weight > 0
+                    && !s.repeatable
+                    && s.stages.contains(&self.life.stage)
+                    && s.max_year.is_none_or(|y| year <= y as i32)
+                    && s.requires.iter().all(|f| self.has_flag(f))
+                    && !s.lacks.iter().any(|f| self.has_flag(f))
+                    && !self.has_flag(&format!("seen:{}", s.id))
+            })
+            .count() as u64;
+        let weeks = (until - year).max(0) as u64 * 52;
+        (weeks * dense / 100 / left.max(1)).min(STORY_GAP_MOST)
+    }
+
     /// The weekly draw, in three tiers so the story is never starved by filler: an arc beat that
     /// is ready (the heaviest first, so writers order beats by weight), then any other one-time
     /// life storylet, then everything else. The last two are weighted bags.
@@ -629,7 +660,15 @@ impl Player {
             last.is_none_or(|t| tick >= t + COOLDOWN_WEEKS * TICKS_PER_WEEK)
         };
         let open = |s: &&Situation| s.weight > 0 && rested(&s.id) && self.storylet_open(s, tick);
-        let life: Vec<&Situation> = life_events().iter().filter(open).collect();
+        // Between two beats of the life story, only what the street throws up by itself.
+        let paced = tick < self.life.story_next;
+        let quiet = tick >= self.last_situation + QUIET_WEEKS * TICKS_PER_WEEK;
+        let life: Vec<&Situation> = life_events()
+            .iter()
+            .filter(|s| !paced || s.repeatable || s.requires.iter().any(|f| f == "inside"))
+            .filter(|s| quiet || !s.id.starts_with("qy_"))
+            .filter(open)
+            .collect();
         // Reversed because `max_by_key` keeps the last of equals; the first listed should win.
         let beat = life
             .iter()
@@ -1050,7 +1089,7 @@ impl Player {
         if self.in_prison() || self.life.promotion.is_some() {
             return;
         }
-        let ready = match self.life.stage {
+        let earned = match self.life.stage {
             Stage::Childhood => {
                 if tick.saturating_sub(self.joined) >= CHILDHOOD_WEEKS * TICKS_PER_WEEK {
                     self.life.stage = Stage::CornerKid;
@@ -1070,8 +1109,35 @@ impl Player {
             }
             Stage::Kingpin | Stage::LastChapter => false,
         };
-        if ready && self.life.declined.is_none_or(|y| y < self.life.year) {
+        if (earned || self.years_say_so()) && self.life.declined.is_none_or(|y| y < self.life.year)
+        {
             self.life.promotion = next_stage(self.life.stage);
+        }
+    }
+
+    /// Time moves a life on too: past these years the next stage is offered without the turf.
+    fn years_say_so(&self) -> bool {
+        let by = match self.life.stage {
+            Stage::CornerKid => 1984,
+            Stage::Crew => 1987,
+            Stage::Boss => 1994,
+            Stage::Childhood | Stage::Kingpin | Stage::LastChapter => return false,
+        };
+        self.life.year >= by
+    }
+
+    /// Why the next stage is on offer, for its card: earned on the street, or come with the years.
+    pub fn offer_line(&self) -> Text {
+        if self.corners >= 3 {
+            tx(
+                "You've outgrown what you have. Going up means more ground, more money, and people who want both.",
+                "Tu es à l'étroit dans ce que tu as. Monter, c'est plus de terrain, plus d'argent, et des gens qui veulent les deux.",
+            )
+        } else {
+            tx(
+                "You don't hold much of the street. But the others are gone or tired, and people have started asking what you think. That counts too.",
+                "Tu ne tiens presque rien de la rue. Mais les autres sont partis ou fatigués, et on commence à te demander ton avis. Ça compte aussi.",
+            )
         }
     }
 
@@ -1079,6 +1145,7 @@ impl Player {
         let stage = self.life.promotion.take().ok_or(GameError::NoPromotion)?;
         self.life.stage = stage;
         self.life.declined = None;
+        self.life.story_next = tick;
         let name = stage_name(stage);
         let text = tx(
             format!("You step up: {}.", name.en),
@@ -2244,6 +2311,9 @@ mod tests {
         assert!(!pl.has_flag("married"));
     }
 
+    /// Reckless, random, playing to win, and passive.
+    const STYLES: u64 = 4;
+
     /// Tallies from one simulated life.
     #[derive(Default)]
     struct Tally {
@@ -2262,19 +2332,58 @@ mod tests {
         /// Old choices that came back, and those left for the last page.
         echoed: std::collections::BTreeSet<String>,
         afterword: usize,
+        /// Each New Year: cash, the weekly take the player keeps, corners held.
+        purse: std::collections::BTreeMap<i32, (i64, i64, u32)>,
+        /// Corners taken from the player.
+        lost: usize,
+        /// Most cash ever at hand.
+        peak: i64,
+        /// The longest wait between two cards in weekly turns, in weeks, and the year it ended.
+        quiet: (u64, i32),
+    }
+
+    /// What a sensible player buys with the week's money: a lawyer against a raid, a doctor for the
+    /// hurt, one safehouse, then fronts, keeping enough aside for the next story card.
+    fn spend_sensibly(w: &mut World) {
+        use crate::{Spend, Upgrade};
+        let _ = w.spend(ID, Spend::Lawyer, "");
+        let _ = w.spend(ID, Spend::Doctor, "");
+        for s in p(w).hood.clone() {
+            let safe = p(w)
+                .hood
+                .iter()
+                .any(|s| s.upgrade == Some(Upgrade::Safehouse));
+            let what = if safe { Spend::Front } else { Spend::Safehouse };
+            if p(w).corners >= 2
+                && (p(w).spend_cost(what, &s.id)).is_some_and(|c| p(w).cash >= c * 2)
+            {
+                let _ = w.spend(ID, what, &s.id);
+            }
+        }
     }
 
     /// Plays one life from the First Night to its ending, with random open choices and actions.
-    fn careless_life(seed: u64) -> Tally {
+    fn careless_life(seed: u64, mode: crate::Difficulty) -> Tally {
         let mut w = crate::starting_world(seed).unwrap();
         let city = w.cities[0].id.clone();
         w.join(ID, "Rosa Vance", "", &city).unwrap();
+        pm(&mut w).difficulty = mode;
         let mut rng = Rng::for_tick(seed, 99);
         let mut t = Tally::default();
+        let mut last_card = w.tick;
         while !p(&w).campaign_over() {
             t.turns += 1;
             assert!(t.turns < 3_000, "seed {seed} never ends");
             let mut chain = 0;
+            // Prison, a regent's years and old age keep their own time.
+            let slow = p(&w).in_prison()
+                || p(&w).life.regent.is_some()
+                || p(&w).life.stage == Stage::LastChapter;
+            if p(&w).situation.is_some() || slow {
+                last_card = w.tick;
+            }
+            let quiet = (w.tick - last_card) / TICKS_PER_WEEK;
+            t.quiet = t.quiet.max((quiet, date_at(w.tick).year));
             while let Some(id) = p(&w).situation.clone() {
                 chain += 1;
                 assert!(chain < 20, "seed {seed}: {id} loops");
@@ -2311,14 +2420,30 @@ mod tests {
                 }
             }
             w.clear_succession(ID).unwrap();
-            // A third of the lives are reckless, a third random, a third play to win.
-            for _ in 0..3 {
+            let year = date_at(w.tick).year;
+            let (cash, take, held) = (p(&w).cash, p(&w).weekly_net(), p(&w).corners);
+            t.purse.entry(year).or_insert((cash, take, held));
+            t.peak = t.peak.max(cash);
+            let mine = |w: &World| -> Vec<String> {
+                (p(w).hood.iter())
+                    .filter(|s| s.holder == crate::Holder::You)
+                    .map(|s| s.id.clone())
+                    .collect()
+            };
+            if seed % STYLES == 2 {
+                spend_sensibly(&mut w);
+            }
+            let before = mine(&w);
+            // A quarter of the lives are reckless, a quarter random, a quarter play to win, and the
+            // last only answer cards.
+            for _ in 0..if seed % STYLES == 3 { 0 } else { 3 } {
                 let hot = p(&w).heat > 50;
-                let act = match seed % 3 {
+                let act = match seed % STYLES {
                     0 => [crate::Act::TakeCorner, crate::Act::Dice][rng.range(0, 1) as usize],
                     1 => crate::Act::ALL[rng.range(0, 4) as usize],
                     _ if hot => crate::Act::LayLow,
-                    _ if p(&w).crew.len() < 4 => crate::Act::Recruit,
+                    _ if p(&w).crew.len() < 4 && p(&w).can_recruit() => crate::Act::Recruit,
+                    _ if p(&w).crew.is_empty() => crate::Act::Dice,
                     _ => crate::Act::TakeCorner,
                 };
                 let _ = w.act(ID, act);
@@ -2329,11 +2454,13 @@ mod tests {
             t.heat.push(p(&w).heat);
             t.echoed.extend(p(&w).life.echoed.iter().cloned());
             // Half the lives skip ahead, half play every turn.
-            if seed.is_multiple_of(2) {
+            if (seed / STYLES).is_multiple_of(2) {
                 w.end_week(ID).unwrap();
             } else {
                 assert!(w.fast_forward(ID, 4).unwrap() > 0, "seed {seed} stuck");
             }
+            let after = mine(&w);
+            t.lost += before.iter().filter(|c| !after.contains(c)).count();
         }
         let pl = p(&w);
         t.weeks = w.tick / TICKS_PER_WEEK;
@@ -2343,21 +2470,67 @@ mod tests {
         t.echoed.extend(pl.life.echoed.iter().cloned());
         t.afterword = pl.life.afterword.len();
         assert!(ending(&t.ending).is_some(), "unknown ending {}", t.ending);
+        // However it is played, the story never goes silent.
+        assert!(
+            t.quiet.0 <= 60,
+            "seed {seed}, {mode:?}: quiet for {:?}",
+            t.quiet
+        );
         t
+    }
+
+    #[test]
+    fn easy_and_hard_lives_play_through_too() {
+        std::thread::scope(|sc| {
+            for mode in [crate::Difficulty::Easy, crate::Difficulty::Hard] {
+                for seed in 0..8 {
+                    sc.spawn(move || careless_life(seed, mode));
+                }
+            }
+        });
+    }
+
+    #[test]
+    fn years_move_a_life_on_without_any_turf() {
+        let mut w = world();
+        let t = w.tick;
+        pm(&mut w).start_life(t);
+        for (stage, year) in [
+            (Stage::CornerKid, 1984),
+            (Stage::Crew, 1987),
+            (Stage::Boss, 1994),
+        ] {
+            let pl = pm(&mut w);
+            pl.life.stage = stage;
+            pl.life.promotion = None;
+            pl.life.declined = None;
+            pl.respect = 0;
+            pl.life.year = year - 1;
+            pl.stage_check(t);
+            assert_eq!(pl.life.promotion, None, "{stage:?}");
+            pl.life.year = year;
+            pl.stage_check(t);
+            assert_eq!(pl.life.promotion, next_stage(stage));
+            assert!(pl.offer_line().en.contains("don't hold"));
+        }
     }
 
     /// Whole lives over the real data: no panic, no dead-end card, always an ending.
     /// `cargo test -p engine whole_lives -- --nocapture` prints the tallies.
     #[test]
     fn whole_lives_play_through_to_an_ending() {
-        // LIVES=200 plays more of them, for balancing.
+        // LIVES=200 plays more of them, for balancing; MODE=hard on another difficulty.
+        let mode = std::env::var("MODE")
+            .ok()
+            .and_then(|m| crate::Difficulty::parse(&m))
+            .unwrap_or_default();
         let seeds: u64 = std::env::var("LIVES")
             .ok()
             .and_then(|n| n.parse().ok())
             .unwrap_or(24);
         let lives: Vec<Tally> = std::thread::scope(|sc| {
             let runs: Vec<_> = (0..seeds)
-                .map(|s| sc.spawn(move || careless_life(s)))
+                .map(|s| sc.spawn(move || careless_life(s, mode)))
                 .collect();
             runs.into_iter().map(|r| r.join().unwrap()).collect()
         });
@@ -2413,8 +2586,31 @@ mod tests {
         );
         let heirs = lives.iter().filter(|t| t.generation > 1).count();
         println!("lives with an heir: {heirs} of {}", lives.len());
-        for style in 0..3 {
-            let mut heat: Vec<u8> = (lives.iter().skip(style).step_by(3))
+        for style in 0..STYLES as usize {
+            let mid = |mut v: Vec<i64>| {
+                v.sort_unstable();
+                v.get(v.len() / 2).copied().unwrap_or_default()
+            };
+            let mine = || lives.iter().skip(style).step_by(STYLES as usize);
+            print!("money, play style {style}:");
+            for y in 1981..=1992 {
+                let at: Vec<_> = mine().filter_map(|t| t.purse.get(&y)).collect();
+                print!(
+                    " {y} ${} +{}/wk {}c;",
+                    mid(at.iter().map(|x| x.0).collect()),
+                    mid(at.iter().map(|x| x.1).collect()),
+                    mid(at.iter().map(|x| x.2 as i64).collect())
+                );
+            }
+            println!(
+                " corners lost {}, most cash {}, longest quiet {:?}",
+                mid(mine().map(|t| t.lost as i64).collect()),
+                mid(mine().map(|t| t.peak).collect()),
+                mine().map(|t| t.quiet).max()
+            );
+        }
+        for style in 0..STYLES as usize {
+            let mut heat: Vec<u8> = (lives.iter().skip(style).step_by(STYLES as usize))
                 .flat_map(|t| t.heat.iter().copied())
                 .collect();
             heat.sort_unstable();

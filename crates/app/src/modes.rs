@@ -165,10 +165,10 @@ fn legend(l: Lang, m: MapMode, p: Option<&PlayerView>, inside: bool) -> Vec<Line
         MapMode::Money => out.push((
             "sw-me",
             l.of(
-                "Your corners pay ${n} a week",
-                "Tes coins rapportent {n} $ par semaine",
+                "Your corners bring you ${n} a week, the crew's cut taken",
+                "Tes coins te rapportent {n} $ par semaine, part de l'équipe déduite",
             )
-            .replace("{n}", &p.weekly_take().to_string()),
+            .replace("{n}", &p.weekly_net().to_string()),
         )),
     }
     out

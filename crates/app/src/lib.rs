@@ -145,6 +145,8 @@ pub struct SaveSummary {
     pub respect: i32,
     #[serde(default)]
     pub age: u8,
+    #[serde(default)]
+    pub difficulty: engine::Difficulty,
     /// The ending's title once the life is over.
     #[serde(default)]
     pub ending: Option<engine::Text>,
@@ -399,9 +401,10 @@ pub async fn join_game(id: String, form: JoinForm) -> Result<PlayerView, ServerF
         &form.temperament,
     )
     .ok_or_else(|| ServerFnError::new("bad identity"))?;
+    let difficulty = engine::Difficulty::parse(&form.difficulty).unwrap_or_default();
     saves()?
         .write(&id, true, |w| {
-            w.join_as(&id, &form.name, &form.nickname, &form.city, who)
+            w.join_as(&id, &form.name, &form.nickname, &form.city, who, difficulty)
                 .map_err(|e| e.to_string())?;
             view_for(w, &id).map_err(|e| e.to_string())
         })
@@ -419,6 +422,9 @@ pub struct JoinForm {
     pub portrait: String,
     pub background: String,
     pub temperament: String,
+    /// easy, medium or hard; anything else, or nothing, is medium.
+    #[serde(default)]
+    pub difficulty: String,
 }
 
 #[server]

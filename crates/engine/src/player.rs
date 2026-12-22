@@ -289,6 +289,9 @@ pub struct Player {
     /// Losses taken since the player last looked; at most one per absence.
     #[serde(default)]
     pub losses: u8,
+    /// Chosen at the start, kept by every heir.
+    #[serde(default)]
+    pub difficulty: crate::Difficulty,
     /// The life campaign: age, stage, body, family, heirs and ending. See campaign.rs.
     #[serde(default)]
     pub life: crate::campaign::Life,
@@ -877,6 +880,9 @@ impl Player {
             && rng.range(1, 100) <= 30
             && let Some(id) = self.draw_storylet(tick, rng)
         {
+            if crate::life::life_events().iter().any(|s| s.id == id) {
+                self.life.story_next = tick + self.story_gap(tick) * crate::TICKS_PER_WEEK;
+            }
             self.situation = Some(id);
             self.last_situation = tick;
         }
@@ -899,7 +905,7 @@ impl Player {
             return;
         }
         if self.has_safehouse() {
-            let seized = self.cash * 15 / 100;
+            let seized = self.cash * self.difficulty.raid_takes().0 / 100;
             self.cash -= seized;
             self.heat = 35;
             self.losses += 1;
@@ -913,7 +919,7 @@ impl Player {
             );
             return;
         }
-        let seized = self.cash * 4 / 10;
+        let seized = self.cash * self.difficulty.raid_takes().1 / 100;
         self.cash -= seized;
         let lost = self.lose_corner(Some(Holder::Open));
         self.heat = 35;
@@ -966,7 +972,8 @@ impl Player {
     }
 
     fn outnumbered(&self) -> bool {
-        self.corners >= 2 && self.respect < self.corners as i32 * 10
+        self.corners >= 2
+            && self.respect < self.corners as i32 * self.difficulty.respect_per_corner()
     }
 
     fn threats(&mut self, tick: u64, rng: &mut Rng) {
@@ -1007,7 +1014,8 @@ impl Player {
             }
             None if self.heat >= floor
                 // Rolled every tick, so about a third of the hot weeks at the line, most of them above.
-                && rng.range(1, 400) <= (self.heat as i64 - floor as i64 + 5) =>
+                && rng.range(1, 40_000)
+                    <= (self.heat as i64 - floor as i64 + 5) * self.difficulty.trouble() =>
             {
                 self.threat = Some(Threat {
                     kind: ThreatKind::Raid,
@@ -1022,7 +1030,9 @@ impl Player {
                     Tone::Bad,
                 );
             }
-            None if self.outnumbered() && rng.range(1, 1000) <= 2 => {
+            None if self.outnumbered()
+                && rng.range(1, 100_000) <= 2 * self.difficulty.trouble() =>
+            {
                 self.threat = Some(Threat {
                     kind: ThreatKind::Rivals,
                     due: tick + THREAT_NOTICE,

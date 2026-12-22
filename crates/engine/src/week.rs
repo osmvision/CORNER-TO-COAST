@@ -41,6 +41,11 @@ pub struct WeekReport {
     /// What the held corners paid when the week closed.
     #[serde(default)]
     pub take: i64,
+    /// The crew's part of it, and what there was no place to hide.
+    #[serde(default)]
+    pub cut: i64,
+    #[serde(default)]
+    pub walked: i64,
     pub changes: Vec<Change>,
     pub goal: Text,
 }
@@ -74,9 +79,13 @@ impl Player {
             self.week_mark = Some(m);
             return;
         }
-        // Payday: every held corner pays its take, and the hurt crew is back on its feet.
+        // Payday: every held corner pays its take, the crew has its cut, what cannot be hidden
+        // walks, and the hurt crew is back on its feet.
         let take = self.weekly_take();
-        self.cash += take;
+        let cut = take - self.weekly_net();
+        self.cash += take - cut;
+        let walked = self.walks_off();
+        self.cash -= walked;
         for c in self.crew.iter_mut() {
             c.hurt = false;
         }
@@ -100,6 +109,8 @@ impl Player {
             respect: (self.respect - m.respect) as i64,
             held: self.corners,
             take,
+            cut,
+            walked,
             changes,
             goal: self.goal(),
         };
@@ -114,7 +125,7 @@ impl Player {
             .filter(|c| c.from == Holder::You)
             .count();
         let n = m.week;
-        let text = if gained + lost == 0 {
+        let mut text = if gained + lost == 0 {
             tx(
                 format!(
                     "Week {n} is in the paper. No corner changed hands. Your corners paid ${take}."
@@ -133,6 +144,20 @@ impl Player {
                 ),
             )
         };
+        if cut > 0 {
+            text.en.push_str(&format!(" The crew's cut: ${cut}."));
+            text.fr
+                .push_str(&format!(" La part de l'équipe : {cut} $."));
+        }
+        if walked > 0 {
+            let room = self.stash_limit();
+            text.en.push_str(&format!(
+                " You can hide ${room}; ${walked} of the rest grew legs. A front or a safehouse holds more."
+            ));
+            text.fr.push_str(&format!(
+                " Tu peux cacher {room} $ ; du reste, {walked} $ se sont envolés. Une façade ou une cache en garde plus."
+            ));
+        }
         self.note(tick, text, Tone::Plain);
         self.weeks.push(report);
         if self.weeks.len() > KEEP {

@@ -145,7 +145,8 @@ pub fn LivesMenu(
                     i18n::money(l, s.cash),
                     s.corners,
                     l.of("corners", "coins"),
-                );
+                ) + " · "
+                    + l.pick(&s.difficulty.name());
                 let asking = move || confirm.get() == Some(slot);
                 view! {
                     <li class="life" class:chosen=chosen>

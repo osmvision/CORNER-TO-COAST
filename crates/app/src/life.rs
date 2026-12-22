@@ -262,7 +262,7 @@ pub fn LifeCards(
         me.with(|m| {
             m.as_ref()
                 .filter(|m| m.situation.is_none())
-                .and_then(|m| m.player.life.promotion)
+                .and_then(|m| Some((m.player.life.promotion?, m.player.offer_line())))
         })
     });
     // The last page opens by itself once.
@@ -285,15 +285,17 @@ pub fn LifeCards(
         if let Some(y) = year.get() {
             return Some(view! { <YearCard y lang fill year/> }.into_any());
         }
-        offer
-            .get()
-            .map(|stage| view! { <PromotionCard stage lang fill busy on_move/> }.into_any())
+        offer.get().map(|(stage, why)| {
+            view! { <PromotionCard stage why lang fill busy on_move/> }.into_any()
+        })
     }
 }
 
 #[component]
 fn PromotionCard(
     stage: Stage,
+    /// Why it is on offer: see `Player::offer_line`.
+    why: Text,
     lang: RwSignal<Lang>,
     fill: Fill,
     busy: RwSignal<bool>,
@@ -305,10 +307,7 @@ fn PromotionCard(
             <section class="life-card" role="dialog" aria-modal="true" aria-labelledby="promo-title">
                 <p class="kicker">{move || lang.get().of("Your next step", "La marche suivante")}</p>
                 <h2 id="promo-title">{say(engine::stage_name(stage))}</h2>
-                <p>{move || lang.get().of(
-                    "You've outgrown what you have. Going up means more ground, more money, and people who want both.",
-                    "Tu es à l'étroit dans ce que tu as. Monter, c'est plus de terrain, plus d'argent, et des gens qui veulent les deux.",
-                )}</p>
+                <p>{say(why)}</p>
                 <p class="goal"><span>{move || lang.get().of("Your new goal", "Ton nouvel objectif")}</span>{say(engine::stage_goal(stage))}</p>
                 <div class="life-choices">
                     <button class="go" disabled=move || busy.get() on:click=move |_| on_move.run(Move::Promote)>{move || lang.get().of("Go up", "Monter")}</button>

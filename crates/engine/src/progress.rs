@@ -194,7 +194,7 @@ impl Player {
         } else {
             0
         };
-        (60 - smooth - 15 * self.perks(Perk::RecruitDiscount) as i64).max(30)
+        self.price((60 - smooth - 15 * self.perks(Perk::RecruitDiscount) as i64).max(30))
     }
 
     pub fn crew_room(&self) -> usize {
@@ -615,6 +615,7 @@ mod tests {
             (p.rep, p.streak, p.jobs.len(), p.seen.clone()),
             (0, 0, 0, None)
         );
+        assert_eq!(p.difficulty, crate::Difficulty::Medium);
         p.tick(1, &mut Rng::for_tick(1, 1));
         assert_eq!(p.jobs.len(), crate::JOB_SLOTS);
     }

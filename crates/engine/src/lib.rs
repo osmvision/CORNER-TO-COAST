@@ -2,6 +2,7 @@ mod board;
 mod book;
 pub mod calendar;
 mod campaign;
+mod difficulty;
 mod echo;
 mod hood;
 mod identity;
@@ -25,6 +26,7 @@ pub use campaign::{
     OLD_AGE_DEATH, OLD_AGE_YEAR, OLDEST, PANIC_NERVE, Regent, START_AGE, START_YEAR, Skip,
     Succession, YearMark, YearReport, ending, stage_goal, stage_name,
 };
+pub use difficulty::Difficulty;
 pub use echo::{Echo, Owed, echoes};
 pub use hood::{
     Approach, Blocker, Corner, District, Holder, Odds, PUSHBACK, SCOUT_BONUS, Spot, TAKE_COST,
@@ -239,7 +241,8 @@ mod tests {
     fn identity_shapes_the_start_and_the_words() {
         let mut w = starting_world(9).unwrap();
         let me = Identity::parse("woman", "p-katrin", "juvie", "careful").unwrap();
-        w.join_as(ID, "Rosa", "", "philly", me).unwrap();
+        w.join_as(ID, "Rosa", "", "philly", me, Difficulty::Hard)
+            .unwrap();
         let p = w.player(ID).unwrap();
         assert_eq!((p.respect, p.heat), (6, 13));
         assert_eq!(p.identity.portrait, "p-katrin");

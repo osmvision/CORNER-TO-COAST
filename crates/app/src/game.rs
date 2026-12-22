@@ -1,7 +1,8 @@
 use std::collections::VecDeque;
 
 use engine::{
-    Act, Entry, Event, EventKind, Gender, News, PORTRAITS, Recap, ThreatKind, Tone, WorldEvent,
+    Act, Difficulty, Entry, Event, EventKind, Gender, News, PORTRAITS, Recap, ThreatKind, Tone,
+    WorldEvent,
 };
 use leptos::{prelude::*, task::spawn_local};
 
@@ -1045,6 +1046,28 @@ fn pick_row(
     }
 }
 
+/// Easy, medium or hard: one short line each. The story is the same.
+fn difficulty_row(lang: RwSignal<Lang>, value: RwSignal<Difficulty>) -> impl IntoView {
+    view! {
+        <div class="pick-row" role="radiogroup" aria-label=move || lang.get().of("How hard?", "Quelle difficulté ?")>
+            {Difficulty::ALL
+                .into_iter()
+                .map(|d| {
+                    view! {
+                        <button type="button" role="radio" class="pick"
+                            tabindex=move || if value.get() == d { "0" } else { "-1" }
+                            aria-checked=move || (value.get() == d).to_string()
+                            on:click=move |_| value.set(d)>
+                            <b>{move || lang.get().pick(&d.name()).to_string()}</b>
+                            <small>{move || lang.get().pick(&d.line()).to_string()}</small>
+                        </button>
+                    }
+                })
+                .collect_view()}
+        </div>
+    }
+}
+
 const GENDERS: &[(&str, Key, Option<Key>)] = &[
     ("man", Key::GenderMan, None),
     ("woman", Key::GenderWoman, None),
@@ -1076,6 +1099,7 @@ fn JoinPanel(
     let portrait = RwSignal::new(PORTRAITS[0]);
     let background = RwSignal::new("block");
     let temper = RwSignal::new("cool");
+    let difficulty = RwSignal::new(Difficulty::default());
     let on_city_step = RwSignal::new(false);
     let gender = Signal::derive(move || match gender_id.get() {
         "woman" => Gender::Woman,
@@ -1147,6 +1171,7 @@ fn JoinPanel(
             portrait: portrait.get_untracked().into(),
             background: background.get_untracked().into(),
             temperament: temper.get_untracked().into(),
+            difficulty: difficulty.get_untracked().id().into(),
         });
     };
 
@@ -1201,6 +1226,10 @@ fn JoinPanel(
                         </select>
                     </label>
                     {owner}
+                    <fieldset>
+                        <legend>{move || lang.get().of("How hard?", "Quelle difficulté ?")}</legend>
+                        {difficulty_row(lang, difficulty)}
+                    </fieldset>
                     <button type="submit" class="primary" disabled=move || join_city.get().is_none()>{tx(Key::JoinGo)}</button>
                 </form>
                 <button type="button" class="link back" on:click=move |_| on_city_step.set(false)>{tx(Key::WhoBack)}</button>

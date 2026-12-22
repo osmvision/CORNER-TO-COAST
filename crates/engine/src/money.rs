@@ -1,6 +1,7 @@
 //! What money buys. Every spend names its target and changes a place, a person or a risk.
 //!
-//! Spending costs cash, never energy: money is the player's other way to act.
+//! Spending costs cash, never energy: money is the player's other way to act. Prices below are for a
+//! small operation; `Player::price` raises them with its size.
 
 use serde::{Deserialize, Serialize};
 
@@ -50,22 +51,22 @@ impl Player {
         match what {
             Spend::Scout => {
                 (corner(corner_id).is_some() && !held && !spot.is_some_and(|s| s.scouted))
-                    .then_some(SCOUT_COST)
+                    .then_some(self.price(SCOUT_COST))
             }
             Spend::Front | Spend::Safehouse => (held && spot.is_some_and(|s| s.upgrade.is_none()))
-                .then_some(if what == Spend::Front {
+                .then_some(self.price(if what == Spend::Front {
                     FRONT_COST
                 } else {
                     SAFEHOUSE_COST
-                }),
+                })),
             Spend::Lawyer => self
                 .threat
                 .is_some_and(|t| t.kind == ThreatKind::Raid)
-                .then_some(LAWYER_COST),
+                .then_some(self.price(LAWYER_COST)),
             Spend::Doctor => {
                 let hurt = self.crew.iter().filter(|m| m.hurt).count() as i64;
                 let bills = hurt + self.life_hurt() as i64;
-                (bills > 0).then_some(bills * DOCTOR_COST)
+                (bills > 0).then_some(bills * self.price(DOCTOR_COST))
             }
         }
     }
@@ -108,26 +109,28 @@ impl Player {
                 } else {
                     Upgrade::Safehouse
                 };
+                let room = self.stash_limit();
                 if let Some(s) = self.hood.iter_mut().find(|s| s.id == corner_id) {
                     s.upgrade = Some(up);
                 }
+                let room = self.stash_limit() - room;
                 if up == Upgrade::Front {
                     let take = self.take_of(corner_id);
                     tx(
                         format!(
-                            "{en} gets a front: a counter, a sign, a set of books. It pays ${take} a week now."
+                            "{en} gets a front: a counter, a sign, a set of books. It pays ${take} a week now, and hides ${room} more."
                         ),
                         format!(
-                            "{fr} : une façade, un comptoir, une enseigne, des livres de comptes. Ça rapporte {take} $ par semaine maintenant."
+                            "{fr} : une façade, un comptoir, une enseigne, des livres de comptes. Ça rapporte {take} $ par semaine maintenant, et ça cache {room} $ de plus."
                         ),
                     )
                 } else {
                     tx(
                         format!(
-                            "A back room near {en}, a new lock, and only two keys. If the gang unit comes, they find the wrong door."
+                            "A back room near {en}, a new lock, and only two keys. If the gang unit comes, they find the wrong door. It hides ${room} more."
                         ),
                         format!(
-                            "{fr} : une arrière-salle, une serrure neuve et seulement deux clés. Si la brigade vient, elle trouvera la mauvaise porte."
+                            "{fr} : une arrière-salle, une serrure neuve et seulement deux clés. Si la brigade vient, elle trouvera la mauvaise porte. Ça cache {room} $ de plus."
                         ),
                     )
                 }

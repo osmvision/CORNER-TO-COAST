@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::Difficulty;
 use crate::hood::Approach;
 use crate::identity::Identity;
 use crate::player::{Act, Entry, GameError, Player};
@@ -248,10 +249,10 @@ impl World {
         nickname: &str,
         city: &str,
     ) -> Result<&Player, GameError> {
-        self.enter(id, name, nickname, city, None)
+        self.enter(id, name, nickname, city, None, Difficulty::default())
     }
 
-    /// Joins with a chosen identity. A player who already exists is returned unchanged.
+    /// Joins with a chosen identity and difficulty. A player who already exists is returned unchanged.
     pub fn join_as(
         &mut self,
         id: &str,
@@ -259,8 +260,9 @@ impl World {
         nickname: &str,
         city: &str,
         identity: Identity,
+        difficulty: Difficulty,
     ) -> Result<&Player, GameError> {
-        self.enter(id, name, nickname, city, Some(identity))
+        self.enter(id, name, nickname, city, Some(identity), difficulty)
     }
 
     fn enter(
@@ -270,6 +272,7 @@ impl World {
         nickname: &str,
         city: &str,
         identity: Option<Identity>,
+        difficulty: Difficulty,
     ) -> Result<&Player, GameError> {
         if let Some(i) = self.players.iter().position(|p| p.id == id) {
             return Ok(&self.players[i]);
@@ -292,6 +295,7 @@ impl World {
             city.into(),
             self.tick,
         );
+        p.difficulty = difficulty;
         if let Some(identity) = identity {
             p.set_identity(identity);
         }

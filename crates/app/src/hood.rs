@@ -169,8 +169,8 @@ pub fn CornerSheet(
                             let spends = if h == Holder::You {
                                 view! {
                                     <div class="spends">
-                                        {spend_button(Spend::Front, l.of("Open a front", "Ouvrir une façade"), l.of("A real shop out front. The weekly take is half again as much. Lost with the corner.", "Une vraie boutique en façade. La recette de la semaine augmente de moitié. Perdue avec le coin."))}
-                                        {spend_button(Spend::Safehouse, l.of("Set up a safehouse", "Installer une cache"), l.of("A second stash. A raid takes less cash and no corner. Lost with the corner.", "Une deuxième planque. Une descente prend moins d'argent et aucun coin. Perdue avec le coin."))}
+                                        {spend_button(Spend::Front, l.of("Open a front", "Ouvrir une façade"), l.of("A real shop out front. The weekly take is half again as much, and it hides more cash. Lost with the corner.", "Une vraie boutique en façade. La recette de la semaine augmente de moitié, et ça cache plus d'argent. Perdue avec le coin."))}
+                                        {spend_button(Spend::Safehouse, l.of("Set up a safehouse", "Installer une cache"), l.of("A second stash. A raid takes less cash and no corner, and it hides a lot more cash. Lost with the corner.", "Une deuxième planque. Une descente prend moins d'argent et aucun coin, et ça cache beaucoup plus d'argent. Perdue avec le coin."))}
                                     </div>
                                 }
                                 .into_any()

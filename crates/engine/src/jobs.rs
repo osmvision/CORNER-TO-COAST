@@ -188,6 +188,8 @@ impl Player {
             .filter(|k| match k {
                 JobKind::Collect => self.corners > 0,
                 JobKind::TakeCorner | JobKind::Corners => crew > 0 && !all_held,
+                // No use asking for a pile there is no place to hide.
+                JobKind::Cash => self.cash < self.stash_limit() / 2,
                 JobKind::Recruit | JobKind::Crew => crew < self.crew_room(),
                 _ => true,
             })
