@@ -1,6 +1,7 @@
-// The soundtrack: an original old-school hip-hop groove, synthesised live with WebAudio.
-// No samples and no recordings, so nothing to license. Drum machine, warm bass, a sparse
-// keys motif and vinyl crackle. Silent until the player turns it on; the game never needs it.
+// The soundtrack: an original old-school hip-hop groove, played live with WebAudio.
+// Drums, upright bass, piano and vinyl are short public-domain recordings (public/sound/LICENSE.txt),
+// fetched only once the player turns the sound on. Every voice also has a synthesised version, used
+// until its recording is ready or when it can't be loaded. The game never needs sound.
 //
 // Scenes: 'table' (the strategy map), 'street' (inside a city), 'world' (the atlas).
 // Places add a quiet ambience under the music: street, store, precinct, laundromat.
@@ -10,11 +11,12 @@ const BPM = { table: 88, street: 92, world: 80 };
 const SWING = 0.12;
 const LOOK = 0.12; // seconds scheduled ahead
 
-// One bar of sixteenths per voice. k kick, s snare, h hat (o open), b bass note offsets, m motif.
+// One bar of sixteenths per voice. k kick, s snare (g a ghost note), h hat (o open), bass note
+// offsets, motif.
 const PATTERNS = {
   table: {
     k: 'x.....x...x.....',
-    s: '....x.......x...',
+    s: '....x..g.g..x...',
     h: 'x.x.x.x.x.x.x.xo',
     bass: [0, null, null, null, null, null, -2, null, 0, null, null, 3, null, null, -2, null],
     motif: [[0, 7], [4, null], [8, 10], [12, null]],
@@ -23,7 +25,7 @@ const PATTERNS = {
   },
   street: {
     k: 'x..x..x...x..x..',
-    s: '....x.......x..x',
+    s: '....x..g.g..x..g',
     h: 'xxx.xxx.xxx.xxx.',
     bass: [0, null, 0, null, null, null, 3, null, 5, null, null, 3, null, 0, null, null],
     motif: [[2, 12], [6, 10], [10, 7], [14, null]],
@@ -41,16 +43,29 @@ const PATTERNS = {
   },
 };
 
-// The palette of each era: tempo shift, swing, busier hats, claps, scratches, darker chords.
+// The palette of each era: tempo shift, swing, busier hats, claps, scratches, darker chords, how
+// strong the ghost notes are, and which drums: 'electro' (an 808 and a sharp snare) or 'dusty'.
 const ERAS = {
-  Vacuum: { bpm: 6, swing: 0.04, hats: false, clap: true, scratch: 0, dark: 0 },
-  WhiteWave: { bpm: 8, swing: 0.06, hats: true, clap: true, scratch: 0.05, dark: 0 },
-  Crackdown: { bpm: 0, swing: 0.12, hats: false, clap: false, scratch: 0.1, dark: 0 },
-  Wars: { bpm: -2, swing: 0.16, hats: false, clap: false, scratch: 0.18, dark: -1 },
-  Reckoning: { bpm: -6, swing: 0.14, hats: false, clap: false, scratch: 0.08, dark: -1 },
-  Millennium: { bpm: -2, swing: 0.1, hats: true, clap: false, scratch: 0.04, dark: 0 },
+  Vacuum: { bpm: 6, swing: 0.04, hats: false, clap: true, scratch: 0, dark: 0, ghost: 0.0, kit: 'electro' },
+  WhiteWave: { bpm: 8, swing: 0.06, hats: true, clap: true, scratch: 0.05, dark: 0, ghost: 0.12, kit: 'electro' },
+  Crackdown: { bpm: 0, swing: 0.12, hats: false, clap: false, scratch: 0.1, dark: 0, ghost: 0.22, kit: 'dusty' },
+  Wars: { bpm: -2, swing: 0.16, hats: false, clap: false, scratch: 0.18, dark: -1, ghost: 0.3, kit: 'dusty' },
+  Reckoning: { bpm: -6, swing: 0.14, hats: false, clap: false, scratch: 0.08, dark: -1, ghost: 0.26, kit: 'dusty' },
+  Millennium: { bpm: -2, swing: 0.1, hats: true, clap: false, scratch: 0.04, dark: 0, ghost: 0.18, kit: 'electro' },
 };
 
+// Recordings, and the note each pitched one was played at.
+const KITS = {
+  electro: { kick: 'kick-808', snare: 'snare-crack' },
+  dusty: { kick: 'kick-dusty', snare: 'snare-fat' },
+};
+const BASS = 36;
+const PIANO = [['piano-f4', 65], ['piano-cs5', 73], ['piano-a5', 81]];
+const FILES = ['kick-808', 'kick-dusty', 'snare-crack', 'snare-fat', 'hat', 'hat-open', 'bass-c2',
+  'piano-f4', 'piano-cs5', 'piano-a5', 'hiss', 'scratch', 'backspin'];
+
+const samples = {};
+let loading = false;
 let ctx = null;
 let master = null;
 let bus = null;
@@ -94,6 +109,75 @@ function setup() {
   const d = noise.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   crackle = makeCrackle();
+  // A hidden tab stays silent and does no work.
+  document.addEventListener('visibilitychange', () => {
+    if (!state.on) return;
+    if (document.hidden) {
+      clearInterval(timer);
+      timer = null;
+      ctx.suspend();
+    } else {
+      ctx.resume();
+      run();
+    }
+  });
+}
+
+// Fetches the recordings one after another, drums first. A failure leaves the synthesised voice in
+// place and is tried again the next time the sound is turned on.
+async function loadKit() {
+  if (loading || navigator.connection?.saveData) return;
+  loading = true;
+  for (const name of FILES) {
+    if (samples[name]) continue;
+    try {
+      const res = await fetch(`/sound/${name}.wav`);
+      if (!res.ok) continue;
+      const raw = await res.arrayBuffer();
+      samples[name] = await new Promise((ok, no) => { ctx.decodeAudioData(raw, ok, no); });
+      if (name === 'hiss') swapCrackle();
+    } catch { /* the synthesised voice stays */ }
+  }
+  loading = false;
+}
+
+// Plays a recording if it is there; says whether it was.
+function play(name, t, { gain, rate = 1, dur, freq, attack = 0 }) {
+  const buf = samples[name];
+  if (!buf) return false;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate;
+  const g = ctx.createGain();
+  if (attack) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + attack);
+  } else g.gain.setValueAtTime(gain, t);
+  if (dur) g.gain.setTargetAtTime(0.0001, t + dur * 0.7, dur * 0.12);
+  let out = src;
+  if (freq) {
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = freq;
+    out = src.connect(f);
+  }
+  out.connect(g).connect(bus);
+  src.start(t);
+  if (dur) src.stop(t + dur * 1.5);
+  return true;
+}
+
+// The real record noise takes over from the made-up one.
+function swapCrackle() {
+  const src = ctx.createBufferSource();
+  src.buffer = samples.hiss;
+  src.loop = true;
+  const g = ctx.createGain();
+  g.gain.value = 0.05;
+  src.connect(g).connect(bus);
+  src.start();
+  crackle.stop();
+  crackle = src;
 }
 
 function makeCrackle() {
@@ -132,6 +216,7 @@ function noiseHit(t, { freq, type, q = 1, dur, gain, out = bus }) {
 
 // A turntable scratch: a noise burst whose pitch is dragged back and forth.
 function scratch(t, len) {
+  if (play('scratch', t, { gain: 0.3, rate: 0.95 + Math.random() * 0.15 })) return;
   const src = ctx.createBufferSource();
   src.buffer = noise;
   const f = ctx.createBiquadFilter();
@@ -149,37 +234,42 @@ function scratch(t, len) {
   src.start(t, Math.random() * 0.5, len + 0.05);
 }
 
-function kick(t) {
+function kick(t, vel = 1) {
+  if (play(KITS[era.kit].kick, t, { gain: 0.6 * vel })) return;
   const o = ctx.createOscillator();
   const g = ctx.createGain();
   o.frequency.setValueAtTime(130, t);
   o.frequency.exponentialRampToValueAtTime(42, t + 0.18);
-  g.gain.setValueAtTime(0.95, t);
+  g.gain.setValueAtTime(0.95 * vel, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
   o.connect(g).connect(bus);
   o.start(t);
   o.stop(t + 0.45);
 }
 
-function snare(t) {
-  noiseHit(t, { freq: 1800, type: 'bandpass', q: 0.8, dur: 0.2, gain: 0.5 });
+function snare(t, vel = 1) {
+  // A ghost note is the same drum, barely touched: quieter and duller.
+  if (play(KITS[era.kit].snare, t, { gain: 0.4 * vel, freq: vel < 0.6 ? 2600 : 0 })) return;
+  noiseHit(t, { freq: 1800, type: 'bandpass', q: 0.8, dur: 0.2, gain: 0.5 * vel });
   const o = ctx.createOscillator();
   const g = ctx.createGain();
   o.type = 'triangle';
   o.frequency.setValueAtTime(220, t);
   o.frequency.exponentialRampToValueAtTime(160, t + 0.08);
-  g.gain.setValueAtTime(0.25, t);
+  g.gain.setValueAtTime(0.25 * vel, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
   o.connect(g).connect(bus);
   o.start(t);
   o.stop(t + 0.15);
 }
 
-function hat(t, open) {
-  noiseHit(t, { freq: 8000, type: 'highpass', dur: open ? 0.22 : 0.045, gain: open ? 0.13 : 0.1 });
+function hat(t, open, vel = 1) {
+  if (play(open ? 'hat-open' : 'hat', t, { gain: (open ? 0.12 : 0.2) * vel })) return;
+  noiseHit(t, { freq: 8000, type: 'highpass', dur: open ? 0.22 : 0.045, gain: (open ? 0.13 : 0.1) * vel });
 }
 
 function bass(t, midi, dur) {
+  if (play('bass-c2', t, { gain: 0.26, rate: hz(midi) / hz(BASS), dur, freq: 900, attack: 0.004 })) return;
   const o = ctx.createOscillator();
   const f = ctx.createBiquadFilter();
   const g = ctx.createGain();
@@ -196,8 +286,11 @@ function bass(t, midi, dur) {
   o.stop(t + dur + 0.05);
 }
 
-// A soft electric-piano tone: two detuned sines and a quick bell partial.
+// An old upright piano. Without it, a soft electric-piano tone: two detuned sines and a quick
+// bell partial.
 function keys(t, midi, dur, gain = 0.07) {
+  const [name, at] = PIANO.reduce((a, b) => (Math.abs(b[1] - midi) < Math.abs(a[1] - midi) ? b : a));
+  if (play(name, t, { gain: gain * 2.2, rate: hz(midi) / hz(at), dur, freq: 2400 })) return;
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
@@ -215,19 +308,38 @@ function keys(t, midi, dur, gain = 0.07) {
   }
 }
 
+function run() {
+  if (timer) return;
+  next = Math.max(next, ctx.currentTime + 0.1);
+  timer = setInterval(schedule, 25);
+}
+
 function schedule() {
+  // After a stall, pick the beat up again instead of playing everything that was missed at once.
+  if (next < ctx.currentTime - 0.2) next = ctx.currentTime + 0.05;
   const p = PATTERNS[state.scene] ?? PATTERNS.table;
   const sixteenth = 60 / ((BPM[state.scene] ?? 88) + era.bpm) / 4;
   while (next < ctx.currentTime + LOOK) {
     const t = next + (step % 2 ? sixteenth * (era.swing ?? SWING) : 0);
-    if (p.k[step] === 'x') kick(t);
+    // Hands, not a machine: hits land a few milliseconds late, never early, and vary in weight.
+    const loose = () => t + Math.random() * 0.006;
+    const weight = 0.92 + Math.random() * 0.08;
+    // The last bar of four turns the beat around with a pick-up kick.
+    const turn = bar % 4 === 3;
+    if (p.k[step] === 'x') kick(t, step === 0 ? 1 : 0.9 * weight);
+    else if (turn && step === 13 && era.ghost) kick(t, 0.55);
     if (p.s[step] === 'x') {
-      snare(t);
-      if (era.clap) noiseHit(t + 0.012, { freq: 1200, type: 'bandpass', q: 1.4, dur: 0.12, gain: 0.3 });
+      snare(loose(), weight);
+      if (era.clap) noiseHit(t + 0.012, { freq: 1200, type: 'bandpass', q: 1.4, dur: 0.12, gain: 0.2 });
+    } else if (p.s[step] === 'g' && era.ghost) snare(loose(), era.ghost * (0.8 + Math.random() * 0.4));
+    const h = p.h[step];
+    if (h === 'x' || h === 'o') hat(loose(), h === 'o', (step % 4 === 0 ? 1 : 0.7) * weight);
+    else if (era.hats && step % 2 === 1) hat(loose(), false, 0.45);
+    if (step === 14 && turn && Math.random() < era.scratch * 4) scratch(t, sixteenth * 2);
+    // Once in a long while, the record is spun back before the loop starts over.
+    if (step === 12 && bar % 16 === 15 && Math.random() < era.scratch * 3) {
+      play('backspin', t, { gain: 0.16 });
     }
-    if (p.h[step] === 'x' || p.h[step] === 'o') hat(t, p.h[step] === 'o');
-    else if (era.hats && step % 2 === 1) hat(t, false);
-    if (step === 14 && bar % 4 === 3 && Math.random() < era.scratch * 4) scratch(t, sixteenth * 2);
     const chord = p.chords[bar % p.chords.length].map((n) => n + era.dark);
     const b = p.bass[step];
     if (b !== null && b !== undefined) bass(t, p.root + b + chord[0], sixteenth * 2.6);
@@ -261,10 +373,10 @@ export function setSound(on, music, ambience) {
   ambGain.gain.setTargetAtTime(state.ambience * state.ambience * 0.9, now, 0.2);
   if (state.on) {
     ctx.resume();
+    loadKit();
     if (!timer) {
-      next = ctx.currentTime + 0.1;
       step = 0;
-      timer = setInterval(schedule, 25);
+      run();
     }
     fade(1);
     startAmbience();

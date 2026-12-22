@@ -1,0 +1,29 @@
+Sound samples of Corner to Coast
+================================
+
+Every recording here is in the public domain under Creative Commons Zero (CC0 1.0):
+https://creativecommons.org/publicdomain/zero/1.0/
+No credit is required; it is given with thanks. Each file was trimmed, faded, mixed to mono,
+resampled and levelled for the game. The grooves, bass lines, chords and melodies are the game's own.
+
+From the Sonic Pi sample library, whose README places these samples under CC0
+https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples
+
+  file              sample in Sonic Pi    author on Freesound   original
+  kick-808.wav      bd_fat                cubix                 http://freesound.org/people/cubix/sounds/124386/
+  kick-dusty.wav    drum_heavy_kick       Zajo                  http://freesound.org/people/Zajo/sounds/4832/
+  snare-crack.wav   sn_dub                Adriak909             http://freesound.org/people/Adriak909/sounds/173142/
+  snare-fat.wav     sn_dolf               Dolfeus               http://freesound.org/people/Dolfeus/sounds/57534/
+  hat.wav           hat_cab               cabled_mess           https://freesound.org/people/cabled_mess/sounds/363203/
+  hat-open.wav      drum_cymbal_open      menegass              http://www.freesound.org/people/menegass/sounds/100055/
+  scratch.wav       vinyl_scratch         hello_flowers         http://freesound.org/people/hello_flowers/sounds/28681/
+  backspin.wav      vinyl_backspin        il112                 http://freesound.org/people/il112/sounds/182316/
+  hiss.wav          vinyl_hiss            veezay                http://freesound.org/people/veezay/sounds/130393/
+  bass-c2.wav       bass_woodsy_c         ani_music             http://freesound.org/people/ani_music/sounds/165322/
+
+From the Versilian Community Sample Library (VCSL), "Upright Piano, Knight", CC0 1.0
+https://github.com/sgossner/VCSL  (Versilian Studios and contributors)
+
+  piano-f4.wav      Sustains/Player_vl1_rr1_F3.wav
+  piano-cs5.wav     Sustains/Player_vl1_rr1_C#4.wav
+  piano-a5.wav      Sustains/Player_vl1_rr1_A4.wav
