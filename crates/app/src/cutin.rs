@@ -133,12 +133,11 @@ pub fn Stage(
     };
 
     view! {
-        <div class="stage" class:leaving=leaving class:solo=solo
+        <div class="stage" class:leaving=leaving class:solo=solo class:placed=scene.is_some()
             role="dialog" aria-modal="true" aria-labelledby="stage-title">
             {scene.map(|s| view! { <img class="stage-scene" src=format!("/scenes/{s}.webp") alt="" decoding="async"/> })}
             <div class="stage-wash"></div>
-            <div class="stage-band"></div>
-            <div class="stage-burst"></div>
+            {scene.is_none().then(|| view! { <div class="stage-band"></div><div class="stage-burst"></div> })}
             {face.map(|src| view! { <img class="stage-face" src=src alt=""/> })}
             {member.map(|m| view! {
                 <div class="stage-name">

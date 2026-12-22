@@ -257,7 +257,7 @@
     )),
     (on: "paid_tribute", by: "soldier", wait: 60, effects: [Respect(-2)], text: (
         en: "A {power} soldier nods at you in the street. \"The kid with the can,\" he tells his friend. You'll be that until you're somebody else.",
-        fr: "Un soldat des {power} te salue dans la rue. « Le gosse à la boîte », dit-il à son ami. Tu resteras ça tant que tu ne seras pas quelqu'un d'autre.",
+        fr: "Un soldat de {power} te salue dans la rue. « Le gosse à la boîte », dit-il à son ami. Tu resteras ça tant que tu ne seras pas quelqu'un d'autre.",
     )),
     (on: "gave_rosa", wait: 70, tone: Good, effects: [Standing(3)], text: (
         en: "Rosa opened a flower stall with what was in that can. Every Friday there's a carnation on your step. She pretends it's the wind.",
@@ -933,7 +933,7 @@
     )),
     (on: "y_suds/2", wait: 50, tone: Bad, effects: [Respect(-2)], text: (
         en: "{power} own the Suds-n-Duds, and your own laundry goes round in it. The new change machine keeps one quarter in five. You do the sum while the shirts dry. You wish you hadn't.",
-        fr: "Le Suds-n-Duds est aux {power}, et ton propre linge y tourne. La nouvelle machine garde une pièce sur cinq. Tu fais le calcul pendant que tes chemises sèchent. Tu n'aurais pas dû.",
+        fr: "Le Suds-n-Duds est à {power}, et ton propre linge y tourne. La nouvelle machine garde une pièce sur cinq. Tu fais le calcul pendant que tes chemises sèchent. Tu n'aurais pas dû.",
     )),
     (on: "y_unit/0", by: "pops", wait: 45, tone: Good, effects: [Heat(-4)], text: (
         en: "The album they made of you, out of that gray sedan, gets shown to a judge: fourteen days, eighty photographs, dominoes in every one. He asks who was winning.",
@@ -989,7 +989,7 @@
     )),
     (on: "pawn_ticket/1", by: "soldier", wait: 50, tone: Bad, effects: [Nerve(-2)], text: (
         en: "A captain from {power} is wearing a cheap watch, and wearing it like gold. \"From an old ticket,\" he says. \"You'd be amazed what was folded under it.\" You sold it for $150.",
-        fr: "Un capitaine des {power} porte une montre bon marché comme si elle était en or. « Un vieux ticket, dit-il. Tu n'imagines pas ce qu'il y avait plié dessous. » Tu l'avais vendu 150 $.",
+        fr: "Un capitaine de {power} porte une montre bon marché comme si elle était en or. « Un vieux ticket, dit-il. Tu n'imagines pas ce qu'il y avait plié dessous. » Tu l'avais vendu 150 $.",
     )),
     (on: "pawn_ticket/2", by: "deacon", wait: 50, effects: [Bond("deacon",-1)], text: (
         en: "\"Eleven forty-seven,\" says Deacon, for no reason, over the accounts. It's the number of the ticket you burned. He's written it in the margin. He isn't a man who likes a gap.",
@@ -1017,7 +1017,7 @@
     )),
     (on: "goldstar_book/1", by: "soldier", wait: 50, effects: [Heat(-3)], text: (
         en: "\"You sent back a book, once,\" says a soldier from {power}. \"Did you read it first?\" You tell him no. He looks at you with real pity, and lets your truck go by.",
-        fr: "« Un jour, tu nous as rendu un livre, dit un soldat des {power}. Tu l'avais lu, avant ? » Tu réponds non. Il te regarde avec une vraie pitié, et laisse passer ton camion.",
+        fr: "« Un jour, tu nous as rendu un livre, dit un soldat de {power}. Tu l'avais lu, avant ? » Tu réponds non. Il te regarde avec une vraie pitié, et laisse passer ton camion.",
     )),
     (on: "goldstar_book/2", wait: 50, tone: Good, effects: [Standing(3)], text: (
         en: "Strangers have been leaving things at the pawnshop door: a pie, a bottle, somebody's good umbrella. The old man never told anyone whose debts were in the book you burned. They found out.",

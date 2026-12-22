@@ -271,6 +271,9 @@ pub fn GameScreen() -> impl IntoView {
     let voice = StoredValue::new("pops");
     let last_seq = StoredValue::new(None::<u64>);
     let celebrations = RwSignal::new(VecDeque::<Event>::new());
+    let recalling = Memo::new(move |_| {
+        celebrations.with(|q| q.iter().any(|e| matches!(e.kind, EventKind::Echo { .. })))
+    });
     let away = RwSignal::new(None::<Recap>);
     let year = RwSignal::new(None::<engine::YearReport>);
     let show_end = RwSignal::new(false);
@@ -851,7 +854,8 @@ pub fn GameScreen() -> impl IntoView {
                     <WeekButton me lang busy on_move show_end/>
                     <MapModes mode me dive world on_pick lang before has_before/>
                     <PlaceInspector target=inspect world me lang on_enter/>
-                    {move || situation.get().map(|s| {
+                    // One thing at a time: an old choice that comes back has its say first.
+                    {move || situation.get().filter(|_| !recalling.get()).map(|s| {
                         let (cash, doors, year) = me.with_untracked(|m| {
                             m.as_ref().map_or((0, Vec::new(), 0), |m| {
                                 (m.player.cash, m.doors.clone(), m.player.life.year)
