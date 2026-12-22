@@ -22,10 +22,10 @@ impl Lang {
     }
 
     /// French contracts "de" and "à" with a gang name that starts with an article:
-    /// "le coin de Le Cartel" reads "le coin du Cartel".
+    /// "le coin de Le Cartel" reads "le coin du Cartel". English drops the doubled article.
     pub fn contract(self, text: String) -> String {
         if self != Lang::Fr {
-            return text;
+            return text.replace("The The ", "The ").replace("the The ", "the ");
         }
         [
             ("de Le ", "du "),
@@ -411,7 +411,7 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
 
 pub fn act_name(lang: Lang, act: Act) -> &'static str {
     match act {
-        Act::Dice => lang.of("Run a dice game", "Lancer une partie de dés"),
+        Act::Dice => lang.of("Run a dice game", "Jouer aux dés"),
         Act::Collect => lang.of("Collect", "Encaisser"),
         Act::Recruit => lang.of("Recruit", "Recruter"),
         Act::TakeCorner => lang.of("Take a corner", "Prendre un coin"),
@@ -589,9 +589,9 @@ pub fn skipped(lang: Lang, s: &engine::Skip, years: bool) -> String {
         (true, n) => format!("{n} {}", lang.of("years", "ans")),
     };
     let cash = if s.cash > 0 {
-        format!("+{}", money(s.cash))
+        format!("+{}", money(lang, s.cash))
     } else {
-        money(s.cash)
+        money(lang, s.cash)
     };
     format!(
         "{time} : {cash}, {} {}, {} {}.",
@@ -613,16 +613,74 @@ pub fn era(lang: Lang, era: Era) -> &'static str {
     }
 }
 
-pub fn money(cash: i64) -> String {
+pub fn money(lang: Lang, cash: i64) -> String {
     let digits = cash.unsigned_abs().to_string();
     let mut out = String::new();
     for (i, ch) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
+            out.push_str(lang.of(",", "\u{202f}"));
         }
         out.push(ch);
     }
-    format!("{}${out}", if cash < 0 { "-" } else { "" })
+    let sign = if cash < 0 { "-" } else { "" };
+    match lang {
+        Lang::En => format!("{sign}${out}"),
+        Lang::Fr => format!("{sign}{out}\u{a0}$"),
+    }
+}
+
+/// A portrait, for players who cannot see it.
+pub fn face(lang: Lang, id: &str) -> &'static str {
+    match id {
+        "you" => lang.of(
+            "Spiky dark hair, black jacket",
+            "Cheveux noirs en pointes, veste noire",
+        ),
+        "p-larin" => lang.of("Dark hair, waistcoat", "Cheveux noirs, gilet"),
+        "p-glasses" => lang.of("Dark hair, glasses", "Cheveux noirs, lunettes"),
+        "p-daniel" => lang.of("Long brown hair", "Cheveux bruns mi-longs"),
+        "p-katrin" => lang.of("Red hair, striped jacket", "Cheveux roux, veste rayée"),
+        "p-helen" => lang.of(
+            "Short dark hair, dark skin",
+            "Cheveux noirs courts, peau foncée",
+        ),
+        "p-daria" => lang.of("Dark hair, blue coat", "Cheveux noirs, manteau bleu"),
+        "p-dana" => lang.of("Blond hair, green jacket", "Cheveux blonds, veste verte"),
+        _ => lang.of("Portrait", "Portrait"),
+    }
+}
+
+/// What a job pays: cash and reputation.
+pub fn reward(lang: Lang, cash: i64, rep: impl std::fmt::Display) -> String {
+    format!("{} · +{rep} {}", money(lang, cash), lang.of("rep", "rép."))
+}
+
+/// Why an action has nothing to give right now.
+pub fn act_blocked(lang: Lang, act: Act) -> &'static str {
+    match act {
+        Act::Recruit => lang.of(
+            "Needs more cash, or another corner",
+            "Il faut plus d'argent, ou un coin de plus",
+        ),
+        _ => lang.of("No corner to collect from yet", "Aucun coin où encaisser"),
+    }
+}
+
+pub fn act_blocked_short(lang: Lang, act: Act) -> &'static str {
+    match act {
+        Act::Recruit => lang.of("not yet", "pas encore"),
+        _ => lang.of("no corner", "aucun coin"),
+    }
+}
+
+/// An action's effect in a glance, where a phone has no room for the hint.
+pub fn act_effect(lang: Lang, act: Act) -> &'static str {
+    match act {
+        Act::Dice | Act::Collect => "+$",
+        Act::Recruit => "−$",
+        Act::TakeCorner => lang.of("+1 corner", "+1 coin"),
+        Act::LayLow => lang.of("−heat", "−pression"),
+    }
 }
 
 #[cfg(test)]

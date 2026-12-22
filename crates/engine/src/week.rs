@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::calendar::TICKS_PER_WEEK;
-use crate::hood::{Holder, corner, corners};
+use crate::hood::{Corner, Holder, corner, corners};
 use crate::player::{Player, ThreatKind, Tone, tx};
 use crate::world::Text;
 
@@ -57,6 +57,10 @@ impl Player {
             respect: self.respect,
             hood: self.hood.iter().map(|s| (s.id.clone(), s.holder)).collect(),
         }
+    }
+
+    pub(crate) fn open_week(&mut self, tick: u64) {
+        self.week_mark = Some(self.mark(tick / TICKS_PER_WEEK + 1));
     }
 
     /// Called every tick: starts the first week, and closes each week on its last tick.
@@ -137,6 +141,27 @@ impl Player {
         self.week_mark = Some(self.mark(week));
     }
 
+    /// The corner the goal is about, unless something more pressing than turf comes first.
+    pub fn goal_corner(&self) -> Option<&'static Corner> {
+        if self.situation.is_some() || self.threat.is_some() {
+            return None;
+        }
+        self.contested
+            .as_deref()
+            .and_then(corner)
+            .or_else(|| {
+                corners()
+                    .iter()
+                    .find(|c| self.holder(&c.id) == Holder::Open)
+            })
+            .or_else(|| {
+                corners()
+                    .iter()
+                    .filter(|c| self.holder(&c.id) != Holder::You)
+                    .min_by_key(|c| c.guard)
+            })
+    }
+
     /// The one thing worth doing next, in plain words. `{corner}`, `{power}` and `{rival}` are filled
     /// in already where the engine knows them; the app fills the gang names.
     pub fn goal(&self) -> Text {
@@ -158,37 +183,27 @@ impl Player {
                 ),
             };
         }
-        if let Some(c) = self.contested.as_deref().and_then(corner) {
-            return tx(
-                format!("Hold {}: the crew that lost it wants it back.", c.name.en),
-                format!(
-                    "{} : tiens bon, l'équipe qui l'a perdu veut le récupérer.",
-                    c.name.fr
-                ),
-            );
-        }
-        if let Some(c) = corners()
-            .iter()
-            .find(|c| self.holder(&c.id) == Holder::Open)
-        {
-            return tx(
-                format!("Take {}: nobody holds it yet.", c.name.en),
-                format!("{} : personne ne le tient encore. Prends-le.", c.name.fr),
-            );
-        }
-        if let Some(c) = corners()
-            .iter()
-            .filter(|c| self.holder(&c.id) != Holder::You)
-            .min_by_key(|c| c.guard)
-        {
-            let who = if self.holder(&c.id) == Holder::Owner {
-                "{power}"
-            } else {
-                "{rival}"
+        if let Some(c) = self.goal_corner() {
+            let (en, fr) = (&c.name.en, &c.name.fr);
+            let who = match self.holder(&c.id) {
+                Holder::You => {
+                    return tx(
+                        format!("Hold {en}: the crew that lost it wants it back."),
+                        format!("{fr} : tiens bon, l'équipe qui l'a perdu veut le récupérer."),
+                    );
+                }
+                Holder::Open => {
+                    return tx(
+                        format!("Take {en}: nobody holds it yet."),
+                        format!("{fr} : personne ne le tient encore. Prends-le."),
+                    );
+                }
+                Holder::Owner => "{power}",
+                Holder::Rival => "{rival}",
             };
             return tx(
-                format!("Take {} from {who}.", c.name.en),
-                format!("{} : prends-le à {who}.", c.name.fr),
+                format!("Take {en} from {who}."),
+                format!("{fr} : prends-le à {who}."),
             );
         }
         tx(

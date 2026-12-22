@@ -7,9 +7,9 @@
 use engine::ThreatKind;
 use leptos::prelude::*;
 
-use crate::PlayerView;
 use crate::i18n::Lang;
 use crate::map3d::MapMode;
+use crate::{PlayerView, WorldView};
 
 fn name(l: Lang, m: MapMode) -> &'static str {
     match m {
@@ -179,6 +179,8 @@ pub fn MapModes(
     mode: RwSignal<MapMode>,
     me: RwSignal<Option<PlayerView>>,
     dive: RwSignal<Option<String>>,
+    world: Signal<Option<WorldView>>,
+    on_pick: Callback<(String, String)>,
     lang: RwSignal<Lang>,
     before: RwSignal<bool>,
     has_before: Signal<bool>,
@@ -253,14 +255,31 @@ pub fn MapModes(
                     type="button"
                     class="mode-key"
                     aria-expanded=move || open.get().to_string()
-                    aria-label=move || lang.get().of("Legend", "Légende")
+                    aria-label=move || lang.get().of("Legend and cities", "Légende et villes")
                     on:click=move |_| open.update(|o| *o = !*o)
                 >
                     {move || if open.get() { "×".to_string() } else { "?".to_string() }}
                 </button>
             </div>
             <Show when=move || open.get()>
-                <ul class="mode-legend">{lines}</ul>
+                <div class="mode-legend">
+                    <ul>{lines}</ul>
+                    // Every city without aiming at the map: for the keyboard, and for small screens.
+                    <select aria-label=move || lang.get().of("Look at a city", "Voir une ville")
+                        on:change=move |ev| {
+                            let id = event_target_value(&ev);
+                            if !id.is_empty() {
+                                on_pick.run(("city".into(), id));
+                            }
+                        }>
+                        <option value="">{move || lang.get().of("Look at a city…", "Voir une ville…")}</option>
+                        {move || world.with(|w| {
+                            let mut all: Vec<_> = w.iter().flat_map(|w| &w.cities).map(|c| (c.name.clone(), c.state.clone(), c.id.clone())).collect();
+                            all.sort();
+                            all.into_iter().map(|(name, state, id)| view! { <option value=id>{format!("{name}, {state}")}</option> }).collect_view()
+                        })}
+                    </select>
+                </div>
             </Show>
         </section>
     }

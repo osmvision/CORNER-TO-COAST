@@ -4,8 +4,8 @@ use std::time::Duration;
 use engine::{Event, EventKind, Job, Recap, Text, titles};
 use leptos::prelude::*;
 
+use crate::PlayerView;
 use crate::i18n::{self, Key, Lang, t};
-use crate::{PlayerView, WorldView, leaderboard};
 
 fn tr(lang: Lang, key: Key, pairs: &[(&str, String)]) -> String {
     pairs.iter().fold(t(lang, key).to_string(), |s, (k, v)| {
@@ -73,10 +73,10 @@ pub fn JobsPanel(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> impl
                             let k3 = key.clone();
                             let text = j.text.clone();
                             view! {
-                                <li class:close=move || { let (p, t) = progress(&key); p + 1 >= t }>
+                                <li class:close=move || { let (p, t) = progress(&key); t > 1 && p + 1 >= t }>
                                     <p>{move || lang.get().pick(&text).to_string()}</p>
                                     <div class="jobbar"><div style=move || { let (p, t) = progress(&k2); format!("width: {}%", p * 100 / t) }></div></div>
-                                    <span class="pay">{format!("{} · +{} rep", i18n::money(j.cash), j.rep)}</span>
+                                    <span class="pay">{move || i18n::reward(lang.get(), j.cash, j.rep)}</span>
                                     <b>{move || { let (p, t) = progress(&k3); format!("{p}/{t}") }}</b>
                                 </li>
                             }
@@ -108,9 +108,9 @@ pub fn Celebration(queue: RwSignal<VecDeque<Event>>, lang: RwSignal<Lang>) -> im
                 <div class=format!("celebrate big {class}") on:click=move |_| next()>
                     <div class="cel-burst"></div>
                     <img class="cel-face" src="/cast/pops.webp" alt=""/>
-                    <section class="cel-card">
+                    <section class="cel-card" role="dialog" aria-modal="true" aria-labelledby="cel-title">
                         <span class="cel-kicker">{kicker}</span>
-                        <h2 class="cel-title">{title}</h2>
+                        <h2 class="cel-title" id="cel-title">{title}</h2>
                         {body}
                         <button class="primary" autofocus>{tx(Key::Continue)}</button>
                     </section>
@@ -132,9 +132,9 @@ pub fn Celebration(queue: RwSignal<VecDeque<Event>>, lang: RwSignal<Lang>) -> im
             EventKind::PageFound { page, title, teaser } => view! {
                 <div class="celebrate big page" on:click=move |_| next()>
                     <div class="cel-burst"></div>
-                    <section class="torn">
+                    <section class="torn" role="dialog" aria-modal="true" aria-labelledby="cel-title">
                         <span class="cel-kicker">{move || tr(lang.get(), Key::PageOf, &[("n", page.to_string())])}</span>
-                        <h2 class="cel-title">{pick(title)}</h2>
+                        <h2 class="cel-title" id="cel-title">{pick(title)}</h2>
                         <p class="teaser">{move || format!("\u{201c}{}\u{201d}", lang.get().pick(&teaser))}</p>
                         <button class="primary" autofocus>{tx(Key::Continue)}</button>
                     </section>
@@ -149,7 +149,7 @@ pub fn Celebration(queue: RwSignal<VecDeque<Event>>, lang: RwSignal<Lang>) -> im
             ),
             EventKind::BookComplete { rep } => big(
                 tx(Key::BookDone).into_any(),
-                format!("+{rep} rep").into_any(),
+                (move || format!("+{rep} {}", lang.get().of("rep", "rép."))).into_any(),
                 ().into_any(),
                 "book",
             ),
@@ -157,7 +157,7 @@ pub fn Celebration(queue: RwSignal<VecDeque<Event>>, lang: RwSignal<Lang>) -> im
                 view! {
                     <span class="done-stamp">{tx(Key::Done)}</span>
                     <p>{pick(job)}</p>
-                    <b>{format!("+{} · +{rep} rep", i18n::money(cash))}</b>
+                    <b>{move || format!("+{}", i18n::reward(lang.get(), cash, rep))}</b>
                     {lucky.then(|| view! { <p class="lucky">{tx(Key::Lucky)}</p> })}
                 }
                 .into_any(),
@@ -169,7 +169,7 @@ pub fn Celebration(queue: RwSignal<VecDeque<Event>>, lang: RwSignal<Lang>) -> im
                     <div class="punch big-punch">
                         {(1..=7u32).map(|d| view! { <i class:on={d < streak.min(7)} class:slam={d == streak.min(7)}>{d}</i> }).collect_view()}
                     </div>
-                    <b>{format!("+{} · +{rep} rep", i18n::money(cash))}</b>
+                    <b>{move || format!("+{}", i18n::reward(lang.get(), cash, rep))}</b>
                     {grace.then(|| view! { <p>{tx(Key::StreakHeld)}</p> })}
                 }
                 .into_any(),
@@ -196,7 +196,7 @@ pub fn RecapCard(
             format!(
                 "{}{}",
                 if v >= 0 { "+" } else { "\u{2212}" },
-                i18n::money(v.abs())
+                i18n::money(lang.get(), v.abs())
             )
         };
         let num = |v: i64| format!("{v:+}");
@@ -216,9 +216,9 @@ pub fn RecapCard(
         let rested = r.hustle >= r.hustle_max;
         Some(view! {
             <div class="recap-wash" on:click=close>
-                <section class="recap" on:click=|ev| ev.stop_propagation()>
+                <section class="recap" role="dialog" aria-modal="true" aria-labelledby="recap-title" on:click=|ev| ev.stop_propagation()>
                     <span class="cel-kicker">{move || t(lang.get(), Key::Away)}</span>
-                    <h2>{move || tr(lang.get(), Key::AwayTurns, &[("n", r.ticks.to_string())])}</h2>
+                    <h2 id="recap-title">{move || tr(lang.get(), Key::AwayTurns, &[("n", r.ticks.to_string())])}</h2>
                     <dl>
                         {stats.into_iter().enumerate().map(|(i, (k, s, good))| view! {
                             <div style=format!("--i: {i}") class:good=good class:bad=!good>
@@ -240,81 +240,5 @@ pub fn RecapCard(
                 </section>
             </div>
         })
-    }
-}
-
-#[component]
-pub fn StreetBoard(
-    pid: Option<String>,
-    city: Option<String>,
-    world: WorldView,
-    lang: RwSignal<Lang>,
-) -> impl IntoView {
-    let board = RwSignal::new("Rep");
-    let local = RwSignal::new(false);
-    let has_city = city.is_some();
-    let data = LocalResource::new(move || {
-        let (b, l) = (board.get(), local.get());
-        let id = pid.clone().unwrap_or_default();
-        let c = if l {
-            city.clone().unwrap_or_default()
-        } else {
-            String::new()
-        };
-        async move { leaderboard(id, b.to_string(), c).await.ok() }
-    });
-    let tab = move |b: &'static str, k: Key| {
-        view! { <button class:on=move || board.get() == b on:click=move |_| board.set(b)>{move || t(lang.get(), k)}</button> }
-    };
-    let fmt = move |v: i64| {
-        if board.get_untracked() == "Cash" {
-            i18n::money(v)
-        } else {
-            v.to_string()
-        }
-    };
-    view! {
-        <section class="street">
-            <h3 class="rule-title"><span>{move || t(lang.get(), Key::Street)}</span></h3>
-            <div class="tabs">
-                {tab("Rep", Key::BoardRep)}
-                {tab("Cash", Key::BoardCash)}
-                {tab("Corners", Key::BoardCorners)}
-                {has_city.then(|| view! {
-                    <button class="scope" on:click=move |_| local.update(|l| *l = !*l)>
-                        {move || t(lang.get(), if local.get() { Key::YourCity } else { Key::Nationwide })}
-                    </button>
-                })}
-            </div>
-            {move || data.get().flatten().map(|lb| {
-                let world = world.clone();
-                let rows = lb.top.iter().chain(lb.you.iter().filter(|y| !lb.top.iter().any(|r| r.you && r.place == y.place))).cloned().collect::<Vec<_>>();
-                let gap = lb.gap.zip(lb.you.as_ref().map(|y| y.place.saturating_sub(1)));
-                if rows.is_empty() {
-                    return view! { <p class="empty">{move || t(lang.get(), Key::NobodyYet)}</p> }.into_any();
-                }
-                view! {
-                    <ol class="board">
-                        {rows.into_iter().map(|r| {
-                            let place_name = world.city(&r.city).map(|c| c.name.clone()).unwrap_or(r.city.clone());
-                            let title = r.title.clone();
-                            view! {
-                                <li class:you=r.you>
-                                    <b class="place">{format!("#{}", r.place)}</b>
-                                    <div class="who">
-                                        <b>{r.name.clone()}{(!r.nickname.is_empty()).then(|| format!(" \u{201c}{}\u{201d}", r.nickname))}</b>
-                                        <span>{move || format!("{} · {place_name}", lang.get().pick(&title))}</span>
-                                    </div>
-                                    <span class="val">{fmt(r.value)}</span>
-                                </li>
-                            }
-                        }).collect_view()}
-                    </ol>
-                    {gap.filter(|(_, p)| *p > 0).map(|(g, p)| view! {
-                        <p class="nudge">{move || tr(lang.get(), Key::Behind, &[("gap", fmt(g)), ("place", p.to_string())])}</p>
-                    })}
-                }.into_any()
-            })}
-        </section>
     }
 }

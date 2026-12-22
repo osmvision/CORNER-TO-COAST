@@ -174,6 +174,11 @@ impl Player {
         HUSTLE_MAX + self.perks(Perk::HustleMax) as u8
     }
 
+    /// Cash for the handshake and a corner to feed the new mouth.
+    pub fn can_recruit(&self) -> bool {
+        self.crew.len() < self.crew_room() && self.cash >= self.recruit_cost()
+    }
+
     pub fn recruit_cost(&self) -> i64 {
         let smooth = if self.identity.temperament == crate::Temperament::Smooth {
             15
@@ -200,7 +205,7 @@ impl Player {
     /// The player's own luck, apart from the world's dice so it never shifts anyone else's rolls.
     pub(crate) fn luck(&mut self) -> Rng {
         self.rolls += 1;
-        Rng::for_tick(fnv(&self.id) ^ 0x4c55_434b, self.rolls)
+        Rng::for_tick(fnv(&self.id) ^ 0x4c55_434b ^ self.luck_seed, self.rolls)
     }
 
     pub(crate) fn event(&mut self, tick: u64, kind: EventKind) {

@@ -30,22 +30,24 @@ pub fn ResourceBar(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> im
         <dl class="resbar" aria-label=move || lang.get().of("Your resources", "Tes ressources")>
             <div class="res res-cash">
                 <dt><span>{move || word(Key::Cash)}</span></dt>
-                <dd><Ticker value=cash money=true/></dd>
+                <dd><Ticker value=cash money=lang/></dd>
             </div>
-            {move || {
-                let h = heat.get();
-                let from = prev_heat.get_value();
-                prev_heat.set_value(h);
-                view! {
-                    <div class="res res-heat" class:hot={h >= 60} class:rising={h > from}>
-                        <dt><i aria-hidden="true">"▲"</i><span>{move || word(Key::Heat)}</span></dt>
-                        <dd>
-                            <b>{h}</b>
-                            <span class="res-bar" aria-hidden="true"><span style=format!("--from: {from}%; --to: {h}%")></span></span>
-                        </dd>
-                    </div>
-                }
-            }}
+            <div class="res res-heat" class:hot=move || { heat.get() >= 60 }>
+                <dt><i aria-hidden="true">"▲"</i><span>{move || word(Key::Heat)}</span></dt>
+                <dd>
+                    <Ticker value=heat/>
+                    {move || {
+                        let h = heat.get();
+                        let from = prev_heat.get_value();
+                        prev_heat.set_value(h);
+                        view! {
+                            <span class="res-bar" class:rising={h > from} aria-hidden="true">
+                                <span style=format!("--from: {from}%; --to: {h}%")></span>
+                            </span>
+                        }
+                    }}
+                </dd>
+            </div>
             <div class="res">
                 <dt><i aria-hidden="true">"★"</i><span>{move || word(Key::Respect)}</span></dt>
                 <dd><Ticker value=respect/></dd>

@@ -144,7 +144,12 @@ impl Player {
     /// Fills in the neighbourhood for a new or older save. Corners an older save already held are
     /// placed on the open corners first, then on gang corners.
     pub(crate) fn ensure_hood(&mut self) {
-        if self.hood.len() != corners().len() {
+        let known = self
+            .hood
+            .iter()
+            .map(|s| &s.id)
+            .eq(corners().iter().map(|c| &c.id));
+        if !known {
             let old = std::mem::take(&mut self.hood);
             self.hood = corners()
                 .iter()

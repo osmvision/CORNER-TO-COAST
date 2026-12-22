@@ -14,5 +14,5 @@
     (kind: Cash, text: (en: "Have ${n} in the coffee can", fr: "Avoir {n} $ dans la boîte de café")),
     (kind: Crew, text: (en: "Run a crew of {n}", fr: "Diriger une équipe de {n}")),
     (kind: Respect, text: (en: "Reach {n} respect", fr: "Atteindre {n} de respect")),
-    (kind: Cool, text: (en: "Keep heat under 30 for {n} hour{s}", fr: "Garder la pression sous 30 pendant {n} heures")),
+    (kind: Cool, text: (en: "Keep heat under 30 until the week ends", fr: "Garder la pression sous 30 jusqu'à la fin de la semaine")),
 ]

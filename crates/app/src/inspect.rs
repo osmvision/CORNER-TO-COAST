@@ -78,7 +78,7 @@ pub fn PlaceInspector(
                     "Takes in {n} a week for whoever holds it.",
                     "Rapporte {n} par semaine à qui la tient.",
                 )
-                .replace("{n}", &money(c.income)),
+                .replace("{n}", &money(l, c.income)),
             ];
             if !roads.is_empty() {
                 why.push(format!(
@@ -157,7 +157,7 @@ pub fn PlaceInspector(
                                         <li>
                                             <button on:click=move |_| target.set(Some(("city".into(), pick.clone())))>
                                                 <b>{name}</b>
-                                                <span>{format!("{} / {}", money(income), l.of("week", "sem."))}</span>
+                                                <span>{format!("{} / {}", money(l, income), l.of("week", "sem."))}</span>
                                             </button>
                                         </li>
                                     }
@@ -185,7 +185,7 @@ pub fn PlaceInspector(
         let label = title.clone();
         Some(view! {
             <div class="sheet-scrim" on:click=close></div>
-            <aside class="corner-sheet inspect-sheet" role="dialog" aria-label=label>
+            <aside class="corner-sheet inspect-sheet" role="dialog" aria-modal="true" aria-label=label>
                 <header>
                     <div>
                         <h2>{title}</h2>

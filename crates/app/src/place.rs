@@ -141,7 +141,8 @@ pub fn PlaceScene(
                 Some(
                     t(l, Key::MovingIn)
                         .replace("{power}", l.pick(&who.name))
-                        .replace("{city}", &c.name),
+                        .replace("{city}", &c.name)
+                        .replace("{n}", &i.due.saturating_sub(w.tick).max(1).to_string()),
                 )
             })
             .collect();
@@ -224,7 +225,7 @@ pub fn PlaceScene(
                     <button disabled=cash < cost || busy on:click=move |_| on_spend.run((what, String::new()))>
                         <b>{name}</b>
                         <small>{hint}</small>
-                        <span class="price">{format!("${cost}")}</span>
+                        <span class="price">{i18n::money(l, cost)}</span>
                     </button>
                 </div>
             })
@@ -241,6 +242,7 @@ pub fn PlaceScene(
                         let cost = act.cost();
                         let off = move || me.with(|m| m.as_ref().is_none_or(|m| {
                             m.first_night || m.situation.is_some() || m.player.hustle < cost
+                                || (act == Act::Collect && m.player.corners == 0)
                         }));
                         view! {
                             <button disabled=off on:click=move |_| on_act.run(act)>
@@ -263,9 +265,9 @@ pub fn PlaceScene(
                     Some(src) => view! { <img class="scene-face" src=src alt=""/> }.into_any(),
                     None => view! { <img class="scene-face scene-logo" src=format!("/logos/{}.svg", gang.id) alt=""/> }.into_any(),
                 }}
-                <section class="scene-card">
+                <section class="scene-card" aria-labelledby="scene-title" role="dialog" aria-modal="true">
                     <p class="scene-kicker">{c.name.clone()}</p>
-                    <h2>{title}</h2>
+                    <h2 id="scene-title">{title}</h2>
                     <p class="scene-line">{text}</p>
                     {precinct}
                     {gang_card}

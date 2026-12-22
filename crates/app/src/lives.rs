@@ -8,10 +8,18 @@ use leptos::{prelude::*, task::spawn_local};
 use crate::i18n::{self, Lang};
 use crate::{Lives, SaveSummary, erase_life, list_lives, pick_life};
 
-fn reload() {
+pub fn reload() {
     #[cfg(feature = "hydrate")]
     if let Some(w) = web_sys::window() {
         let _ = w.location().reload();
+    }
+}
+
+/// Other tabs still show the life left behind: this makes them load again (see dialogs.js).
+fn tell_other_tabs() {
+    #[cfg(feature = "hydrate")]
+    if let Some(s) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+        let _ = s.set_item("ctc_life", &js_sys::Date::now().to_string());
     }
 }
 
@@ -80,6 +88,7 @@ pub fn LivesMenu(
         busy.set(true);
         spawn_local(async move {
             if pick_life(id, slot).await.is_ok() {
+                tell_other_tabs();
                 if empty {
                     mark_fresh();
                 }
@@ -100,6 +109,7 @@ pub fn LivesMenu(
         busy.set(true);
         spawn_local(async move {
             if erase_life(id.clone(), slot).await.is_ok() {
+                tell_other_tabs();
                 if chosen == Some(slot) {
                     reload();
                 } else if let Ok(l) = list_lives(id).await {
@@ -132,7 +142,7 @@ pub fn LivesMenu(
                     "{} · {} · {} · {} {}",
                     l.of("Week {n}", "Semaine {n}").replace("{n}", &s.week.to_string()),
                     i18n::month_year(l, s.month, s.year),
-                    i18n::money(s.cash),
+                    i18n::money(l, s.cash),
                     s.corners,
                     l.of("corners", "coins"),
                 );

@@ -884,7 +884,7 @@ impl Player {
     }
 
     /// Brings saves from before the life campaign into it.
-    fn start_life(&mut self, tick: u64) {
+    pub(crate) fn start_life(&mut self, tick: u64) {
         if self.life.year != 0 {
             return;
         }
@@ -1623,6 +1623,12 @@ mod tests {
 
     /// Moves the clock to the first tick of a year without playing it.
     fn jump_to(w: &mut World, year: i32) {
+        // A life nobody has played yet starts in the year we land in.
+        let now = w.tick;
+        for p in w.players.iter_mut().filter(|p| p.joined == now) {
+            p.life.year = 0;
+            p.life.year_mark = None;
+        }
         while date_at(w.tick).year < year {
             w.tick += TICKS_PER_WEEK;
         }

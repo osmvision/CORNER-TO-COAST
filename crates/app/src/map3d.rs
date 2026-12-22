@@ -226,7 +226,7 @@ pub fn place_label(w: &WorldView, city: &str, place: &str, lang: Lang) -> String
         "store" => t(lang, Key::PlaceStore).into(),
         "suds" => t(lang, Key::PlaceSuds).into(),
         "precinct" => t(lang, Key::PlacePrecinct).into(),
-        "club" => t(lang, Key::PlaceClub).replace("{power}", &power(owner)),
+        "club" => lang.contract(t(lang, Key::PlaceClub).replace("{power}", &power(owner))),
         _ => lang.contract(
             t(lang, Key::PlaceRival).replace("{power}", &power(rivals(w, city).first().copied())),
         ),

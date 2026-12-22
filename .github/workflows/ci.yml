@@ -30,6 +30,7 @@ jobs:
       - run: cargo clippy -p engine -p server --all-targets -- -D warnings
       - run: cargo clippy -p frontend --target wasm32-unknown-unknown -- -D warnings
       - run: cargo test -p engine
+      - run: cargo test -p app --features ssr
 
   build:
     name: Release build and security smoke test

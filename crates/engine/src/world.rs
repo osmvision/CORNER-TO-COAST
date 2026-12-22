@@ -10,7 +10,7 @@ use crate::rng::{Rng, fnv};
 use crate::turf::{Intent, WorldEvent};
 
 /// Player-facing text in every supported language.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Text {
     pub en: String,
     pub fr: String,
@@ -296,6 +296,10 @@ impl World {
             p.set_identity(identity);
         }
         p.ensure_hood();
+        p.luck_seed = self.seed;
+        // The first week and year count from here, not from the first turn's end.
+        p.open_week(self.tick);
+        p.start_life(self.tick);
         p.mark_seen(self.tick);
         self.players.push(p);
         Ok(self.players.last().expect("just pushed"))
@@ -401,10 +405,17 @@ impl World {
         Ok(entry)
     }
 
-    /// Brings older saves up to date: every player gets their named corners.
+    /// Brings older saves up to date: every player gets their named corners, and a scene that has
+    /// left the story since is let go, or the save would wait for its answer for good.
     pub fn upgrade(&mut self) {
         for p in &mut self.players {
             p.ensure_hood();
+            if p.situation
+                .as_deref()
+                .is_some_and(|s| crate::situation(s).is_none())
+            {
+                p.situation = None;
+            }
         }
     }
 

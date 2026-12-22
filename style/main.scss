@@ -18,6 +18,9 @@ $bolt: polygon(62% 0%, 8% 56%, 44% 56%, 30% 100%, 92% 40%, 56% 40%, 78% 0%);
   --hard: 6px 6px 0 var(--ink);
   --snap: cubic-bezier(0.2, 1.3, 0.4, 1);
   --gap: 14px;
+  // Clear of the notch and the home bar.
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 *,
@@ -43,8 +46,14 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: 3px solid var(--paper);
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px var(--ink) !important;
+}
+
+[tabindex="-1"]:focus {
+  outline: none;
+  box-shadow: none !important;
 }
 
 button {
@@ -58,9 +67,12 @@ button {
   cursor: pointer;
   transition: background 150ms var(--ease-out), color 150ms var(--ease-out), transform 150ms var(--ease-out);
 
-  &:hover:not(:disabled) {
-    background: var(--ink);
-    color: var(--paper);
+  // On a touch screen a tapped button would keep its hover colours.
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: var(--ink);
+      color: var(--paper);
+    }
   }
 
   &:active:not(:disabled) {
@@ -68,12 +80,12 @@ button {
   }
 
   &:disabled {
-    color: #8f897d;
+    color: #625c51;
     border-color: #a8a194;
     cursor: not-allowed;
 
     small {
-      color: #a8a194;
+      color: #625c51;
     }
   }
 }
@@ -92,7 +104,8 @@ select {
 .game {
   position: fixed;
   inset: 0;
-  overflow: hidden;
+  // Not `hidden`: the browser may still scroll a hidden box to a focused button, map and all.
+  overflow: clip;
   // Where the side panels start: under the masthead, and under the resource strip once joined.
   --top: 64px;
 
@@ -491,101 +504,6 @@ button.primary {
     color: var(--ink-2);
   }
 
-  .cash {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    border-top: 1.5px solid var(--ink);
-    padding-top: 8px;
-
-    > span {
-      font: 800 0.7rem/1 var(--label);
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-    }
-
-    strong {
-      font: 900 1.9rem/1 var(--display);
-      font-variant-numeric: tabular-nums;
-    }
-  }
-
-  .heat {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 8px;
-    margin: 10px 0;
-    font: 800 0.7rem/1 var(--label);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-
-    .bar {
-      height: 9px;
-      border: 1.5px solid var(--ink);
-      background: var(--paper-shade);
-
-      div {
-        width: var(--to);
-        height: 100%;
-        background: var(--red);
-        animation: heat-grow 800ms var(--snap) both;
-      }
-    }
-
-    &.hot b {
-      color: var(--red-text);
-    }
-
-    &.hot .bar div {
-      animation:
-        heat-grow 800ms var(--snap) both,
-        throb 1.2s ease-in-out infinite;
-    }
-
-    &.rising {
-      .bar {
-        animation: shake 420ms ease-out;
-      }
-
-      b {
-        display: inline-block;
-        color: var(--red-text);
-        animation: flash-up 600ms var(--snap);
-      }
-    }
-  }
-
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    margin: 0;
-    border-top: 1px solid rgba(18, 17, 16, 0.3);
-    border-bottom: 1px solid rgba(18, 17, 16, 0.3);
-
-    div {
-      padding: 6px 0;
-      text-align: center;
-
-      + div {
-        border-left: 1px solid rgba(18, 17, 16, 0.3);
-      }
-    }
-
-    dt {
-      font: 700 0.62rem/1.1 var(--label);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--ink-2);
-    }
-
-    dd {
-      margin: 2px 0 0;
-      font: 900 1.2rem/1 var(--display);
-      font-variant-numeric: tabular-nums;
-    }
-  }
-
   .hustle {
     display: flex;
     justify-content: space-between;
@@ -857,10 +775,6 @@ button.primary {
     &:hover:not(:disabled) small {
       color: var(--paper-shade);
     }
-  }
-
-  &:not(.locked) button:not(:disabled) .cost {
-    animation: blink 1.6s ease-in-out infinite;
   }
 
   .cost {
@@ -1341,7 +1255,7 @@ button.primary {
   position: absolute;
   z-index: 30;
   left: 50%;
-  top: calc(var(--top) - 2px);
+  bottom: 172px;
   display: flex;
   align-items: flex-end;
   width: max-content;
@@ -1642,18 +1556,6 @@ button.primary {
   }
 }
 
-.shift {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1.5px solid var(--ink);
-
-  p {
-    margin: 6px 0 0;
-    font: italic 400 0.85rem/1.3 var(--body);
-    color: var(--ink-2);
-  }
-}
-
 .punch {
   display: flex;
   gap: 4px;
@@ -1679,29 +1581,6 @@ button.primary {
       color: var(--red-text);
       animation: blink 1.2s ease-in-out infinite;
     }
-  }
-}
-
-button.clock {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  width: 100%;
-  margin-top: 8px;
-  background: var(--red);
-  border-color: var(--ink);
-  color: var(--paper);
-  box-shadow: 4px 4px 0 var(--ink);
-  animation: throb 1.6s ease-in-out infinite;
-
-  span {
-    font-weight: 700;
-    letter-spacing: 0.04em;
-  }
-
-  &:hover:not(:disabled) {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0 var(--ink);
   }
 }
 
@@ -2385,9 +2264,18 @@ button.clock {
   animation: paper-in 450ms var(--ease-out);
 
   .close {
-    position: absolute;
-    right: 16px;
-    top: 16px;
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: block;
+    min-height: 44px;
+    margin-left: auto;
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .wire-quiet {
+    margin-bottom: 16px;
   }
 
   .masthead {
@@ -3186,7 +3074,7 @@ button.clock {
   right: 30%;
   height: min(92vh, 860px);
   filter: drop-shadow(10px 0 0 var(--ink)) drop-shadow(-4px 0 0 var(--paper));
-  animation: face-in 620ms var(--snap) 160ms both;
+  animation: scene-face-in 620ms var(--snap) 160ms both;
 
   &.scene-logo {
     bottom: 50%;
@@ -3211,7 +3099,7 @@ button.clock {
   border: 3px solid var(--ink);
   box-shadow: 10px 10px 0 var(--ink);
   transform: translateY(-50%) rotate(-1.5deg);
-  animation: card-in 560ms var(--snap) 260ms both;
+  animation: scene-card-in 560ms var(--snap) 260ms both;
 
   h2 {
     margin: 0;
@@ -3376,11 +3264,11 @@ button.clock {
   from { transform: skewX(-14deg) translateX(120%); }
 }
 
-@keyframes face-in {
+@keyframes scene-face-in {
   from { opacity: 0; transform: translateX(-80px); }
 }
 
-@keyframes card-in {
+@keyframes scene-card-in {
   from { opacity: 0; transform: translateY(-50%) translateX(60px) rotate(4deg); }
 }
 
@@ -3390,14 +3278,10 @@ button.clock {
 
 /* ── Phones ─────────────────────────────────────────────── */
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) {
   .game:has(.join) .press {
     top: 92px;
     bottom: auto;
-  }
-
-  .diving .file {
-    display: none;
   }
 
   .divebar {
@@ -3438,9 +3322,10 @@ button.clock {
     transform: rotate(-1deg);
     max-height: 62vh;
     overflow-y: auto;
+    animation-name: scene-card-up;
   }
 
-  @keyframes card-in {
+  @keyframes scene-card-up {
     from { opacity: 0; transform: translateY(60px) rotate(3deg); }
   }
 
@@ -3485,94 +3370,6 @@ button.clock {
 
     h1 {
       padding-right: 0;
-    }
-  }
-
-  .file {
-    top: 76px;
-    left: var(--gap);
-    right: var(--gap);
-    width: auto;
-    max-height: none;
-    padding: 8px 10px;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 4px 10px;
-    align-items: center;
-
-    header {
-      grid-column: 1 / -1;
-    }
-
-    .avatar {
-      width: 40px;
-      margin: -2px 0 -4px -2px;
-    }
-
-    h2 {
-      font-size: 1.05rem;
-    }
-
-    .where {
-      margin: 0;
-    }
-
-    .cash {
-      border: 0;
-      padding: 0;
-      gap: 8px;
-
-      strong {
-        font-size: 1.3rem;
-      }
-    }
-
-    .heat {
-      grid-template-columns: auto 64px auto;
-      margin: 0;
-    }
-
-    .stats,
-    h3,
-    .crew,
-    .empty {
-      display: none;
-    }
-
-    .hustle {
-      grid-column: 1 / -1;
-      margin: 0;
-    }
-  }
-
-  .rightcol {
-    display: none;
-  }
-
-  .file {
-    .rank {
-      grid-column: 1 / -1;
-      margin: 0;
-
-      small {
-        display: none;
-      }
-    }
-
-    .shift {
-      grid-column: 1 / -1;
-      margin: 0;
-      padding: 0;
-      border: 0;
-
-      .punch,
-      p {
-        display: none;
-      }
-
-      .clock {
-        margin-top: 2px;
-      }
     }
   }
 
@@ -3638,10 +3435,6 @@ button.clock {
 
   .stage.leaving .stage-card {
     animation-name: card-down;
-  }
-
-  .callout {
-    top: 236px;
   }
 
   .callout-face {
@@ -3940,7 +3733,7 @@ button.clock {
 }
 
 // A wide screen has the file on the left and the ledger on the right: the middle is free.
-@media (min-width: 761px) {
+@media (min-width: 761px) and (min-height: 501px) {
   .map-modes {
     left: 50%;
     transform: translateX(-50%);
@@ -3949,7 +3742,7 @@ button.clock {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) {
   .map-modes {
     bottom: 96px;
     max-width: calc(100% - 2 * var(--gap));
@@ -4062,7 +3855,7 @@ button.clock {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) {
   .world-card {
     left: var(--gap);
     right: var(--gap);
@@ -4160,7 +3953,7 @@ button.clock {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) {
   // Beside the masthead, where the phone's first row has room; the nav takes its own row.
   .topbar .sound {
     order: 1;
@@ -4353,27 +4146,28 @@ button.clock {
   }
 }
 
-@media (min-width: 761px) and (max-width: 1439px) {
+@media (min-width: 761px) and (min-height: 501px) and (max-width: 1439px) {
   .rightcol {
     width: 280px;
   }
 }
 
-@media (min-width: 761px) and (max-width: 1439px) {
+@media (min-width: 761px) and (min-height: 501px) and (max-width: 1439px) {
   .actions button {
     min-width: 124px;
   }
 }
 
 /* The Ledger is a log: older lines fade out at the bottom instead of scrolling. */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (min-height: 501px) {
   .ledger {
     overflow: hidden;
+    padding-bottom: 32px;
     mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
   }
 }
 
-@media (min-width: 761px) and (max-height: 860px) {
+@media (min-width: 761px) and (min-height: 501px) and (max-height: 860px) {
   .file {
     padding: 10px 14px;
 
@@ -4397,28 +4191,6 @@ button.clock {
       margin: 6px 0 2px;
       padding: 4px 8px;
       font-size: 0.8rem;
-    }
-
-    .cash {
-      padding-top: 5px;
-
-      strong {
-        font-size: 1.5rem;
-      }
-    }
-
-    .heat {
-      margin: 6px 0;
-    }
-
-    .stats {
-      div {
-        padding: 3px 0;
-      }
-
-      dd {
-        font-size: 1.05rem;
-      }
     }
 
     .hustle {
@@ -4457,23 +4229,7 @@ button.clock {
   }
 }
 
-@media (max-width: 760px) {
-  .file {
-    grid-template-columns: minmax(0, 1fr) auto;
-
-    > * {
-      min-width: 0;
-    }
-
-    .enter-city,
-    .goal,
-    .threat,
-    .sleep {
-      grid-column: 1 / -1;
-      margin: 0;
-    }
-  }
-
+@media (max-width: 760px), (max-height: 500px) {
   /* Five actions side by side: names and costs only, no sideways scrolling. */
   .actions {
     display: grid;
@@ -4520,7 +4276,7 @@ button.back-ink {
 }
 
 /* Tablets: a short action bar (names and costs) so the side panels keep their height. */
-@media (min-width: 761px) and (max-width: 1259px) {
+@media (min-width: 761px) and (min-height: 501px) and (max-width: 1259px) {
   .file,
   .rightcol {
     max-height: calc(100% - var(--top) - 84px);
@@ -4610,11 +4366,11 @@ button.back-ink {
     }
   }
 
-  &.hot b {
+  &.hot .num {
     color: #ff6a5e;
   }
 
-  &.rising .res-bar {
+  .rising {
     animation: shake 420ms ease-out;
   }
 }
@@ -4623,11 +4379,7 @@ button.back-ink {
   color: #ff6a5e;
 }
 
-@media (max-width: 760px) {
-  .game:has(.resbar) .file {
-    top: 134px;
-  }
-
+@media (max-width: 760px), (max-height: 500px) {
   .resbar {
     justify-content: space-between;
     gap: 4px 8px;
@@ -4656,12 +4408,7 @@ button.back-ink {
   }
 }
 
-/* In a city the header takes the top centre: messages come in under it. */
-.diving .callout {
-  top: calc(var(--top) + 62px);
-}
-
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) {
   .game:has(.resbar) .divebar {
     top: 140px;
   }
@@ -5060,12 +4807,7 @@ button.back-ink {
   background: transparent;
 }
 
-@media (max-width: 760px) {
-  .file .lifebox {
-    grid-column: 1 / -1;
-    margin: 0;
-  }
-
+@media (max-width: 760px), (max-height: 500px) {
   .life-card {
     padding: 14px;
   }
@@ -5084,9 +4826,542 @@ button.back-ink {
   }
 }
 
-/* The phone's masthead is two rows plus the resources: everything under it starts below. */
-@media (max-width: 760px) {
+/* Someone talking stands above the action bar; in a scene, whose card is at the bottom, they
+   lean in from the top. */
+.game:has(.scene) .callout {
+  top: 10px;
+  bottom: auto;
+}
+
+.dossier {
+  display: contents;
+}
+
+.file-toggle,
+.week-btn {
+  display: none;
+}
+
+.enter-city,
+.map-enter,
+.back-ink {
+  min-height: 44px;
+}
+
+@media (pointer: coarse) {
+  .topnav button,
+  .sound-btn,
+  .dive-back,
+  .dive-places button,
+  .paper .close,
+  .file .sleep button {
+    min-height: 44px !important;
+  }
+}
+
+/* ── The phone: a strip on top, the map in the middle, the moves under the thumb ── */
+
+@media (max-width: 760px), (max-height: 500px) {
   .game:has(.resbar) {
-    --top: 134px;
+    --top: 132px;
+  }
+
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+    padding: 4px var(--gap) 6px;
+
+    .brand {
+      align-self: end;
+      font-size: 1.25rem;
+    }
+
+    .topdate {
+      grid-row: 2;
+      grid-column: 1;
+      gap: 0.6rem;
+      font-size: 0.6rem;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .sound {
+      grid-row: 1 / 3;
+      grid-column: 2;
+      margin: 0;
+    }
+
+    .topnav {
+      grid-row: 3;
+      grid-column: 1 / -1;
+      margin: 5px 0 0;
+
+      button {
+        min-height: 44px;
+        font-size: 0.66rem;
+      }
+    }
+
+    .resbar {
+      grid-row: 4;
+      grid-column: 1 / -1;
+      border: 0;
+    }
+  }
+
+  .dossier {
+    position: absolute;
+    z-index: 4;
+    left: var(--gap);
+    right: var(--gap);
+    top: calc(var(--top) + 6px);
+    display: block;
+
+    .file {
+      position: relative;
+      inset: auto;
+      width: auto;
+      max-height: none;
+      padding: 6px 10px 8px;
+    }
+
+    &:not(.open) {
+      .file > :not(header, .goal, .threat),
+      .rightcol {
+        display: none;
+      }
+    }
+
+    &.open {
+      z-index: 6;
+      bottom: var(--gap);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: var(--paper);
+      border: 1.5px solid var(--ink);
+
+      .file {
+        padding-bottom: 14px;
+        border-width: 0 0 1.5px;
+      }
+
+      .file header {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        padding: 6px 0;
+        background: var(--paper);
+      }
+    }
+  }
+
+  .file {
+    .avatar {
+      width: 44px;
+      margin: 0;
+    }
+
+    .where {
+      margin: 0;
+    }
+
+    .goal {
+      margin: 6px 0 0;
+    }
+  }
+
+  .file-toggle {
+    display: block;
+    min-height: 44px;
+    margin-left: auto;
+    background: var(--ink);
+    color: var(--paper);
+    white-space: nowrap;
+
+    // The whole strip opens the file, not only its button.
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+  }
+
+  .file header {
+    position: relative;
+  }
+
+  .rightcol {
+    position: static;
+    width: auto;
+    max-height: none;
+    gap: 0;
+
+    .panel {
+      border-width: 0 0 1.5px;
+    }
+  }
+
+  .diving .dossier:not(.open) {
+    display: none;
+  }
+
+  // Each button as wide as its longest word, so French fits too.
+  .actions {
+    grid-template-columns: repeat(5, auto);
+  }
+
+  .actions button b {
+    font-size: 0.66rem;
+    letter-spacing: 0;
+  }
+
+  .map-modes {
+    bottom: 84px;
+  }
+
+  .mode-legend {
+    order: -1;
+  }
+
+  .mode-chips button {
+    padding: 0 6px;
+    letter-spacing: 0;
+  }
+
+  .mode-chips .mode-key {
+    min-width: 36px;
+  }
+
+  .week-btn {
+    position: absolute;
+    z-index: 4;
+    right: var(--gap);
+    bottom: 84px;
+    display: block;
+    min-height: 48px;
+    max-width: 88px;
+    padding: 0 6px;
+    letter-spacing: 0.02em;
+    border-width: 2.5px;
+    box-shadow: 3px 3px 0 var(--ink);
+
+    &.urgent {
+      background: var(--red);
+      color: var(--paper);
+    }
+  }
+
+  .callout {
+    bottom: 144px;
+    width: calc(100% - 2 * var(--gap));
+  }
+
+  .callout-bubble {
+    flex: 1;
+  }
+}
+
+/* ── What to do next is the loudest thing in the file ────── */
+
+button.goal {
+  position: relative;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 30px 8px 11px !important;
+  border: 2px solid var(--ink) !important;
+  background: var(--red) !important;
+  color: var(--paper) !important;
+  box-shadow: 4px 4px 0 var(--ink);
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+
+  span {
+    color: var(--paper) !important;
+  }
+
+  &::after {
+    content: "▸";
+    position: absolute;
+    right: 11px;
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--ink) !important;
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 var(--red);
+  }
+}
+
+.diving .file .enter-city {
+  display: none;
+}
+
+.file .sleep {
+  gap: 6px;
+
+  > button:first-child {
+    background: var(--ink);
+    color: var(--paper);
+
+    &:hover:not(:disabled) {
+      background: var(--red);
+    }
+  }
+
+  .skip-time {
+    border-color: transparent;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* The change floats over a black bar here, not over paper. */
+.resbar .delta {
+  font-size: 1rem;
+  color: #f0c75a;
+
+  &.neg {
+    color: #ff8d83;
+  }
+}
+
+.join .who .primary {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+}
+
+.actions .effect {
+  display: none;
+}
+
+@media (max-width: 760px), (max-height: 500px) {
+  .join {
+    max-height: calc(100% - 118px);
+
+    .who {
+      max-height: none;
+      overflow: visible;
+    }
+  }
+
+  .actions button {
+    align-content: space-between;
+    min-height: 66px;
+    min-width: min-content;
+  }
+
+  .actions .effect {
+    display: block;
+    font: 700 0.66rem/1 var(--label);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink-2);
+  }
+
+  .actions button:disabled .effect {
+    color: inherit;
+  }
+
+  // The tabs above already name these places; the pins only mark where they are.
+  .diving .place-pin span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+/* Short phones: the scene gives its room to the choices. */
+@media (max-width: 760px) and (max-height: 740px) {
+  .stage-face {
+    height: 26vh;
+  }
+
+  .stage-name {
+    top: calc(40px + 14vh);
+  }
+
+  .stage-card,
+  .stage.solo .stage-card {
+    max-height: 74%;
+    padding: 12px 14px;
+
+    .typed {
+      margin: 8px 0 12px;
+      font-size: 1rem;
+      line-height: 1.4;
+    }
+  }
+}
+
+.corner-row:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.map-status.failed {
+  color: var(--paper);
+}
+
+.mode-legend ul {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.mode-legend select {
+  min-height: 44px;
+}
+
+@media (pointer: coarse) {
+  .scene-out,
+  .join .pick,
+  .join input,
+  .join select,
+  .join .back,
+  button.primary {
+    min-height: 44px;
+  }
+}
+
+.topbar {
+  padding-top: calc(8px + var(--safe-top));
+}
+
+.game {
+  --top: calc(64px + var(--safe-top));
+
+  &:has(.resbar) {
+    --top: calc(100px + var(--safe-top));
+  }
+}
+
+.actions {
+  bottom: calc(var(--gap) + var(--safe-bottom));
+}
+
+@media (max-width: 760px), (max-height: 500px) {
+  .game:has(.resbar) {
+    --top: calc(132px + var(--safe-top));
+  }
+
+  .topbar {
+    padding-top: calc(4px + var(--safe-top));
+  }
+
+  .map-modes,
+  .week-btn {
+    bottom: calc(94px + var(--safe-bottom));
+  }
+
+  .callout {
+    bottom: calc(154px + var(--safe-bottom));
+  }
+
+  .stage-card,
+  .stage.solo .stage-card,
+  .scene-card,
+  .join,
+  .dossier.open {
+    bottom: calc(var(--gap) + var(--safe-bottom));
+  }
+
+  // Six places in two rows: nothing to scroll sideways for.
+  .divebar .dive-places {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: calc(100% + 4px);
+    overflow: visible;
+
+    button {
+      min-width: 0;
+      white-space: normal;
+      font-size: 0.66rem;
+    }
+  }
+}
+
+/* A phone held sideways: one bar on top, the file as a card on the left, the map beside it. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .game:has(.resbar) {
+    --top: calc(84px + var(--safe-top));
+  }
+
+  .topbar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+
+    .topnav {
+      grid-row: 1 / 3;
+      grid-column: 2;
+      margin: 0 0 0 12px;
+    }
+
+    .sound {
+      grid-column: 3;
+    }
+  }
+
+  .dossier {
+    right: auto;
+    width: 320px;
+  }
+
+  .stage-card,
+  .stage.solo .stage-card,
+  .scene-card {
+    left: 40%;
+    max-height: calc(100% - 2 * var(--gap));
+  }
+
+  .stage-face {
+    top: auto;
+    bottom: 0;
+    height: 92vh;
+    max-width: 40vw;
+  }
+
+  .stage-name {
+    top: auto;
+    right: 62%;
+    bottom: 12px;
+  }
+
+  .divebar {
+    right: auto;
+    width: min(420px, 60vw);
+  }
+
+  .join {
+    width: min(480px, 60vw);
+  }
+}
+
+// Too narrow for the map chips and the week button side by side.
+@media (max-width: 359px) {
+  .actions {
+    gap: 4px;
+    padding: 2px 5px;
+  }
+
+  .actions button {
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+
+  .actions button b,
+  .actions .effect {
+    font-size: 0.6rem;
+  }
+
+  .week-btn {
+    bottom: calc(144px + var(--safe-bottom));
+  }
+
+  .callout {
+    bottom: calc(200px + var(--safe-bottom));
   }
 }

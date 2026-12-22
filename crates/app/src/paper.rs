@@ -2,7 +2,6 @@ use engine::{Holder, News, Power, WeekReport, corner};
 use leptos::prelude::*;
 
 use crate::i18n::{self, Key, Lang, t};
-use crate::rise::StreetBoard;
 use crate::{Logo, WorldView};
 
 /// The Daily Ledger's front page, opened over the map.
@@ -11,8 +10,6 @@ pub fn Paper(
     w: WorldView,
     lang: RwSignal<Lang>,
     open: RwSignal<bool>,
-    pid: Option<String>,
-    city: Option<String>,
     /// The player's last closed week and their next goal, already in both languages.
     #[prop(optional)]
     week: Option<WeekReport>,
@@ -89,10 +86,11 @@ pub fn Paper(
             )
         })
         .collect();
-    ranked.sort_by_key(|(p, _)| std::cmp::Reverse(p.cash));
+    ranked.sort_by_key(|(p, held)| std::cmp::Reverse((*held, p.cash)));
+    // Before the first week closes nobody has earned anything: sixteen zeros say nothing.
+    let rich = ranked.iter().any(|(p, _)| p.cash != 0);
     let tx = move |k: Key| move || t(lang.get(), k);
     let (date, era) = (w.date, w.era);
-    let world = w.clone();
     let wire: Vec<News> = w.news.iter().rev().map(|e| e.news.clone()).collect();
     let lead = wire
         .iter()
@@ -116,7 +114,7 @@ pub fn Paper(
 
     view! {
         <div class="paper-backdrop" on:click=move |_| open.set(false)>
-            <article class="paper" on:click=|ev| ev.stop_propagation()>
+            <article class="paper" role="dialog" aria-modal="true" aria-label="The Daily Ledger" on:click=|ev| ev.stop_propagation()>
                 <button class="close" on:click=move |_| open.set(false)>{tx(Key::ClosePaper)}</button>
                 <h1 class="masthead">"The Daily Ledger"</h1>
                 <div class="paper-dateline">
@@ -161,7 +159,7 @@ pub fn Paper(
                                             <span>{p.boss.clone()}</span>
                                         </div>
                                         <div class="num">
-                                            <span>{i18n::money(p.cash)}</span>
+                                            {rich.then(|| view! { <span>{move || i18n::money(lang.get(), p.cash)}</span> })}
                                             <span>{move || format!("{held} {}", t(lang.get(), Key::CitiesHeld))}</span>
                                         </div>
                                     </li>
@@ -170,7 +168,6 @@ pub fn Paper(
                         </ol>
                     </section>
                 </div>
-                {pid.is_some().then(|| view! { <StreetBoard pid city world lang/> })}
                 <small class="paper-credit">{crate::map3d::ATLAS_CREDIT}</small>
             </article>
         </div>

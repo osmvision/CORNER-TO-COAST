@@ -4,7 +4,7 @@ RUN rustup target add wasm32-unknown-unknown \
  && cargo binstall -y cargo-leptos@0.3.13
 WORKDIR /app
 COPY . .
-RUN cargo leptos build --release
+RUN cargo leptos build --release --precompress
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
