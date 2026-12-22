@@ -11,15 +11,11 @@ function rgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const WHITE = [255, 255, 255];
-
 const LINE = [20, 17, 14];
 const FRONT = [214, 34, 26];
 const FRONT_DARK = [120, 16, 12];
-// Neighbours within two pixels: borders between gangs are drawn two pixels wide on each side.
-const NEAR = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]];
+// A border's ink: full beside it, fading over the next pixels, so it stays smooth up close.
+const INK = [1, 0.82, 0.3];
 
 function hatched(kind, x, y) {
   switch (kind) {
@@ -59,26 +55,58 @@ export function makeTurf(states, cities) {
   const state = new Int16Array(W * H).fill(-1);
   const cell = new Int16Array(W * H).fill(-1);
   const reach = REACH * REACH;
-  for (let py = 0; py < H; py++) {
-    for (let px = 0; px < W; px++) {
-      const i = py * W + px;
-      if (idData[i * 4 + 3] < 128) continue;
-      state[i] = idData[i * 4] - 1;
-      if (ISLANDS.has(states[state[i]]?.abbr)) continue;
-      const x = px / SCALE;
-      const y = py / SCALE;
-      const wx = x + wobble(x, y);
-      const wy = y + wobble(y + 300, x);
-      let best = -1;
-      let bestD = reach;
-      for (let c = 0; c < cities.length; c++) {
-        const dx = wx - cities[c].x;
-        const dy = wy - cities[c].y;
-        const d = (dx * dx + dy * dy) * weights[c];
-        if (d < bestD) { bestD = d; best = c; }
+  const island = states.map((s) => ISLANDS.has(s.abbr));
+  // Worked out in tiles: the borders' wobble is read between the tile's corners, and only the
+  // cities that could reach a tile are weighed inside it.
+  const T = 8;
+  const maxW = Math.max(...weights.map((w) => 1 / Math.sqrt(w)));
+  const near = new Int16Array(cities.length);
+  const corner = (px, py) => {
+    const x = px / SCALE;
+    const y = py / SCALE;
+    return [x + wobble(x, y), y + wobble(y + 300, x)];
+  };
+  const cols = Math.ceil(W / T) + 1;
+  let above = null;
+  for (let ty = 0; ty * T < H + T; ty++) {
+    const row = Array.from({ length: cols }, (_, tx) => corner(tx * T, ty * T));
+    if (above) {
+      const y0 = (ty - 1) * T;
+      for (let tx = 0; tx + 1 < cols; tx++) {
+        const x0 = tx * T;
+        const [a, b, c, d] = [above[tx], above[tx + 1], row[tx], row[tx + 1]];
+        const mx = (a[0] + d[0]) / 2;
+        const my = (a[1] + d[1]) / 2;
+        let count = 0;
+        for (let k = 0; k < cities.length; k++) {
+          if (Math.hypot(cities[k].x - mx, cities[k].y - my) < REACH * maxW + 22) near[count++] = k;
+        }
+        for (let py = y0; py < Math.min(H, y0 + T); py++) {
+          const v = (py - y0) / T;
+          for (let px = x0; px < Math.min(W, x0 + T); px++) {
+            const i = py * W + px;
+            if (idData[i * 4 + 3] < 128) continue;
+            const st = idData[i * 4] - 1;
+            state[i] = st;
+            if (island[st]) continue;
+            const u = (px - x0) / T;
+            const wx = (a[0] * (1 - u) + b[0] * u) * (1 - v) + (c[0] * (1 - u) + d[0] * u) * v;
+            const wy = (a[1] * (1 - u) + b[1] * u) * (1 - v) + (c[1] * (1 - u) + d[1] * u) * v;
+            let best = -1;
+            let bestD = reach;
+            for (let q = 0; q < count; q++) {
+              const k = near[q];
+              const dx = wx - cities[k].x;
+              const dy = wy - cities[k].y;
+              const dd = (dx * dx + dy * dy) * weights[k];
+              if (dd < bestD) { bestD = dd; best = k; }
+            }
+            cell[i] = best;
+          }
+        }
       }
-      cell[i] = best;
     }
+    above = row;
   }
 
   // The relief under the colours (public/atlas/us-relief.webp, same pixels as this canvas):
@@ -115,60 +143,71 @@ export function makeTurf(states, cities) {
       war.add(powers.get(b) * 1000 + powers.get(a));
     }
     const n = key.length;
-    const sea = (j) => j >= 0 && j < n && state[j] < 0;
-    // 0: inside, 1: a gang border, 2: a front line.
-    const edge = (k, x, y) => {
-      let found = 0;
-      for (const [dx, dy] of NEAR) {
-        const xx = x + dx;
-        const yy = y + dy;
-        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
-        const o = key[yy * W + xx];
-        if (o === -1 || o === k) continue;
-        if (war.has(k * 1000 + o)) return 2;
-        found = 1;
+    // How strongly border ink covers a pixel: 0 inside, 1 beside another gang. Negative on a front line.
+    const edge = (k, i, x, y) => {
+      for (let d = 1; d <= 3; d++) {
+        let found = false;
+        for (let s = 0; s < 4; s++) {
+          const xx = x + (s === 0 ? d : s === 1 ? -d : 0);
+          const yy = y + (s === 2 ? d : s === 3 ? -d : 0);
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+          const o = key[yy * W + xx];
+          if (o === -1 || o === k) continue;
+          if (war.size && war.has(k * 1000 + o)) return -INK[d - 1];
+          found = true;
+        }
+        if (found) return INK[d - 1];
       }
-      return found;
+      return 0;
     };
 
     const out = document.createElement('canvas');
     out.width = W; out.height = H;
     const og = out.getContext('2d');
     const img = og.createImageData(W, H);
-    const px = img.data;
+    // One number per pixel; the sea is all ink.
+    const px = new Uint32Array(img.data.buffer).fill((255 << 24) | (LINE[2] << 16) | (LINE[1] << 8) | LINE[0]);
+    const W3 = W * 3;
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
-        const right = x + 1 < W;
-        const left = x > 0;
-        let c;
         const st = state[i];
-        if (st < 0) {
-          c = LINE;
-        } else {
-          const loose = cell[i] < 0;
-          const src = loose ? sl[st] : cl[cell[i]];
-          if (!src) continue;
-          const k = key[i];
-          c = src.fill;
-          if (hatched(src.pattern, x / SCALE, y / SCALE)) c = mix(c, WHITE, 0.1);
-          if (loose) c = scale(c, 0.72);
-          if (relief) {
-            // Lit slopes and shadowed valleys under the gang's colour; high ground a touch paler.
-            c = scale(c, 0.52 + 0.48 * (relief[i * 4] / 128));
-            c = mix(c, WHITE, (relief[i * 4 + 1] / 255) * 0.1);
-          }
-          if ((right && state[i + 1] >= 0 && state[i + 1] !== st) ||
-            (i + W < n && state[i + W] >= 0 && state[i + W] !== st)) c = mix(c, LINE, 0.35);
-          const e = edge(k, x, y);
-          if (e === 2) c = ((x + y) >> 2) % 2 ? FRONT : FRONT_DARK;
-          else if (e === 1) c = LINE;
-          if ((right && sea(i + 1)) || (left && sea(i - 1)) || sea(i + W) || sea(i - W)) c = LINE;
+        if (st < 0) continue;
+        const loose = cell[i] < 0;
+        const src = loose ? sl[st] : cl[cell[i]];
+        if (!src) { px[i] = 0; continue; }
+        const k = key[i];
+        const f = src.fill;
+        let r = f[0];
+        let gr = f[1];
+        let b = f[2];
+        // `w` whitens, `m` multiplies: hatching, land no city holds, lit slopes and shadowed valleys.
+        let w = src.pattern !== 'Solid' && hatched(src.pattern, x / SCALE, y / SCALE) ? 0.1 : 0;
+        r += (255 - r) * w; gr += (255 - gr) * w; b += (255 - b) * w;
+        let m = loose ? 0.72 : 1;
+        if (relief) {
+          m *= 0.52 + 0.48 * (relief[i * 4] / 128);
+          w = (relief[i * 4 + 1] / 255) * 0.1;
+          r = r * m + (255 - r * m) * w; gr = gr * m + (255 - gr * m) * w; b = b * m + (255 - b * m) * w;
+        } else { r *= m; gr *= m; b *= m; }
+        const right = x + 1 < W ? state[i + 1] : st;
+        const under = i + W < n ? state[i + W] : st;
+        if ((right >= 0 && right !== st) || (under >= 0 && under !== st)) {
+          r += (LINE[0] - r) * 0.35; gr += (LINE[1] - gr) * 0.35; b += (LINE[2] - b) * 0.35;
         }
-        px[i * 4] = Math.min(255, c[0]);
-        px[i * 4 + 1] = Math.min(255, c[1]);
-        px[i * 4 + 2] = Math.min(255, c[2]);
-        px[i * 4 + 3] = 255;
+        // Most land lies far from any border: four looks settle it.
+        const inside = x > 2 && x + 3 < W && i >= W3 && i + W3 < n &&
+          key[i + 3] === k && key[i - 3] === k && key[i + W3] === k && key[i - W3] === k &&
+          key[i + 1] === k && key[i - 1] === k && key[i + W] === k && key[i - W] === k &&
+          key[i + 2] === k && key[i - 2] === k && key[i + W * 2] === k && key[i - W * 2] === k;
+        if (!inside) {
+          let e = edge(k, i, x, y);
+          let ink = LINE;
+          if (e < 0) { ink = ((x + y) >> 2) % 2 ? FRONT : FRONT_DARK; e = -e; }
+          if (right < 0 || under < 0 || (x > 0 && state[i - 1] < 0) || (i >= W && state[i - W] < 0)) { ink = LINE; e = 1; }
+          r += (ink[0] - r) * e; gr += (ink[1] - gr) * e; b += (ink[2] - b) * e;
+        }
+        px[i] = (255 << 24) | (Math.min(255, b) << 16) | (Math.min(255, gr) << 8) | Math.min(255, r);
       }
     }
     og.putImageData(img, 0, 0);

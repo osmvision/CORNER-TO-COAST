@@ -79,6 +79,33 @@ function asphaltTexture() {
 
 const blockCenter = (i, j) => new THREE.Vector3(-HALF + i * PITCH + BLOCK / 2, 0, -HALF + j * PITCH + BLOCK / 2);
 
+/** Boxes in one geometry: everything standing on the blocks is drawn in a handful of calls. */
+function mergeBoxes(list) {
+  const total = list.reduce((a, geo) => [a[0] + geo.attributes.position.count, a[1] + geo.index.count], [0, 0]);
+  const out = new THREE.BufferGeometry();
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+    const all = new Float32Array(total[0] * size);
+    let o = 0;
+    for (const geo of list) { all.set(geo.attributes[name].array, o); o += geo.attributes[name].array.length; }
+    out.setAttribute(name, new THREE.BufferAttribute(all, size));
+  }
+  out.setAttribute('color', new THREE.BufferAttribute(new Float32Array(total[0] * 3), 3));
+  const index = new Uint16Array(total[1]);
+  let o = 0;
+  let base = 0;
+  for (const geo of list) {
+    for (let i = 0; i < geo.index.count; i++) index[o++] = geo.index.array[i] + base;
+    base += geo.attributes.position.count;
+    geo.dispose();
+  }
+  out.setIndex(new THREE.BufferAttribute(index, 1));
+  return out;
+}
+
+/** A point drawn as large as a sprite of the same size, for a camera of `FOV` degrees. */
+const FOV = 40;
+const SPRITE = 1 / Math.tan((FOV * Math.PI) / 360);
+
 /**
  * data: {id, owner, ink, rivals: [{owner, ink}], heat, hour, mine, income, places: [{id, label}],
  *        corners: [{id, district, label, holder, contested, take}], districts: [{id, name}]}
@@ -106,6 +133,17 @@ export function buildCity(data, emblem) {
     })));
     s.scale.setScalar(size);
     return s;
+  };
+  /** Many glows of one kind, one draw call: positions is a flat array of x, y, z. */
+  const makeGlows = (positions, color, size, opacity = 1) => {
+    const geo = keep(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+    const points = new THREE.Points(geo, keep(new THREE.PointsMaterial({
+      map: glow, color, size: size * SPRITE, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
+    })));
+    points.frustumCulled = false;
+    scene.add(points);
+    return points;
   };
 
   const ground = new THREE.Mesh(
@@ -137,18 +175,28 @@ export function buildCity(data, emblem) {
   const worth = Math.min(data.income ?? 2000, 4800) / 4800;
   const blocks = [];
   const tallest = new Map();
+  // One instanced slab per block, and one mesh of towers per window pattern.
+  const slabs = new THREE.InstancedMesh(
+    keep(new THREE.BoxGeometry(BLOCK, 1.2, BLOCK)), keep(new THREE.MeshLambertMaterial()), GRID * GRID,
+  );
+  keep(slabs);
+  slabs.frustumCulled = false;
+  // The ground of a gang glows a little in its own colour.
+  slabs.material.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>',
+      'totalEmissiveRadiance += diffuseColor.rgb * 0.46;');
+  };
+  scene.add(slabs);
+  const heaps = windows.map(() => []);
   for (let i = 0; i < GRID; i++) {
     for (let j = 0; j < GRID; j++) {
       const k = districtOf(i, j);
       const crew = crews[seeds[k].crew] ?? crews[0];
       const c = blockCenter(i, j);
       const ink = new THREE.Color(crew.ink);
-      const slab = new THREE.Mesh(
-        keep(new THREE.BoxGeometry(BLOCK, 1.2, BLOCK)),
-        keep(new THREE.MeshLambertMaterial({ color: ink.clone().multiplyScalar(0.45), emissive: ink.clone().multiplyScalar(0.22) })),
-      );
-      slab.position.set(c.x, 0.6, c.z);
-      scene.add(slab);
+      const n = blocks.length;
+      slabs.setMatrixAt(n, new THREE.Matrix4().makeTranslation(c.x, 0.6, c.z));
+      slabs.setColorAt(n, ink.multiplyScalar(0.45));
       const towers = [];
 
       const centre = 1 - Math.min(1, Math.hypot(i - GRID / 2 + 0.5, j - GRID / 2 + 0.5) / (GRID * 0.6));
@@ -158,7 +206,7 @@ export function buildCity(data, emblem) {
         const w = BLOCK * lw - 4;
         const d = BLOCK * ld - 4;
         const h = 8 + rand() * 18 + centre * centre * (30 + worth * 110) * (0.5 + rand());
-        const geo = keep(new THREE.BoxGeometry(w, h, d));
+        const geo = new THREE.BoxGeometry(w, h, d);
         const uv = geo.attributes.uv;
         const norm = geo.attributes.normal;
         for (let v = 0; v < uv.count; v++) {
@@ -167,19 +215,31 @@ export function buildCity(data, emblem) {
           uv.setXY(v, side ? uv.getX(v) * across / 16 : 0, side ? uv.getY(v) * h / 16 : 0);
         }
         const shade = 0.08 + rand() * 0.08;
-        const b = new THREE.Mesh(geo, keep(new THREE.MeshLambertMaterial({
-          color: new THREE.Color(shade, shade, shade * 1.1),
-          emissive: 0xffffff, emissiveMap: windows[Math.floor(rand() * windows.length)], emissiveIntensity: 0.9,
-        })));
-        b.position.set(c.x - BLOCK / 2 + BLOCK * (lx + lw / 2), 1.2 + h / 2, c.z - BLOCK / 2 + BLOCK * (lz + ld / 2));
-        scene.add(b);
-        towers.push(b);
+        const heap = Math.floor(rand() * windows.length);
+        const pos = new THREE.Vector3(c.x - BLOCK / 2 + BLOCK * (lx + lw / 2), 1.2 + h / 2, c.z - BLOCK / 2 + BLOCK * (lz + ld / 2));
+        geo.translate(pos.x, pos.y, pos.z);
+        // Every box has 24 corners, so its place in the heap says where its colours are.
+        towers.push({ heap, at: heaps[heap].push(geo) - 1, color: new THREE.Color(shade, shade, shade * 1.1) });
         const top = tallest.get(k);
-        if (!top || top.h < h) tallest.set(k, { h, pos: b.position.clone().setY(1.2 + h), crew });
+        if (!top || top.h < h) tallest.set(k, { h, pos: pos.setY(1.2 + h), crew });
       }
-      blocks.push({ i, j, k, c, crew, slab, towers });
+      blocks.push({ n, i, j, k, c, crew, towers });
     }
   }
+  const walls = heaps.map((list, k) => {
+    if (!list.length) return null;
+    const mesh = new THREE.Mesh(keep(mergeBoxes(list)), keep(new THREE.MeshLambertMaterial({
+      vertexColors: true, emissive: 0xffffff, emissiveMap: windows[k], emissiveIntensity: 0.9,
+    })));
+    scene.add(mesh);
+    return mesh.geometry.attributes.color;
+  });
+  const paintTower = (tower, color) => {
+    const at = walls[tower.heap];
+    for (let v = tower.at * 24; v < tower.at * 24 + 24; v++) at.setXYZ(v, color.r, color.g, color.b);
+    at.needsUpdate = true;
+  };
+  for (const b of blocks) for (const w of b.towers) paintTower(w, w.color);
 
   // A neon gang sign on the tallest roof of every district.
   const signs = [];
@@ -251,6 +311,7 @@ export function buildCity(data, emblem) {
   // Provinces: in the player's own city the named districts are drawn on the ground as land
   // coloured by whoever holds most of their corners, with borders and their names, like the
   // provinces of a strategy map. District control comes from the corners, never on its own.
+  const names = [];
   const provinces = (() => {
     const list = (data.districts ?? []).map((d) => {
       const own = corners.filter((c) => c.district === d.id);
@@ -285,12 +346,25 @@ export function buildCity(data, emblem) {
         const wx = x + Math.sin(z * 0.045) * 7;
         const wz = z + Math.sin(x * 0.05) * 7;
         let best = -1;
-        let bd = reach;
-        list.forEach((d, k) => {
-          const dd = Math.hypot(wx - d.x, wz - d.z);
+        let bd = reach * reach;
+        for (let k = 0; k < list.length; k++) {
+          const dd = (wx - list[k].x) ** 2 + (wz - list[k].z) ** 2;
           if (dd < bd) { bd = dd; best = k; }
-        });
+        }
         id[py * R + px] = best;
+      }
+    }
+    // Borders never move: 1 where a district ends, 2 where it meets another.
+    const rim = new Uint8Array(R * R);
+    const around = [2, -2, 2 * R, -2 * R, 1, -1, R, -R];
+    for (let y = 2; y < R - 2; y++) {
+      for (let x = 2; x < R - 2; x++) {
+        const i = y * R + x;
+        if (id[i] < 0) continue;
+        for (let n = 0; n < 8 && rim[i] < 2; n++) {
+          const o = id[i + around[n]];
+          if (o !== id[i]) rim[i] = o < 0 ? 1 : 2;
+        }
       }
     }
     // The blocks of each district take its colour, and its name floats above the roofs.
@@ -300,7 +374,7 @@ export function buildCity(data, emblem) {
     for (const d of list) {
       const t = keep(new THREE.CanvasTexture(document.createElement('canvas')));
       const c = t.image;
-      c.width = 512; c.height = 80;
+      c.width = 1024; c.height = 80;
       const g = c.getContext('2d');
       g.font = '800 44px "Libre Franklin", "Helvetica Neue", sans-serif';
       g.textAlign = 'center';
@@ -308,22 +382,28 @@ export function buildCity(data, emblem) {
       if ('letterSpacing' in g) g.letterSpacing = '8px';
       g.lineWidth = 9;
       g.strokeStyle = 'rgba(15, 14, 13, 0.9)';
-      g.strokeText(d.name.toUpperCase(), 256, 42);
+      g.strokeText(d.name.toUpperCase(), 512, 42);
       g.fillStyle = '#f6f1e3';
-      g.fillText(d.name.toUpperCase(), 256, 42);
+      g.fillText(d.name.toUpperCase(), 512, 42);
       t.colorSpace = THREE.SRGBColorSpace;
       const sprite = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })));
-      sprite.scale.set(150, 23.4, 1);
+      sprite.scale.set(300, 23.4, 1);
       sprite.position.set(d.x, 95, d.z);
       sprite.renderOrder = 8;
       scene.add(sprite);
+      // The map decides whether there is room for it, and at what height.
+      names.push({
+        pos: new THREE.Vector3(d.x, 95, d.z), lift: 24, w: 0, h: 0, at: -1, since: 0, on: false, seen: false,
+        wide: ((g.measureText(d.name.toUpperCase()).width + 12) / 1024) * 300, high: 16,
+        show(on, up, aside) { sprite.visible = on; sprite.position.y = 95 + up * 24; sprite.center.x = 0.5 - (aside * this.wide) / 300; },
+      });
     }
-    return { list, canvas, tex, id, R, S };
+    return { list, canvas, tex, id, rim, R };
   })();
 
   function paintProvinces() {
     if (!provinces) return;
-    const { list, canvas, tex, id, R, S } = provinces;
+    const { list, canvas, tex, id, rim, R } = provinces;
     const g = canvas.getContext('2d');
     const colors = list.map((d) => {
       const tally = new Map();
@@ -344,21 +424,12 @@ export function buildCity(data, emblem) {
         const i = y * R + x;
         const k = id[i];
         if (k < 0) continue;
-        let edge = 0;
-        for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const xx = x + dx;
-          const yy = y + dy;
-          if (xx < 0 || yy < 0 || xx >= R || yy >= R) continue;
-          const o = id[yy * R + xx];
-          if (o === k) continue;
-          edge = o < 0 ? 1 : 2;
-          if (edge === 2) break;
-        }
+        const edge = rim[i];
         let c = colors[k];
         let a = 125;
-        if (edge === 2) { c = [20, 17, 14]; a = 255; }
-        else if (edge === 1) { c = [246, 241, 227]; a = 235; }
-        else if (list[k].contested && (x + y) % 14 < 4) { c = [224, 38, 29]; a = 190; }
+        if (edge === 2) { c = DARK; a = 255; }
+        else if (edge === 1) { c = LIGHT; a = 235; }
+        else if (list[k].contested && (x + y) % 14 < 4) { c = HATCH; a = 190; }
         px[i * 4] = c[0];
         px[i * 4 + 1] = c[1];
         px[i * 4 + 2] = c[2];
@@ -370,10 +441,11 @@ export function buildCity(data, emblem) {
     for (const b of blocks) {
       if (b.province < 0) continue;
       const col = new THREE.Color(colors[b.province][0] / 255, colors[b.province][1] / 255, colors[b.province][2] / 255);
-      b.slab.material.color.copy(col).multiplyScalar(0.8);
-      b.slab.material.emissive.copy(col).multiplyScalar(0.35);
-      for (const t of b.towers) t.material.color.copy(col).multiplyScalar(0.42);
+      slabs.setColorAt(b.n, tint.copy(col).multiplyScalar(0.8));
+      tint.copy(col).multiplyScalar(0.42);
+      for (const w of b.towers) paintTower(w, tint);
     }
+    slabs.instanceColor.needsUpdate = true;
   }
 
   function setCorners(list) {
@@ -390,6 +462,8 @@ export function buildCity(data, emblem) {
   // Map modes. control: holder colours. pressure: only contested corners light up.
   // money: gold, brighter the more a corner pays each week.
   let mode = 'control';
+  const tint = new THREE.Color();
+  const [DARK, LIGHT, HATCH] = [[20, 17, 14], [246, 241, 227], [224, 38, 29]];
   const GREY = new THREE.Color(0x8c8372);
   const GOLDEN = new THREE.Color(0xe8b330);
   let painted = '';
@@ -415,51 +489,48 @@ export function buildCity(data, emblem) {
   setCorners(named);
 
   // Street lamps at the crossings.
+  const lamps = [];
   for (let i = 0; i <= GRID; i++) {
     for (let j = 0; j <= GRID; j++) {
       if (rand() < 0.35) continue;
-      const lamp = makeGlow(night ? 0xffb760 : 0xffe9c8, night ? 26 : 12, night ? 0.55 : 0.25);
-      lamp.position.set(-HALF - STREET / 2 + i * PITCH, 7, -HALF - STREET / 2 + j * PITCH);
-      scene.add(lamp);
+      lamps.push(-HALF - STREET / 2 + i * PITCH, 7, -HALF - STREET / 2 + j * PITCH);
     }
   }
+
+  makeGlows(lamps, night ? 0xffb760 : 0xffe9c8, night ? 26 : 12, night ? 0.55 : 0.25);
 
   // Traffic, and the law in proportion to the heat.
   const carGeo = keep(new THREE.BoxGeometry(3, 2, 6));
   const cars = [];
   const cops = Math.min(8, 1 + Math.floor((data.heat ?? 0) / 12));
   const lanes = GRID + 1;
+  const bodies = new THREE.InstancedMesh(carGeo, keep(new THREE.MeshLambertMaterial()), 22 + cops);
+  keep(bodies);
+  bodies.frustumCulled = false;
+  scene.add(bodies);
   for (let n = 0; n < 22 + cops; n++) {
     const cop = n < cops;
     const alongX = rand() < 0.5;
     const lane = Math.floor(rand() * lanes);
     const dir = rand() < 0.5 ? 1 : -1;
-    const car = new THREE.Group();
-    const body = new THREE.Mesh(carGeo, keep(new THREE.MeshLambertMaterial({ color: cop ? 0xe8e4da : new THREE.Color().setHSL(rand(), 0.4, 0.3) })));
-    body.position.y = 1.4;
-    const front = makeGlow(0xfff2d0, 7, 0.9);
-    front.position.set(0, 1.6, 3.6);
-    const back = makeGlow(RED, 4, 0.8);
-    back.position.set(0, 1.6, -3.4);
-    car.add(body, front, back);
-    let red = null;
-    let blue = null;
-    if (cop) {
-      red = makeGlow(0xff2020, 12);
-      red.position.set(-1, 3.4, 0);
-      blue = makeGlow(0x2a6bff, 12);
-      blue.position.set(1, 3.4, 0);
-      car.add(red, blue);
-    }
-    car.rotation.y = alongX ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
-    scene.add(car);
+    bodies.setColorAt(n, cop ? new THREE.Color(0xe8e4da) : new THREE.Color().setHSL(rand(), 0.4, 0.3));
+    const turn = alongX ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
     cars.push({
-      car, alongX, dir, red, blue,
+      alongX, dir, sin: Math.sin(turn), cos: Math.cos(turn), body: new THREE.Matrix4().makeRotationY(turn),
       offset: -HALF - STREET / 2 + lane * PITCH + (dir > 0 ? 3 : -3),
       t: rand() * (HALF * 2 + 80) - HALF - 40,
       speed: (cop ? 70 : 30 + rand() * 30),
     });
   }
+
+  const none = (n) => new Float32Array(n * 3);
+  // Headlights, tail lights, and the two lamps on a police car: [cloud, sideways, up, ahead].
+  const lights = [
+    [makeGlows(none(cars.length), 0xfff2d0, 7, 0.9), 0, 1.6, 3.6],
+    [makeGlows(none(cars.length), RED, 4, 0.8), 0, 1.6, -3.4],
+    [makeGlows(none(cops), 0xff2020, 12), -1, 3.4, 0],
+    [makeGlows(none(cops), 0x2a6bff, 12), 1, 3.4, 0],
+  ];
 
   // The places, put where they belong.
   const spot = (pick) => pick.c.clone();
@@ -490,19 +561,25 @@ export function buildCity(data, emblem) {
     const dt = still ? 0 : delta;
     if (still && placed) return;
     placed = true;
-    for (const c of cars) {
+    for (let n = 0; n < cars.length; n++) {
+      const c = cars[n];
       c.t += c.dir * c.speed * dt;
       const span = HALF + 40;
       if (c.t > span) c.t = -span;
       if (c.t < -span) c.t = span;
-      if (c.alongX) c.car.position.set(c.t, 0, c.offset);
-      else c.car.position.set(c.offset, 0, c.t);
-      if (c.red) {
-        const on = Math.floor(now / 180) % 2 === 0;
-        c.red.material.opacity = on ? 1 : 0.15;
-        c.blue.material.opacity = on ? 0.15 : 1;
+      const x = c.alongX ? c.t : c.offset;
+      const z = c.alongX ? c.offset : c.t;
+      bodies.setMatrixAt(n, c.body.setPosition(x, 1.4, z));
+      for (const [cloud, side, up, ahead] of lights) {
+        const at = cloud.geometry.attributes.position;
+        if (n < at.count) at.setXYZ(n, x + side * c.cos + ahead * c.sin, up, z - side * c.sin + ahead * c.cos);
       }
     }
+    bodies.instanceMatrix.needsUpdate = true;
+    for (const l of lights) l[0].geometry.attributes.position.needsUpdate = true;
+    const on = Math.floor(now / 180) % 2 === 0;
+    lights[2][0].material.opacity = on ? 1 : 0.15;
+    lights[3][0].material.opacity = on ? 0.15 : 1;
     for (const s of signs) {
       const buzz = Math.sin(now / 90 + s.phase) > 0.96 ? 0.35 : 1;
       s.halo.material.opacity = 0.75 * buzz;
@@ -533,5 +610,5 @@ export function buildCity(data, emblem) {
   }
 
   const cornerPins = corners.filter((c) => c.id);
-  return { scene, places, corners: cornerPins, setCorners, setMode, update, dispose, radius: HALF };
+  return { scene, places, names, corners: cornerPins, setCorners, setMode, update, dispose, radius: HALF };
 }

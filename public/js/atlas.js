@@ -34,31 +34,36 @@ function loadImage(src) {
   });
 }
 
+/** A pause between two long steps, so the page answers a tap while the world is being drawn. */
+const breathe = () => new Promise((done) => setTimeout(done, 0));
+
 /** A tangent-space normal map from the elevation, so the lamp picks out the mountains. */
-function normalsFrom(img) {
-  const w = img.width, h = img.height;
+function normalsFrom(img, small) {
+  const w = small ? img.width / 2 : img.width;
+  const h = small ? img.height / 2 : img.height;
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(img, 0, 0);
-  const src = g.getImageData(0, 0, w, h).data;
-  const out = g.createImageData(w, h);
-  // East meets west, but the North Pole does not touch Antarctica.
-  const at = (x, y) => src[(Math.min(h - 1, Math.max(0, y)) * w + ((x + w) % w)) * 4];
-  const k = 2.2;
+  g.drawImage(img, 0, 0, w, h);
+  const read = g.getImageData(0, 0, w, h);
+  const src = new Uint32Array(read.data.buffer);
+  const out = new Uint32Array(w * h);
+  // Half the pixels means twice the slope from one to the next.
+  const k = (small ? 1.1 : 2.2) / 255;
   for (let y = 0; y < h; y++) {
+    // East meets west, but the North Pole does not touch Antarctica.
+    const row = y * w;
+    const up = Math.max(0, y - 1) * w;
+    const down = Math.min(h - 1, y + 1) * w;
     for (let x = 0; x < w; x++) {
-      const dx = (at(x + 1, y) - at(x - 1, y)) * k / 255;
-      const dy = (at(x, y + 1) - at(x, y - 1)) * k / 255;
-      const len = Math.hypot(dx, dy, 1);
-      const i = (y * w + x) * 4;
-      out.data[i] = (-dx / len * 0.5 + 0.5) * 255;
-      out.data[i + 1] = (dy / len * 0.5 + 0.5) * 255;
-      out.data[i + 2] = (1 / len * 0.5 + 0.5) * 255;
-      out.data[i + 3] = 255;
+      const dx = ((src[row + (x + 1 === w ? 0 : x + 1)] & 255) - (src[row + (x ? x - 1 : w - 1)] & 255)) * k;
+      const dy = ((src[down + x] & 255) - (src[up + x] & 255)) * k;
+      if (!dx && !dy) { out[row + x] = 0xffff7f7f; continue; }
+      const len = 127.5 / Math.sqrt(dx * dx + dy * dy + 1);
+      out[row + x] = (255 << 24) | ((len + 127.5) << 16) | ((dy * len + 127.5) << 8) | (127.5 - dx * len);
     }
   }
-  g.putImageData(out, 0, 0);
+  g.putImageData(new ImageData(new Uint8ClampedArray(out.buffer), w, h), 0, 0);
   return new THREE.CanvasTexture(c);
 }
 
@@ -296,7 +301,9 @@ export async function buildAtlas(opts) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  await breathe();
   paint();
+  await breathe();
 
   const SW = 360 * kx;
   const SH = 180 * k;
@@ -307,7 +314,9 @@ export async function buildAtlas(opts) {
   const mat = new THREE.MeshLambertMaterial({ map: tex });
   let normalTex = null;
   if (relief) {
-    normalTex = normalsFrom(relief);
+    await breathe();
+    normalTex = normalsFrom(relief, opts.small);
+    await breathe();
     mat.normalMap = normalTex;
     mat.normalScale.set(2.2, 2.2);
   }
@@ -359,6 +368,7 @@ export async function buildAtlas(opts) {
     }
   }
   const mask = new THREE.CanvasTexture(maskCanvas);
+  await breathe();
   // Land in white on black, softened: lets the fog shade the continents it hides.
   const landCanvas = document.createElement('canvas');
   landCanvas.width = F; landCanvas.height = F / 2;
