@@ -24,5 +24,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Player portraits (p-*.webp) are recoloured and recropped from the same pack.
-Story characters (mom, robin, grace, sol, marcus, junie, shaw, marsh) are heads and busts from the same
+Story characters (mom, robin, grace, sol, marcus, junie, shaw, marsh, kim) are heads and busts from the same
 pack, joined and recoloured by tools/cast/build_cast.py.
+The older portraits (*_old.webp) are the same art, greyed and with added lines. robin_kid.webp keeps the pack's
+hair and bust under a face drawn by that script.

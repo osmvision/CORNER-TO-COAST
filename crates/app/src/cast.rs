@@ -104,7 +104,7 @@ pub const CAST: &[Member] = &[
             "Runs the grocery on your corner",
             "Tient l'épicerie de ton coin",
         ),
-        false,
+        true,
     ),
     m(
         "mom",
@@ -174,6 +174,11 @@ pub const CAST: &[Member] = &[
     ),
 ];
 
+/// Who has a second portrait, grey-haired, for the last chapter (`<id>_old.webp`).
+const AGED: [&str; 8] = [
+    "robin", "grace", "junie", "tommy", "lulu", "deacon", "hale", "reporter",
+];
+
 pub fn find(id: &str) -> Option<&'static Member> {
     CAST.iter().find(|c| c.id == id)
 }
@@ -189,6 +194,18 @@ impl Member {
 
     pub fn src(&self) -> Option<String> {
         self.face.then(|| format!("/cast/{}.webp", self.id))
+    }
+
+    /// The portrait for that year: Robin starts as a child, and those who last grow old.
+    pub fn src_in(&self, year: i32) -> Option<String> {
+        let age = if self.id == "robin" && year <= 1986 {
+            "_kid"
+        } else if year >= 2005 && AGED.contains(&self.id) {
+            "_old"
+        } else {
+            ""
+        };
+        self.face.then(|| format!("/cast/{}{age}.webp", self.id))
     }
 }
 
