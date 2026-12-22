@@ -392,7 +392,12 @@ export function buildCity(data, emblem) {
   let mode = 'control';
   const GREY = new THREE.Color(0x8c8372);
   const GOLDEN = new THREE.Color(0xe8b330);
+  let painted = '';
   function paint() {
+    // The page sends corners and mode after every action; most change nothing here.
+    const key = mode + JSON.stringify(corners.map((c) => [c.holder, c.contested, c.take]));
+    if (key === painted) return;
+    painted = key;
     const top = Math.max(1, ...corners.map((c) => c.take ?? 0));
     for (const c of corners) {
       const color = mode === 'money' ? GOLDEN.clone().lerp(GREY, 1 - (c.take ?? 0) / top)
@@ -478,7 +483,13 @@ export function buildCity(data, emblem) {
   precinctLamp.position.copy(where.precinct).setY(18);
   scene.add(precinctLamp);
 
-  function update(now, dt) {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let placed = false;
+  function update(time, delta) {
+    const now = still ? 0 : time;
+    const dt = still ? 0 : delta;
+    if (still && placed) return;
+    placed = true;
     for (const c of cars) {
       c.t += c.dir * c.speed * dt;
       const span = HALF + 40;

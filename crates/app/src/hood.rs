@@ -159,7 +159,7 @@ pub fn CornerSheet(
                                     let short = cash < cost;
                                     view! {
                                         <button class="spend" disabled=short || busy on:click=move |_| on_spend.run((what, id.clone()))>
-                                            <span class="approach-top"><b>{title}</b><em class="price">{format!("${cost}")}</em></span>
+                                            <span class="approach-top"><b>{title}</b><em class="price">{crate::i18n::money(l, cost)}</em></span>
                                             <small>{hint}</small>
                                             {short.then(|| view! { <span class="approach-why">{l.of("Not enough cash.", "Pas assez d'argent.")}</span> })}
                                         </button>
@@ -225,7 +225,7 @@ pub fn CornerSheet(
                                                 <span class="approach-stats">
                                                     <span>{cost}</span>
                                                     <span>{format!("{} +{}", l.of("heat", "pression"), odds.heat)}</span>
-                                                    <span>{format!("{} {}", l.of("energy", "énergie"), TAKE_COST)}</span>
+                                                    <span>{format!("{} {}", l.of("hustle", "énergie"), TAKE_COST)}</span>
                                                 </span>
                                                 {reason.map(|r| view! { <span class="approach-why">{r}</span> })}
                                             </button>
@@ -275,7 +275,7 @@ pub fn CornerSheet(
 
         Some(view! {
             <div class="sheet-scrim" on:click=close></div>
-            <aside class="corner-sheet" role="dialog" aria-label=l.of("The neighbourhood", "Le quartier")>
+            <aside class="corner-sheet" role="dialog" aria-modal="true" aria-label=l.of("The neighbourhood", "Le quartier")>
                 <header>
                     <div>
                         <h2>{l.of("The neighbourhood", "Le quartier")}</h2>

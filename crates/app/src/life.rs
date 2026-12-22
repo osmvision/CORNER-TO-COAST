@@ -155,13 +155,13 @@ pub fn TimeButtons(
             .to_string()
         } else if left == 0 {
             l.of(
-                "Out of energy. End the week: the others make their moves, then you start fresh.",
+                "Out of hustle. End the week: the others make their moves, then you start fresh.",
                 "Plus d'énergie. Finis la semaine : les autres jouent leur coup, puis tu repars à fond.",
             )
             .to_string()
         } else {
             l.of(
-                "{n} energy left this week. Ending it now lets the world move.",
+                "{n} hustle left this week. Ending it now lets the world move.",
                 "Encore {n} d'énergie cette semaine. La finir maintenant fait bouger le monde.",
             )
             .replace("{n}", &left.to_string())
@@ -193,6 +193,43 @@ pub fn TimeButtons(
             }
             .into_any(),
         )
+    }
+}
+
+/// The same move within thumb's reach on a phone, where the file is folded away.
+#[component]
+pub fn WeekButton(
+    me: Me,
+    lang: RwSignal<Lang>,
+    busy: RwSignal<bool>,
+    on_move: Callback<Move>,
+    show_end: RwSignal<bool>,
+) -> impl IntoView {
+    move || {
+        let l = lang.get();
+        let (left, old, over) = me.with(|m| {
+            m.as_ref().filter(|m| !m.first_night).map(|m| {
+                (
+                    m.player.hustle,
+                    m.player.life.stage == Stage::LastChapter,
+                    m.ending.is_some(),
+                )
+            })
+        })?;
+        let label = if over {
+            l.of("Last page", "Dernière page")
+        } else if old {
+            l.of("Live a year", "Vivre une année")
+        } else {
+            l.of("End the week", "Finir la semaine")
+        };
+        Some(view! {
+            <button type="button" class="week-btn" class:urgent={left == 0 || old || over}
+                disabled=move || busy.get()
+                on:click=move |_| if over { show_end.set(true) } else { on_move.run(Move::Turn) }>
+                {label}
+            </button>
+        })
     }
 }
 
@@ -328,7 +365,7 @@ fn YearCard(
                     <p class="kicker">{l.of("You turn {n}.", "Tu as {n} ans.").replace("{n}", &(y.age).to_string())}</p>
                     <ol class="year-news">{headlines}</ol>
                     <dl class="year-sums">
-                        <div><dt>{l.of("Cash", "Argent")}</dt><dd>{if y.cash < 0 { i18n::money(y.cash) } else { format!("+{}", i18n::money(y.cash)) }}</dd></div>
+                        <div><dt>{l.of("Cash", "Argent")}</dt><dd>{if y.cash < 0 { i18n::money(l, y.cash) } else { format!("+{}", i18n::money(l, y.cash)) }}</dd></div>
                         <div><dt>{l.of("Respect", "Respect")}</dt><dd>{signed(y.respect)}</dd></div>
                         <div><dt>{l.of("Corners", "Coins")}</dt><dd>{signed(y.corners)}</dd></div>
                     </dl>
@@ -380,7 +417,7 @@ fn HeirCard(
         .filter(|p| *p != old_face)
         .map(|p| {
             view! {
-                <button type="button" class="heir-face" aria-pressed=move || (portrait.get() == p).to_string()
+                <button type="button" class="heir-face" aria-label=move || i18n::face(lang.get(), p) aria-pressed=move || (portrait.get() == p).to_string()
                     on:click=move |_| portrait.set(p)>
                     <img src=format!("/cast/{p}.webp") alt=""/>
                 </button>
@@ -452,7 +489,7 @@ fn HeirCard(
                     <p>{move || fill.run(lang.get().pick(&summary).to_string())}</p>
                     <p><b>{story}</b></p>
                     <ul class="heir-gets">
-                        <li>{move || lang.get().of("{a} left of {b}", "{a} sur {b}").replace("{a}", &i18n::money(cash)).replace("{b}", &i18n::money(before))}</li>
+                        <li>{move || lang.get().of("{a} left of {b}", "{a} sur {b}").replace("{a}", &i18n::money(lang.get(), cash)).replace("{b}", &i18n::money(lang.get(), before))}</li>
                         <li>{move || lang.get().of("{n} corners kept, {m} lost", "{n} coins gardés, {m} perdus").replace("{n}", &kept.to_string()).replace("{m}", &lost.to_string())}</li>
                         <li>{move || format!("{} {respect}", lang.get().of("Respect", "Respect"))}</li>
                         {has_enemies.then(|| view! {

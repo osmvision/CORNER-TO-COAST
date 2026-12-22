@@ -268,6 +268,9 @@ pub struct Player {
     pub seen: Option<Snapshot>,
     #[serde(default)]
     pub rolls: u64,
+    /// The world's seed, so two lives on one account do not share their luck.
+    #[serde(default)]
+    pub luck_seed: u64,
     #[serde(default)]
     pub identity: Identity,
     /// Every corner of the neighbourhood, as this player's game stands.
@@ -731,8 +734,8 @@ impl Player {
                     self.cash += take;
                     (
                         tx(
-                            format!("Dice on the stoop all night. The house took ${take}."),
-                            format!("Dés sur le perron toute la nuit. La maison a pris {take} $."),
+                            format!("Dice on the stoop all night. You pocket ${take}."),
+                            format!("Dés sur le perron toute la nuit. Tu empoches {take} $."),
                         ),
                         Tone::Good,
                     )
@@ -774,7 +777,7 @@ impl Player {
             }
             Act::Recruit => {
                 let cost = self.recruit_cost();
-                if self.crew.len() >= self.crew_room() || self.cash < cost {
+                if !self.can_recruit() {
                     self.hustle += act.cost();
                     self.actions -= 1;
                     return Ok(Entry {

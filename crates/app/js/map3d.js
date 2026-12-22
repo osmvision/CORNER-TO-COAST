@@ -386,6 +386,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
     controls.panSpeed = 1.2;
     controls.addEventListener('change', () => {
+      if (m) m.awake = performance.now() + 400;
       const t = controls.target;
       // Anywhere on the world sheet.
       const x = THREE.MathUtils.clamp(t.x, -1500, 4900);
@@ -402,7 +403,10 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     lamp.position.set(-60, 980, 260);
     lamp.target.position.set(0, 0, 40);
     lamp.castShadow = true;
-    lamp.shadow.mapSize.set(2048, 2048);
+    const small = Math.min(innerWidth, innerHeight) < 700;
+    lamp.shadow.mapSize.setScalar(small ? 1024 : 2048);
+    // The board rarely moves: its shadows are redrawn when it does, see `wake`.
+    renderer.shadowMap.autoUpdate = false;
     lamp.shadow.bias = -0.0006;
     scene.add(lamp, lamp.target);
 
@@ -418,6 +422,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       pickables: [], labels: [], pulses: [], moves: [], flight: null, ready: false,
       hovered: null, player: null, onPick, onHover, born: performance.now(), focus: null, dive: null,
       slips: [], routes: null, crowdGeo: null, mode: 'control', extras: {},
+      awake: performance.now() + 4000, drawn: 0, veil: '', veilAt: 0,
     };
     m.enter = document.createElement('button');
     m.enter.type = 'button';
@@ -436,19 +441,20 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     };
     m.top = topMaterial(blank);
     // The real relief under the gangs' colours, painted in once it arrives.
+    // Relief and fonts land close together; the board is painted once for both.
+    const repaint = () => { m.turfSig = null; if (m.last) update(...m.last.slice(0, 3), false); };
     const relief = new Image();
-    relief.onload = () => {
+    const reliefIn = new Promise((done) => { relief.onerror = done; relief.onload = () => {
       const c = document.createElement('canvas');
       c.width = m.turf.W; c.height = m.turf.H;
       const g = c.getContext('2d', { willReadFrequently: true });
       g.drawImage(relief, 0, 0, c.width, c.height);
       m.turf.setRelief(g.getImageData(0, 0, c.width, c.height).data);
-      m.turfSig = null;
-      if (m.last) update(...m.last.slice(0, 3), false);
-    };
+      done();
+    }; });
     relief.src = '/atlas/us-relief.webp';
-    // Names are written in the page's fonts: repaint once they are ready.
-    document.fonts?.ready.then(() => { m.turfSig = null; if (m.last) update(...m.last.slice(0, 3), false); });
+    // Names are written in the page's fonts.
+    Promise.all([reliefIn, document.fonts?.ready]).then(repaint);
 
     const svg = '<svg xmlns="http://www.w3.org/2000/svg">' +
       states.map((s) => `<path id="${s.abbr}" d="${s.d}"/>`).join('') + '</svg>';
@@ -621,10 +627,18 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     // A GPU that cannot keep up gets fewer pixels rather than a stuttering map.
     const pace = { frames: 0, spent: 0, low: false };
     renderer.setAnimationLoop(() => {
+      const gap = restFor(performance.now());
+      if (gap) {
+        if (performance.now() - m.drawn < gap - 4) return;
+        // A pause is not a slow GPU.
+        pace.frames = 0;
+        pace.spent = 0;
+      }
+      m.drawn = performance.now();
       timer.update();
       const raw = Math.max(timer.getDelta(), 0);
       const dt = Math.min(raw, 0.1);
-      if (!pace.low && raw < 0.25 && document.visibilityState === 'visible') {
+      if (!gap && !pace.low && raw < 0.25 && document.visibilityState === 'visible') {
         pace.frames += 1;
         pace.spent += raw;
         if (pace.frames === 90) {
@@ -644,17 +658,22 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
         return;
       }
 
+      let moving = false;
       for (const st of m.states.values()) {
         const since = (now - st.hit) / 2400;
         const punch = since < 1 ? Math.sin(since * Math.PI * 3) * (1 - since) * 0.9 : 0;
         const target = now < st.riseAt ? 0.05 : st.height * (1 + punch);
+        if (Math.abs(target - st.mesh.scale.y) + Math.abs(st.lift - st.mesh.position.y) > 0.02) moving = true;
         st.mesh.scale.y += (target - st.mesh.scale.y) * (since < 1 ? 0.5 : k);
         st.mesh.position.y += (st.lift - st.mesh.position.y) * k;
         st.flash.visible = since < 1;
         if (st.flash.visible) st.flash.material.opacity = 0.85 * (1 - since);
       }
 
-      const beat = (now % 1400) / 1400;
+      if (moving) m.awake = Math.max(m.awake, now + 100);
+      if (now < m.awake) renderer.shadowMap.needsUpdate = true;
+
+      const beat = still ? 0.4 : (now % 1400) / 1400;
       for (const c of m.cities.values()) {
         const st = m.states.get(c.state);
         c.group.position.set(c.x - CX, st ? st.mesh.scale.y + st.mesh.position.y : 6, c.y - CZ);
@@ -673,7 +692,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
 
       if (m.routes) {
         for (const r of m.routes.trucks) {
-          const t = ((now / r.ms) + r.phase) % 2;
+          const t = ((still ? 0 : now / r.ms) + r.phase) % 2;
           const u = t < 1 ? t : 2 - t;
           r.curve.getPointAt(u, r.truck.position);
           r.curve.getTangentAt(u, v);
@@ -691,7 +710,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       if (m.mode === 'pressure') {
         for (const c of m.cities.values()) {
           if (!c.halo.visible) continue;
-          const throb = c.threat ? 1 + Math.sin(now / 260) * 0.18 : 1 + Math.sin(now / 900 + c.phase) * 0.06;
+          const throb = still ? 1 : c.threat ? 1 + Math.sin(now / 260) * 0.18 : 1 + Math.sin(now / 900 + c.phase) * 0.06;
           c.halo.scale.setScalar(c.haloSize * throb);
         }
       }
@@ -725,7 +744,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
         return true;
       });
       for (const mv of m.moves) {
-        mv.tex.offset.x = -now / 900;
+        if (!still) mv.tex.offset.x = -now / 900;
         const u = still ? 0.35 : ((now / 4200) + mv.phase) % 1;
         mv.curve.getPoint(0.08 + u * 0.72, mv.token.position);
         mv.token.position.y += 7;
@@ -822,8 +841,30 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
   }
 }
 
+/** What covers the map right now: a scene hides it whole, a dialog dims it. */
+const HIDES = '.scene';
+const DIMS = '.stage, .langpick, .paper-backdrop, .recap-wash, .celebrate.big, .life-backdrop, .lives-backdrop';
+
+/** Milliseconds to leave between two frames: none while the board is in use, long when nobody sees it. */
+function restFor(now) {
+  if (now - m.veilAt > 200) {
+    m.veilAt = now;
+    m.veil = document.querySelector(HIDES) ? 'full' : document.querySelector(DIMS) ? 'dim' : '';
+  }
+  if (now < m.awake || m.flight || m.spread || m.pulses.length || m.slips.length) return 0;
+  if (m.veil === 'full') return 1000;
+  if (m.veil === 'dim') return 125;
+  return m.dive ? 0 : 33;
+}
+
+/** Full speed for a moment: something on the board is changing. */
+function wake(ms = 1500) {
+  if (m) m.awake = Math.max(m.awake, performance.now() + ms);
+}
+
 function setHovered(abbr) {
   if (!m || m.hovered === abbr) return;
+  wake(600);
   if (m.hovered) {
     const old = m.states.get(m.hovered);
     old.lift = 0;
@@ -857,6 +898,7 @@ function labelFits(l, x, y, rects) {
 /** states: [{abbr, owner, ink, pattern}], cities: [{id, owner, ink, pattern, heat}], moves: [{from, to, ink}] */
 export function update(statesJson, citiesJson, movesJson, animate = true) {
   if (!m) return;
+  wake();
   m.last = [statesJson, citiesJson, movesJson];
   const now = performance.now();
   const live = m.ready && animate;
@@ -969,6 +1011,7 @@ export function setPlayer(cityId, crew = 1, label = 'YOU') {
   if (m.player?.key === key) return;
   if (m.player) {
     m.scene.remove(m.player.group);
+    m.player.counter.material.map.dispose();
     dispose(m.player.group);
     m.labels.forEach((l) => l.el.classList.remove('mine'));
     m.player = null;
@@ -988,7 +1031,8 @@ export function setPlayer(cityId, crew = 1, label = 'YOU') {
   ring.position.y = 0.6;
   group.add(glow, stem, counter, ring);
   m.scene.add(group);
-  m.player = { id: cityId, key, group, ring };
+  m.player = { id: cityId, key, group, ring, counter };
+  wake();
   m.labels.forEach((l) => l.el.classList.toggle('mine', l.id === cityId));
 }
 
@@ -1066,6 +1110,7 @@ function wipe(cover, title, kicker) {
 /** data: see dive.js. Flies in, wipes to the city at night. */
 export async function enterCity(json) {
   if (!m || m.dive) return;
+  wake(3000);
   const data = JSON.parse(json);
   const pin = m.cities.get(data.id);
   m.focus = null;

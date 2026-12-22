@@ -127,10 +127,19 @@ impl Player {
             let job = self.jobs.remove(i);
             self.pay_job(tick, job);
         }
+        // Nothing left to take: a job that asks for more turf could never be finished.
+        if self.holds_all() {
+            self.jobs
+                .retain(|j| !matches!(j.kind, JobKind::TakeCorner | JobKind::Corners));
+        }
         while self.jobs.len() < JOB_SLOTS {
             let job = self.post_job();
             self.jobs.push(job);
         }
+    }
+
+    fn holds_all(&self) -> bool {
+        self.corners as usize >= crate::hood::corners().len()
     }
 
     fn pay_job(&mut self, tick: u64, job: Job) {
@@ -172,12 +181,13 @@ impl Player {
     fn post_job(&mut self) -> Job {
         let level = self.level() as i64;
         let crew = self.crew.len();
+        let all_held = self.holds_all();
         let open: Vec<JobKind> = JobKind::ALL
             .into_iter()
             .filter(|k| !self.jobs.iter().any(|j| j.kind == *k))
             .filter(|k| match k {
                 JobKind::Collect => self.corners > 0,
-                JobKind::TakeCorner | JobKind::Corners => crew > 0,
+                JobKind::TakeCorner | JobKind::Corners => crew > 0 && !all_held,
                 JobKind::Recruit | JobKind::Crew => crew < self.crew_room(),
                 _ => true,
             })

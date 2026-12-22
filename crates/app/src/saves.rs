@@ -20,6 +20,8 @@ use crate::SaveSummary;
 pub const SLOTS: u8 = crate::LIFE_SLOTS;
 /// Worlds kept in memory before the least recently used ones are dropped (they stay saved).
 const CACHE_MAX: usize = 256;
+/// Chosen slots remembered before starting over.
+const SLOTS_MAX: usize = 4096;
 
 pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
@@ -93,12 +95,27 @@ impl SaveStore for MemoryStore {
     }
 }
 
-type Live = Arc<WorldLock<World>>;
+/// A life in memory. `erased` stops a move still waiting its turn from saving it back.
+struct Slot {
+    world: World,
+    erased: bool,
+}
+
+type Live = Arc<WorldLock<Slot>>;
+
+fn live_slot(world: World) -> Live {
+    Arc::new(WorldLock::new(Slot {
+        world,
+        erased: false,
+    }))
+}
 
 /// The lives of every player: a cache in front of the store.
 pub struct Saves {
     store: Arc<dyn SaveStore>,
     cache: Mutex<HashMap<(String, u8), (Live, Instant)>>,
+    /// The slot each recent player chose, so a move does not ask the database first.
+    slots: Mutex<HashMap<String, u8>>,
     /// The world as a new life finds it, shown behind the join screen. It never moves.
     lobby: World,
 }
@@ -124,6 +141,7 @@ impl Saves {
         Saves {
             store,
             cache: Mutex::new(HashMap::new()),
+            slots: Mutex::new(HashMap::new()),
             lobby: engine::starting_world(1980).expect("data files are valid"),
         }
     }
@@ -138,27 +156,53 @@ impl Saves {
 
     /// The slot the player plays in: the one they chose, else the first.
     pub async fn chosen(&self, owner: &str) -> Result<u8, String> {
-        Ok(self
+        if let Some(s) = self.slots.lock().ok().and_then(|c| c.get(owner).copied()) {
+            return Ok(s);
+        }
+        let slot = self
             .store
             .chosen(owner.to_owned())
             .await?
             .filter(|s| (1..=SLOTS).contains(s))
-            .unwrap_or(1))
+            .unwrap_or(1);
+        self.remember(owner, slot);
+        Ok(slot)
+    }
+
+    fn remember(&self, owner: &str, slot: u8) {
+        if let Ok(mut c) = self.slots.lock() {
+            if c.len() >= SLOTS_MAX {
+                c.clear();
+            }
+            c.insert(owner.to_owned(), slot);
+        }
     }
 
     pub async fn choose(&self, owner: &str, slot: u8) -> Result<(), String> {
         if !(1..=SLOTS).contains(&slot) {
             return Err("bad slot".into());
         }
-        self.store.choose(owner.to_owned(), slot).await
+        self.store.choose(owner.to_owned(), slot).await?;
+        self.remember(owner, slot);
+        Ok(())
     }
 
     /// Erases a life for good.
     pub async fn delete(&self, owner: &str, slot: u8) -> Result<(), String> {
+        // Wait for the move being saved, then turn away the ones behind it.
+        let live = self.live(owner, slot).await?;
+        let mut held = match &live {
+            Some(l) => Some(l.lock().await),
+            None => None,
+        };
+        self.store.delete(owner.to_owned(), slot).await?;
+        if let Some(l) = held.as_mut() {
+            l.erased = true;
+        }
         if let Ok(mut c) = self.cache.lock() {
             c.remove(&(owner.to_owned(), slot));
         }
-        self.store.delete(owner.to_owned(), slot).await
+        Ok(())
     }
 
     /// The world of the chosen life, loaded once and then kept in memory.
@@ -174,7 +218,7 @@ impl Saves {
             return Ok(None);
         };
         world.upgrade();
-        let live = Arc::new(WorldLock::new(world));
+        let live = live_slot(world);
         let mut c = self.cache.lock().map_err(err)?;
         let live = c
             .entry(key)
@@ -209,7 +253,7 @@ impl Saves {
     ) -> Result<Option<T>, String> {
         let slot = self.chosen(owner).await?;
         match self.live(owner, slot).await? {
-            Some(w) => Ok(Some(f(&*w.lock().await))),
+            Some(w) => Ok(Some(f(&w.lock().await.world))),
             None => Ok(None),
         }
     }
@@ -230,19 +274,25 @@ impl Saves {
                 let world = engine::starting_world(fresh_seed()).map_err(err)?;
                 let mut c = self.cache.lock().map_err(err)?;
                 c.entry((owner.to_owned(), slot))
-                    .or_insert_with(|| (Arc::new(WorldLock::new(world)), Instant::now()))
+                    .or_insert_with(|| (live_slot(world), Instant::now()))
                     .0
                     .clone()
             }
             None => return Err("NoLife".into()),
         };
-        let mut w = live.lock().await;
-        let out = f(&mut w)?;
-        if let Some(summary) = summary_of(&w, owner, slot) {
+        let mut held = live.lock().await;
+        if held.erased {
+            return Err("NoLife".into());
+        }
+        // Played on a copy: if the save fails, the life in memory has not moved either.
+        let mut next = held.world.clone();
+        let out = f(&mut next)?;
+        if let Some(summary) = summary_of(&next, owner, slot) {
             self.store
-                .save(owner.to_owned(), summary, w.clone())
+                .save(owner.to_owned(), summary, next.clone())
                 .await?;
         }
+        held.world = next;
         Ok(out)
     }
 }
@@ -344,5 +394,65 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(name.flatten().as_deref(), Some("Lulu"));
+    }
+
+    /// A store whose saves can be made to fail.
+    #[derive(Default)]
+    struct Flaky {
+        inner: MemoryStore,
+        down: std::sync::atomic::AtomicBool,
+    }
+
+    impl SaveStore for Flaky {
+        fn load(&self, owner: String, slot: u8) -> Fut<Option<World>> {
+            self.inner.load(owner, slot)
+        }
+        fn save(&self, owner: String, summary: SaveSummary, world: World) -> Fut<()> {
+            if self.down.load(std::sync::atomic::Ordering::Relaxed) {
+                return Box::pin(async { Err("down".into()) });
+            }
+            self.inner.save(owner, summary, world)
+        }
+        fn list(&self, owner: String) -> Fut<Vec<SaveSummary>> {
+            self.inner.list(owner)
+        }
+        fn delete(&self, owner: String, slot: u8) -> Fut<()> {
+            self.inner.delete(owner, slot)
+        }
+        fn chosen(&self, owner: String) -> Fut<Option<u8>> {
+            self.inner.chosen(owner)
+        }
+        fn choose(&self, owner: String, slot: u8) -> Fut<()> {
+            self.inner.choose(owner, slot)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_save_leaves_the_life_where_it_was() {
+        let store = Arc::new(Flaky::default());
+        let s = Saves::new(store.clone());
+        let me = "p-saves-flaky";
+        begin(&s, me, "Rosa").await;
+        store.down.store(true, std::sync::atomic::Ordering::Relaxed);
+        let moved = s
+            .write(me, false, |w| {
+                w.tick += 24;
+                Ok(())
+            })
+            .await;
+        assert!(moved.is_err());
+        assert_eq!(s.read(me, |w| w.tick).await.unwrap(), Some(0));
+    }
+
+    #[tokio::test]
+    async fn an_erased_life_stays_erased_with_a_move_in_flight() {
+        let s = saves();
+        let me = "p-saves-erase";
+        begin(&s, me, "Rosa").await;
+        let stale = s.live(me, 1).await.unwrap().unwrap();
+        s.delete(me, 1).await.unwrap();
+        assert!(stale.lock().await.erased);
+        assert!(s.write(me, false, |_| Ok(())).await.is_err());
+        assert!(s.list(me).await.unwrap().is_empty());
     }
 }

@@ -238,7 +238,12 @@ fn named(p: &Player, s: &Situation) -> Situation {
     for c in &mut s.choices {
         c.label = p.name_corner(c.label.clone());
         c.hint = p.name_corner(c.hint.clone());
-        c.result = p.name_corner(c.result.clone());
+        // What a choice leads to stays on the server: the page has no use for it.
+        c.result = Default::default();
+        c.effects.clear();
+        c.later.clear();
+        c.flags.clear();
+        c.next = None;
     }
     s
 }
@@ -477,6 +482,15 @@ pub async fn spend_money(
 
 const IMPORT_MAP: &str = r#"{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}"#;
 
+/// What the map imports, named up front so the browser fetches it alongside the game.
+const MODULES: [&str; 5] = [
+    "/vendor/three/three.module.min.js",
+    "/vendor/three/three.core.js",
+    "/js/turf.js",
+    "/js/dive.js",
+    "/js/atlas.js",
+];
+
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     view! {
         <!DOCTYPE html>
@@ -486,6 +500,8 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
                 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
                 <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
                 <script type="importmap" inner_html=IMPORT_MAP></script>
+                {MODULES.iter().map(|m| view! { <link rel="modulepreload" href=*m/> }).collect_view()}
+                <script type="module" src="/js/dialogs.js"></script>
                 <AutoReload options=options.clone()/>
                 <HydrationScripts options/>
                 <MetaTags/>
@@ -521,22 +537,4 @@ pub fn Logo(id: String, #[prop(default = 40)] size: u32) -> impl IntoView {
 pub async fn recap(id: String) -> Result<engine::Recap, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
     play(&id, |w| w.recap(&id)).await
-}
-
-/// `board` is Rep, Cash or Corners; an empty `city` ranks the whole country.
-#[server]
-pub async fn leaderboard(
-    id: String,
-    board: String,
-    city: String,
-) -> Result<engine::Leaderboard, ServerFnError> {
-    let board = engine::Board::parse(&board).ok_or_else(|| ServerFnError::new("unknown board"))?;
-    let city = Some(city.as_str()).filter(|c| !c.is_empty());
-    let id = auth::ssr::player_id(id).await?;
-    let saves = saves()?;
-    let mine = saves
-        .read(&id, |w| w.leaderboard(board, city, Some(id.as_str()), 20))
-        .await
-        .map_err(ServerFnError::new)?;
-    Ok(mine.unwrap_or_else(|| saves.lobby().leaderboard(board, city, None, 20)))
 }

@@ -284,7 +284,7 @@ pub fn Callout(
         Tone::Plain => "plain",
     };
     view! {
-        <div class=format!("callout {tone}") role="status" style=format!("--life: {life}ms")>
+        <div class=format!("callout {tone}") style=format!("--life: {life}ms")>
             {member.and_then(|m| m.src()).map(|src| view! { <img class="callout-face" src=src alt=""/> })}
             <div class="callout-bubble" on:click=move |_| on_close.run(())>
                 {member.map(|m| view! { <b>{move || m.name(lang.get())}</b> })}
@@ -296,7 +296,12 @@ pub fn Callout(
 
 /// A number that counts to its new value and throws off the difference.
 #[component]
-pub fn Ticker(value: Signal<i64>, #[prop(optional)] money: bool) -> impl IntoView {
+pub fn Ticker(
+    value: Signal<i64>,
+    /// Set for cash: the amount is written the way this language writes money.
+    #[prop(optional)]
+    money: Option<RwSignal<Lang>>,
+) -> impl IntoView {
     let shown = RwSignal::new(value.get_untracked());
     let delta = RwSignal::new(None::<(u32, i64)>);
     let runs = StoredValue::new(0u32);
@@ -339,7 +344,7 @@ pub fn Ticker(value: Signal<i64>, #[prop(optional)] money: bool) -> impl IntoVie
             h.clear();
         }
     });
-    let fmt = move |v: i64| if money { i18n::money(v) } else { v.to_string() };
+    let fmt = move |v: i64| money.map_or_else(|| v.to_string(), |lang| i18n::money(lang.get(), v));
     view! {
         <span class="ticker">
             {move || {
@@ -375,7 +380,6 @@ pub fn LangPick(suggested: Lang, on_pick: Callback<Lang>) -> impl IntoView {
     let keys = window_event_listener(leptos::ev::keydown, move |ev| match ev.key().as_str() {
         "1" | "e" | "E" => pick(Lang::En),
         "2" | "f" | "F" => pick(Lang::Fr),
-        "Enter" => pick(suggested),
         _ => {}
     });
     on_cleanup(move || keys.remove());
@@ -385,6 +389,7 @@ pub fn LangPick(suggested: Lang, on_pick: Callback<Lang>) -> impl IntoView {
             view! {
                 <button
                     class="edition"
+                    data-focus=(suggested == l).then_some("")
                     class:suggested=suggested == l
                     class:chosen=move || picked.get() == Some(l)
                     class:dropped=move || picked.get().is_some_and(|p| p != l)

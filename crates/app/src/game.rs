@@ -11,7 +11,7 @@ use crate::cutin::{Callout, Intro, LangPick, SituationStage};
 use crate::hood::CornerSheet;
 use crate::i18n::{self, Key, Lang, t};
 use crate::inspect::PlaceInspector;
-use crate::life::{LifeCards, LifePanel, Move, TimeButtons};
+use crate::life::{LifeCards, LifePanel, Move, TimeButtons, WeekButton};
 use crate::lives::LivesMenu;
 use crate::map3d::{self, Hover, Map3D, MapMode, fx};
 use crate::modes::MapModes;
@@ -190,9 +190,9 @@ fn save_mode(mode: MapMode) {
 const PRESS_MAX: usize = 5;
 const PRESS_STEP: std::time::Duration = std::time::Duration::from_millis(3800);
 
-/// How long a message stays up: long enough to read it twice, never under nine seconds.
+/// How long a message stays up: long enough to read it at an easy pace.
 fn read_time(text: &str) -> u64 {
-    (6000 + text.chars().count() as u64 * 70).clamp(9000, 20000)
+    (2500 + text.chars().count() as u64 * 60).clamp(4500, 12000)
 }
 
 type Toast = (u64, String, Tone, &'static str);
@@ -210,6 +210,9 @@ pub fn GameScreen() -> impl IntoView {
     });
     Effect::new(move |prev: Option<()>| {
         let l = lang.get();
+        if let Some(html) = document().document_element() {
+            let _ = html.set_attribute("lang", l.of("en", "fr"));
+        }
         if prev.is_some() {
             save_lang(l);
         }
@@ -248,6 +251,8 @@ pub fn GameScreen() -> impl IntoView {
     let lives = RwSignal::new(None::<Lives>);
     let show_lives = RwSignal::new(false);
     let ready = RwSignal::new(false);
+    // The life could not be read: say so, rather than offer to start a new one.
+    let unread = RwSignal::new(false);
     let auth = RwSignal::new(Account::default());
     let intro_done = RwSignal::new(false);
     let paper = RwSignal::new(false);
@@ -270,6 +275,8 @@ pub fn GameScreen() -> impl IntoView {
     let year = RwSignal::new(None::<engine::YearReport>);
     let show_end = RwSignal::new(false);
     let busy = RwSignal::new(false);
+    // On a phone the player's file is a strip that opens into the full dossier.
+    let dossier = RwSignal::new(false);
 
     let my_city = move || me.with_untracked(|m| m.as_ref().map(|m| m.player.city.clone()));
     let fill_here = Callback::new(move |text: String| {
@@ -306,11 +313,12 @@ pub fn GameScreen() -> impl IntoView {
 
     // A fresh view of the player: announce whatever the Ledger gained since the last one.
     let apply = move |v: PlayerView| {
-        let before = me.with_untracked(|m| m.as_ref().map(|m| m.player.ledger.len()));
+        let changed = me.with_untracked(|m| {
+            m.as_ref()
+                .is_some_and(|m| m.player.ledger != v.player.ledger)
+        });
         let city = v.player.city.clone();
-        if let (Some(before), Some(last)) = (before, v.player.ledger.last())
-            && (v.player.ledger.len() > before || v.player.ledger.len() == 40)
-        {
+        if let Some(last) = v.player.ledger.last().filter(|_| changed) {
             let lang = lang.get_untracked();
             let text =
                 world_now.with_value(|w| fill(lang.pick(&last.text), lang, w.as_ref(), &city));
@@ -376,10 +384,15 @@ pub fn GameScreen() -> impl IntoView {
                         }
                         true
                     }
-                    _ => false,
+                    Ok(None) => false,
+                    Err(_) => {
+                        unread.set(true);
+                        false
+                    }
                 };
                 // Lives kept but none in play: let the player choose which one to go back to.
                 if !playing
+                    && !unread.get_untracked()
                     && !crate::lives::take_fresh()
                     && kept.as_ref().is_some_and(|k| !k.lives.is_empty())
                 {
@@ -391,22 +404,6 @@ pub fn GameScreen() -> impl IntoView {
             world_res.refetch();
             ready.set(true);
         });
-    });
-
-    Effect::new(move |_| {
-        if ticks.get() == 0 {
-            return;
-        }
-        if let Some(id) = pid
-            .get_untracked()
-            .filter(|_| me.with_untracked(Option::is_some))
-        {
-            spawn_local(async move {
-                if let Ok(Some(v)) = get_me(id).await {
-                    apply(v);
-                }
-            });
-        }
     });
 
     // The world around America speaks the player's language.
@@ -445,6 +442,7 @@ pub fn GameScreen() -> impl IntoView {
         "city" if me.with_untracked(Option::is_none) => join_city.set(Some(id)),
         "city" | "state" => inspect.set(Some((kind, id))),
         "enter" => {
+            dossier.set(false);
             let l = lang.get_untracked();
             let (mine, heat, corners) = me.with_untracked(|m| {
                 m.as_ref()
@@ -584,11 +582,30 @@ pub fn GameScreen() -> impl IntoView {
         now
     });
 
+    // A message belongs to the view it was said in.
+    Effect::new(move |was: Option<(bool, bool, bool)>| {
+        let now = (
+            dive.with(Option::is_some),
+            place.with(Option::is_some),
+            paper.get(),
+        );
+        if was.is_some_and(|w| w != now) {
+            toast.set(None);
+        }
+        now
+    });
+
     let _keys = window_event_listener(leptos::ev::keydown, move |e| {
         if e.key() != "Escape" {
             return;
         }
-        if sheet.get_untracked().is_some() {
+        if show_lives.get_untracked() {
+            show_lives.set(false);
+        } else if paper.get_untracked() {
+            paper.set(false);
+        } else if dossier.get_untracked() {
+            dossier.set(false);
+        } else if sheet.get_untracked().is_some() {
             sheet.set(None);
         } else if inspect.get_untracked().is_some() {
             inspect.set(None);
@@ -630,9 +647,10 @@ pub fn GameScreen() -> impl IntoView {
             sheet.set(Some(String::new()));
             return;
         }
-        let Some(id) = pid.get_untracked() else {
+        let Some(id) = pid.get_untracked().filter(|_| !busy.get_untracked()) else {
             return;
         };
+        busy.set(true);
         let crew = me.with_untracked(|m| m.as_ref().and_then(|m| cast::crew_face(&m.player.crew)));
         voice.set_value(match act {
             Act::Dice => "you",
@@ -640,7 +658,9 @@ pub fn GameScreen() -> impl IntoView {
             Act::Recruit | Act::LayLow => "pops",
         });
         spawn_local(async move {
-            match hustle(id, format!("{act:?}")).await {
+            let answer = hustle(id, format!("{act:?}")).await;
+            busy.set(false);
+            match answer {
                 Ok(v) => apply(v),
                 Err(e) => fail(e),
             }
@@ -648,16 +668,19 @@ pub fn GameScreen() -> impl IntoView {
     });
 
     let on_take = Callback::new(move |(corner, approach): (String, engine::Approach)| {
-        let Some(id) = pid.get_untracked() else {
+        let Some(id) = pid.get_untracked().filter(|_| !busy.get_untracked()) else {
             return;
         };
+        busy.set(true);
         let crew = me.with_untracked(|m| m.as_ref().and_then(|m| cast::crew_face(&m.player.crew)));
         voice.set_value(match approach {
             engine::Approach::Force => crew.unwrap_or("you"),
             _ => "you",
         });
         spawn_local(async move {
-            match take_corner(id, corner, format!("{approach:?}")).await {
+            let answer = take_corner(id, corner, format!("{approach:?}")).await;
+            busy.set(false);
+            match answer {
                 Ok(v) => apply(v),
                 Err(e) => fail(e),
             }
@@ -665,16 +688,19 @@ pub fn GameScreen() -> impl IntoView {
     });
 
     let on_spend = Callback::new(move |(what, corner): (engine::Spend, String)| {
-        let Some(id) = pid.get_untracked() else {
+        let Some(id) = pid.get_untracked().filter(|_| !busy.get_untracked()) else {
             return;
         };
+        busy.set(true);
         voice.set_value(match what {
             engine::Spend::Lawyer => "brody",
             engine::Spend::Doctor => "pops",
             _ => "you",
         });
         spawn_local(async move {
-            match spend_money(id, format!("{what:?}"), corner).await {
+            let answer = spend_money(id, format!("{what:?}"), corner).await;
+            busy.set(false);
+            match answer {
                 Ok(v) => apply(v),
                 Err(e) => fail(e),
             }
@@ -804,6 +830,7 @@ pub fn GameScreen() -> impl IntoView {
 
     view! {
         <div class="game" class:diving=move || dive.with(Option::is_some) class:in-world=move || in_world.get()>
+            <p class="sr-only" aria-live="polite">{move || toast.get().map(|(_, text, ..)| text)}</p>
             <Transition>
             <Map3D world=shown animate lang on_pick hover mounted/>
             <PressStrip press world lang/>
@@ -812,14 +839,17 @@ pub fn GameScreen() -> impl IntoView {
             <WorldCard country lang/>
             {move || ready.get().then(|| if joined.get() {
                 view! {
-                    <FilePanel me world lang fill=fill_here on_enter busy on_move show_end/>
-                    <div class="rightcol">
-                        <JobsPanel me lang/>
-                        <LedgerPanel me world lang/>
-                        <SignOut auth lang/>
+                    <div class="dossier" class:open=move || dossier.get()>
+                        <FilePanel me world lang fill=fill_here on_enter busy on_move show_end dossier sheet/>
+                        <div class="rightcol">
+                            <JobsPanel me lang/>
+                            <LedgerPanel me world lang/>
+                            <SignOut auth lang/>
+                        </div>
                     </div>
                     <ActionBar me lang on_act/>
-                    <MapModes mode me dive lang before has_before/>
+                    <WeekButton me lang busy on_move show_end/>
+                    <MapModes mode me dive world on_pick lang before has_before/>
                     <PlaceInspector target=inspect world me lang on_enter/>
                     {move || situation.get().map(|s| {
                         let (cash, doors, year) = me.with_untracked(|m| {
@@ -829,6 +859,14 @@ pub fn GameScreen() -> impl IntoView {
                         });
                         view! { <SituationStage s cash doors year fill=fill_here lang on_choose/> }
                     })}
+                }.into_any()
+            } else if unread.get() {
+                view! {
+                    <section class="panel join" role="alert">
+                        <h1>{move || lang.get().of("Your file is stuck at the printer", "Ton dossier est coincé à l'imprimerie")}</h1>
+                        <p>{move || lang.get().of("Your life is safe, but it could not be read just now.", "Ta vie est en sécurité, mais on n'a pas pu la lire à l'instant.")}</p>
+                        <button type="button" class="primary" on:click=move |_| crate::lives::reload()>{move || lang.get().of("Try again", "Réessayer")}</button>
+                    </section>
                 }.into_any()
             } else if intro_done.get() && auth.get().needs_sign_in() {
                 view! { <SignIn auth lang/> }.into_any()
@@ -856,17 +894,15 @@ pub fn GameScreen() -> impl IntoView {
                 view! { <Callout speaker=who text tone lang life on_close/> }
             })}
             {move || paper.get().then(|| world.get().map(|w| {
-                let city = my_city();
                 let (week, goal) = me.with_untracked(|m| {
                     m.as_ref().map_or((None, None), |m| {
                         (m.player.weeks.last().cloned(), Some(m.player.goal()))
                     })
                 });
-                let pid = pid.get_untracked().filter(|_| city.is_some());
                 match (week, goal) {
-                    (Some(week), Some(goal)) => view! { <Paper w lang open=paper pid city week goal fill=fill_here/> }.into_any(),
-                    (None, Some(goal)) => view! { <Paper w lang open=paper pid city goal fill=fill_here/> }.into_any(),
-                    _ => view! { <Paper w lang open=paper pid city/> }.into_any(),
+                    (Some(week), Some(goal)) => view! { <Paper w lang open=paper week goal fill=fill_here/> }.into_any(),
+                    (None, Some(goal)) => view! { <Paper w lang open=paper goal fill=fill_here/> }.into_any(),
+                    _ => view! { <Paper w lang open=paper/> }.into_any(),
                 }
             }))}
             </Transition>
@@ -981,16 +1017,18 @@ fn pick_row(
     lang: RwSignal<Lang>,
     gender: Signal<Gender>,
     value: RwSignal<&'static str>,
+    legend: Key,
     options: &'static [(&'static str, Key, Option<Key>)],
 ) -> impl IntoView {
     let say = move |k: Key| engine::gendered(t(lang.get(), k), gender.get());
     view! {
-        <div class="pick-row" role="radiogroup">
+        <div class="pick-row" role="radiogroup" aria-label=move || say(legend)>
             {options
                 .iter()
                 .map(|&(id, label, fx)| {
                     view! {
                         <button type="button" role="radio" class="pick"
+                            tabindex=move || if value.get() == id { "0" } else { "-1" }
                             aria-checked=move || (value.get() == id).to_string()
                             on:click=move |_| value.set(id)>
                             <b>{move || say(label)}</b>
@@ -1080,6 +1118,8 @@ fn JoinPanel(
             .map(|&id| {
                 view! {
                     <button type="button" role="radio" class="face"
+                        aria-label=move || i18n::face(lang.get(), id)
+                        tabindex=move || if portrait.get() == id { "0" } else { "-1" }
                         aria-checked=move || (portrait.get() == id).to_string()
                         on:click=move |_| portrait.set(id)>
                         <img src=format!("/cast/{id}.webp") alt="" width="64" height="70"/>
@@ -1125,19 +1165,19 @@ fn JoinPanel(
                         </label>
                         <fieldset>
                             <legend>{tx(Key::WhoGender)}</legend>
-                            {pick_row(lang, gender, gender_id, GENDERS)}
+                            {pick_row(lang, gender, gender_id, Key::WhoGender, GENDERS)}
                         </fieldset>
                         <fieldset>
                             <legend>{tx(Key::WhoFace)}</legend>
-                            <div class="faces" role="radiogroup">{faces()}</div>
+                            <div class="faces" role="radiogroup" aria-label=tx(Key::WhoFace)>{faces()}</div>
                         </fieldset>
                         <fieldset>
                             <legend>{tx(Key::WhoFrom)}</legend>
-                            {pick_row(lang, gender, background, BACKGROUNDS)}
+                            {pick_row(lang, gender, background, Key::WhoFrom, BACKGROUNDS)}
                         </fieldset>
                         <fieldset>
                             <legend>{tx(Key::WhoTemper)}</legend>
-                            {pick_row(lang, gender, temper, TEMPERS)}
+                            {pick_row(lang, gender, temper, Key::WhoTemper, TEMPERS)}
                         </fieldset>
                         <button type="submit" class="primary">{tx(Key::WhoNext)}</button>
                     </form>
@@ -1157,7 +1197,7 @@ fn JoinPanel(
                         </select>
                     </label>
                     {owner}
-                    <button type="submit" class="primary">{tx(Key::JoinGo)}</button>
+                    <button type="submit" class="primary" disabled=move || join_city.get().is_none()>{tx(Key::JoinGo)}</button>
                 </form>
                 <button type="button" class="link back" on:click=move |_| on_city_step.set(false)>{tx(Key::WhoBack)}</button>
                 <p class="hint">{tx(Key::Hint)}</p>
@@ -1176,6 +1216,8 @@ fn FilePanel(
     busy: RwSignal<bool>,
     on_move: Callback<Move>,
     show_end: RwSignal<bool>,
+    dossier: RwSignal<bool>,
+    sheet: RwSignal<Option<String>>,
 ) -> impl IntoView {
     let tx = move |k: Key| move || t(lang.get(), k);
     let get = move |f: fn(&PlayerView) -> i64| {
@@ -1219,6 +1261,14 @@ fn FilePanel(
                     </h2>
                     <p class="where">{place}</p>
                 </div>
+                <button type="button" class="file-toggle" aria-expanded=move || dossier.get().to_string()
+                    on:click=move |_| dossier.update(|d| *d = !*d)>
+                    {move || if dossier.get() {
+                        lang.get().of("Close", "Fermer")
+                    } else {
+                        lang.get().of("My file", "Mon dossier")
+                    }}
+                </button>
             </header>
             {move || me.with(|m| m.as_ref().map(|m| m.player.city.clone())).and_then(|id| {
                 let name = world.with(|w| w.as_ref()?.city(&id).map(|c| c.name.clone()))?;
@@ -1232,13 +1282,24 @@ fn FilePanel(
             <RepBar me lang/>
             {move || {
                 let l = lang.get();
-                let (text, city) = me.with(|m| {
-                    m.as_ref()
-                        .map(|m| (l.pick(&m.player.goal()).to_string(), m.player.city.clone()))
+                let (text, city, corner) = me.with(|m| {
+                    m.as_ref().map(|m| {
+                        (
+                            l.pick(&m.player.goal()).to_string(),
+                            m.player.city.clone(),
+                            m.player.goal_corner().map(|c| c.id.clone()),
+                        )
+                    })
                 })?;
                 let text = world.with(|w| crate::game::fill(&text, l, w.as_ref(), &city));
-                Some(view! {
-                    <p class="goal"><span>{l.of("Next", "Prochaine étape")}</span>{text}</p>
+                let next = l.of("Next", "Prochaine étape");
+                Some(match corner {
+                    Some(id) => view! {
+                        <button type="button" class="goal" on:click=move |_| { dossier.set(false); sheet.set(Some(id.clone())); }>
+                            <span>{next}</span>{text}
+                        </button>
+                    }.into_any(),
+                    None => view! { <p class="goal"><span>{next}</span>{text}</p> }.into_any(),
                 })
             }}
             {move || {
@@ -1339,7 +1400,7 @@ fn LedgerPanel(
                             let week = e.tick / engine::TICKS_PER_WEEK + 1;
                             view! {
                                 <li class=tone_class(e.tone)>
-                                    <span class="wk">{format!("W{week}")}</span>
+                                    <span class="wk">{move || format!("{}{week}", lang.get().of("W", "S"))}</span>
                                     <span>{move || fill(lang.get().pick(&e.text), lang.get(), world.get().as_ref(), &city())}</span>
                                 </li>
                             }
@@ -1368,10 +1429,24 @@ fn ActionBar(
         <nav class="actions" class:locked=locked>
             {Act::ALL.into_iter().enumerate().map(|(i, act)| {
                 let cost = act.cost();
+                let empty = move || me.with(|m| m.as_ref().is_some_and(|m| match act {
+                    Act::Collect => m.player.corners == 0,
+                    Act::Recruit => !m.player.can_recruit(),
+                    _ => false,
+                }));
                 view! {
-                    <button style=format!("--i: {i}") disabled=move || locked() || hustle() < cost on:click=move |_| on_act.run(act)>
+                    <button style=format!("--i: {i}") disabled=move || locked() || hustle() < cost || empty() on:click=move |_| on_act.run(act)>
                         <b>{move || i18n::act_name(lang.get(), act)}</b>
-                        <small>{move || i18n::act_hint(lang.get(), act)}</small>
+                        <small>{move || if empty() {
+                            i18n::act_blocked(lang.get(), act)
+                        } else {
+                            i18n::act_hint(lang.get(), act)
+                        }}</small>
+                        <em class="effect" aria-hidden="true">{move || if empty() {
+                            i18n::act_blocked_short(lang.get(), act)
+                        } else {
+                            i18n::act_effect(lang.get(), act)
+                        }}</em>
                         <span class="cost">{(0..cost).map(|_| view! { <i></i> }).collect_view()}</span>
                     </button>
                 }

@@ -22,12 +22,16 @@ use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
 };
 use tower_http::{
-    compression::CompressionLayer, limit::RequestBodyLimitLayer, set_header::SetResponseHeaderLayer,
+    compression::CompressionLayer, limit::RequestBodyLimitLayer, services::ServeDir,
+    set_header::SetResponseHeaderLayer,
 };
 
 const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; \
     style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; \
     font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+/// Folders of the site served as plain files.
+const STATIC_DIRS: [&str; 7] = ["pkg", "js", "vendor", "atlas", "cast", "fonts", "logos"];
 
 /// Requests bigger than this are refused: every server function takes a few short strings.
 const BODY_LIMIT: usize = 16 * 1024;
@@ -82,7 +86,18 @@ async fn main() {
         );
     }
 
+    // Served straight from disk so a browser that already has a file gets a 304, and from the
+    // copies compressed at build time when there are any.
+    let site = std::path::PathBuf::from(options.site_root.as_ref());
+    let assets = STATIC_DIRS.iter().fold(Router::new(), |r, dir| {
+        let files = ServeDir::new(site.join(dir))
+            .precompressed_br()
+            .precompressed_gzip();
+        r.nest_service(&format!("/{dir}"), files)
+    });
+
     let router = Router::new()
+        .merge(assets)
         .route("/healthz", get(|| async { "ok" }))
         .route(
             "/auth/callback",
@@ -206,9 +221,11 @@ async fn cache_control(req: Request, next: Next) -> Response {
         "public, max-age=2592000, immutable"
     } else if ["/pkg/", "/js/"].iter().any(|p| path.starts_with(p)) {
         "no-cache"
-    } else if ["/logos/", "/cast/", "/fonts/", "/atlas/"]
-        .iter()
-        .any(|p| path.starts_with(p))
+    } else if [
+        "/logos/", "/cast/", "/scenes/", "/sound/", "/fonts/", "/atlas/",
+    ]
+    .iter()
+    .any(|p| path.starts_with(p))
     {
         "public, max-age=3600"
     } else {
