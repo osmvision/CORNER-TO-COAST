@@ -34,6 +34,13 @@ impl Lang {
             ("à Les ", "aux "),
             ("de La ", "de la "),
             ("à La ", "à la "),
+            // French marks keep their word: no guillemet or question mark alone on a line.
+            ("« ", "«\u{a0}"),
+            (" »", "\u{a0}»"),
+            (" ?", "\u{a0}?"),
+            (" !", "\u{a0}!"),
+            (" :", "\u{a0}:"),
+            (" ;", "\u{a0};"),
         ]
         .iter()
         .fold(text, |t, (from, to)| t.replace(from, to))
@@ -693,6 +700,7 @@ mod tests {
         assert_eq!(fr("Le coin de Le Cartel"), "Le coin du Cartel");
         assert_eq!(fr("Les soldats de Les Rois"), "Les soldats des Rois");
         assert_eq!(fr("Retour à Le Club"), "Retour au Club");
+        assert_eq!(fr("« Quoi ? »"), "«\u{a0}Quoi\u{a0}?\u{a0}»");
         assert_eq!(Lang::En.contract("de Le ".into()), "de Le ");
     }
 }
