@@ -1,6 +1,8 @@
 use std::collections::VecDeque;
 
-use engine::{Act, Entry, Event, Gender, News, PORTRAITS, Recap, ThreatKind, Tone, WorldEvent};
+use engine::{
+    Act, Entry, Event, EventKind, Gender, News, PORTRAITS, Recap, ThreatKind, Tone, WorldEvent,
+};
 use leptos::{prelude::*, task::spawn_local};
 
 use crate::auth::{Account, SignIn, SignOut, auth_status};
@@ -317,13 +319,24 @@ pub fn GameScreen() -> impl IntoView {
         }
         voice.set_value("pops");
         let seen = last_seq.get_value().unwrap_or(v.player.event_seq);
-        let fresh: Vec<Event> = v
+        let mut fresh: Vec<Event> = v
             .player
             .events
             .iter()
             .filter(|e| e.seq > seen)
             .cloned()
             .collect();
+        // A year skipped can bring back many old choices: show the last two, the Ledger has them all.
+        let mut spare = fresh
+            .iter()
+            .filter(|e| matches!(e.kind, EventKind::Echo { .. }))
+            .count()
+            .saturating_sub(2);
+        fresh.retain(|e| {
+            let skip = spare > 0 && matches!(e.kind, EventKind::Echo { .. });
+            spare -= usize::from(skip);
+            !skip
+        });
         if !fresh.is_empty() {
             celebrations.update(|q| q.extend(fresh));
         }
@@ -809,8 +822,12 @@ pub fn GameScreen() -> impl IntoView {
                     <MapModes mode me dive lang before has_before/>
                     <PlaceInspector target=inspect world me lang on_enter/>
                     {move || situation.get().map(|s| {
-                        let (cash, doors) = me.with_untracked(|m| m.as_ref().map_or((0, Vec::new()), |m| (m.player.cash, m.doors.clone())));
-                        view! { <SituationStage s cash doors fill=fill_here lang on_choose/> }
+                        let (cash, doors, year) = me.with_untracked(|m| {
+                            m.as_ref().map_or((0, Vec::new(), 0), |m| {
+                                (m.player.cash, m.doors.clone(), m.player.life.year)
+                            })
+                        });
+                        view! { <SituationStage s cash doors year fill=fill_here lang on_choose/> }
                     })}
                 }.into_any()
             } else if intro_done.get() && auth.get().needs_sign_in() {
@@ -828,7 +845,7 @@ pub fn GameScreen() -> impl IntoView {
             })}
             <RecapCard recap=away lang fill=fill_here weekly on_paper=Callback::new(move |_| paper.set(true))/>
             {move || (ready.get() && joined.get()).then(|| view! { <LifeCards me lang fill=fill_here year show_end show_lives busy on_move/> })}
-            <Celebration queue=celebrations lang/>
+            <Celebration queue=celebrations lang fill=fill_here/>
             <HoverCard hover world me lang/>
             <DiveBar dive place world lang/>
             <PlaceScene place city=dive world me lang on_act on_spend/>

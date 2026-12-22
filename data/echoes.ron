@@ -1,0 +1,1362 @@
+// Echoes: what an old choice left behind, weeks or years later. One per choice flag that no card or
+// ending reads (or `card/index` for a choice without a flag). The game shows the year and the words of
+// the choice above the text. `wait` is in weeks. See crates/engine/src/echo.rs.
+[
+    // The first years, 1980 to 1985
+    (on: "pops_work", by: "pops", wait: 60, tone: Good, effects: [Standing(2)], text: (
+        en: "Pops still has your first apron on the nail. \"You swept badly,\" he says. \"But you swept first. I told the whole block that.\"",
+        fr: "Pops a gardé ton premier tablier au clou. « Tu balayais mal, dit-il. Mais tu balayais avant de demander. Je l'ai dit à toute la rue. »",
+    )),
+    (on: "walked_school", by: "robin", wait: 50, tone: Good, effects: [Bond("robin",4)], text: (
+        en: "Robin is tall enough to walk alone now, and still slows down at the corner where you used to stop. \"Habit,\" says Robin.",
+        fr: "Robin a l'âge d'y aller sans personne, et ralentit encore au coin où tu t'arrêtais. « L'habitude », dit Robin.",
+    )),
+    (on: "mom_suspects", by: "mom", wait: 45, effects: [Bond("mom",-3)], text: (
+        en: "Under the sugar jar you find two twenties, the same two. Your mother never spent them. She was waiting to see if you'd ask.",
+        fr: "Sous le pot de sucre, tu retrouves deux billets de vingt. Les mêmes. Ta mère ne les a jamais dépensés. Elle attendait que tu demandes.",
+    )),
+    (on: "rent_slid", by: "mom", wait: 48, tone: Bad, effects: [Bond("mom",-3)], text: (
+        en: "First cold day of the year. Your mother goes out in two sweaters. The coat went to Mr. Feld, the week you let the rent slide.",
+        fr: "Premier froid de l'année. Ta mère sort avec deux pulls. Le manteau est parti chez M. Feld, la semaine où tu as laissé filer le loyer.",
+    )),
+    (on: "odell_noticed", by: "marcus", wait: 55, effects: [Respect(2)], text: (
+        en: "Marcus Odell knows your name before you say it. \"The sneakers,\" he explains. \"You came alone, for a pair of sneakers. I wrote that down.\"",
+        fr: "Marcus Odell connaît ton nom avant que tu le dises. « Les baskets, explique-t-il. Venir sans personne, pour une paire de baskets. Ça, je l'ai noté. »",
+    )),
+    (on: "robin_careful", by: "robin", wait: 70, tone: Good, effects: [Bond("robin",4)], text: (
+        en: "Two boys want Robin's bag. Robin puts it down, says \"It's only a bag,\" and walks home. At supper Robin looks at you: \"Like you said.\"",
+        fr: "Deux garçons veulent le sac de Robin. Robin le pose, dit « Ce n'est qu'un sac », et rentre. À table, Robin te regarde : « Comme tu m'as dit. »",
+    )),
+    (on: "helped_kim", by: "grace", wait: 60, tone: Good, effects: [Bond("grace",3)], text: (
+        en: "In the corner of Mr. Kim's new window there's one old piece of glass, taped in. \"For luck,\" says Grace. \"You held the dustpan.\"",
+        fr: "Dans un coin de la nouvelle vitrine de M. Kim, un vieux morceau de verre tient avec du scotch. « Pour la chance, dit Grace. C'est toi qui tenais la pelle. »",
+    )),
+    (on: "dutch_owes", by: "dutch", wait: 80, tone: Good, effects: [Respect(3)], text: (
+        en: "Word comes down from upstate, through three cousins: Dutch Mahler knows who sent Petey home instead of to Brody. He says he pays what he owes.",
+        fr: "Un mot arrive de la prison, par trois cousins : Dutch Mahler sait qui a renvoyé Petey chez lui au lieu de le donner à Brody. Il dit qu'il paie ses dettes.",
+    )),
+    (on: "told_on_petey", wait: 70, tone: Bad, effects: [Standing(-2)], text: (
+        en: "Petey is back on Laundry Row, taller, with a new way of standing. He sees you, crosses the street, and spits exactly where you'd have walked.",
+        fr: "Petey est revenu rue des Laveries, plus grand, avec une autre façon de se tenir. Il te voit, traverse, et crache là où tu allais passer.",
+    )),
+    (on: "dropped_out", by: "earl", wait: 75, effects: [Heart(-2)], text: (
+        en: "The class you left is graduating. From the stoop you hear them read the names out loud. At your letter there's a small gap, or you think there is.",
+        fr: "La classe que tu as quittée reçoit son diplôme. Depuis le perron, tu entends l'appel des noms. À ta lettre, il y a un petit blanc. Ou tu crois l'entendre.",
+    )),
+    (on: "double_shift", by: "earl", wait: 60, tone: Good, effects: [Nerve(3)], text: (
+        en: "Earl still tells it at the bar: the kid who fell asleep on the bus with boots on and got up at the right stop. \"Never missed a shift.\"",
+        fr: "Earl le raconte encore au bar : le gosse qui dormait dans le bus, bottes aux pieds, et se réveillait au bon arrêt. « Pas une absence. »",
+    )),
+    (on: "alvin_cut", wait: 60, tone: Bad, effects: [Standing(-2)], text: (
+        en: "A man from your building won't sit with you. He lost a month's pay to Alvin's dice, and his boy saw who got a share.",
+        fr: "Un homme de ton immeuble refuse de s'asseoir à côté de toi. Il a perdu un mois de paie aux dés d'Alvin, et son fils a vu qui prenait une part.",
+    )),
+    (on: "told_mom", by: "mom", wait: 50, tone: Good, effects: [Bond("mom",4)], text: (
+        en: "Your mother leaves the hall light on now, every night. She has never mentioned it. It's how she says she'd rather know.",
+        fr: "Ta mère laisse la lumière du couloir allumée, toutes les nuits. Elle n'en a jamais parlé. C'est sa façon de dire qu'elle préfère savoir.",
+    )),
+    (on: "pops_runner", by: "pops", wait: 55, tone: Good, effects: [Cash(40)], text: (
+        en: "The Rialto manager sees you in line, lifts the rope and waves you in. \"Pops' runner doesn't pay,\" he says. Inside, somebody hands you an envelope anyway.",
+        fr: "Le gérant du Rialto te voit dans la file, lève la corde et te fait signe. « Le coursier de Pops ne paie pas. » À l'intérieur, on te glisse quand même une enveloppe.",
+    )),
+    (on: "debt_square", by: "pops", wait: 65, tone: Good, effects: [Bond("pops",3)], text: (
+        en: "You find the two halves of your old IOU in a drawer behind the soda cooler. Pops fished them out of the trash. \"Souvenir,\" he grunts.",
+        fr: "Dans un tiroir de Pops, tu tombes sur les deux moitiés de ta reconnaissance de dette. Il les avait repêchées dans la poubelle. « Souvenir », grogne-t-il.",
+    )),
+    (on: "pops_clerk", by: "pops", wait: 60, tone: Good, effects: [Cash(80)], text: (
+        en: "A man swears he hit the number. You open the book, find his slip, and see the 7 that used to be a 1. Pops nods, very slowly. He taught you that.",
+        fr: "Un homme jure qu'il a le bon numéro. Tu ouvres le livre, tu trouves son billet, et tu vois le 7 qui était un 1. Pops hoche la tête, lentement. C'est lui qui t'a appris.",
+    )),
+    (on: "odell_feud", by: "marcus", wait: 50, tone: Bad, effects: [Heat(3)], text: (
+        en: "Somebody paints your name on the railway bridge, on the Yards' side, and a line through it. The paint is fresh. The grudge isn't.",
+        fr: "Quelqu'un a peint ton nom sur le pont du chemin de fer, côté Voies ferrées, avec un trait dessus. La peinture est fraîche. La rancune, non.",
+    )),
+    (on: "broke_promise", by: "mom", wait: 45, tone: Bad, effects: [Bond("mom",-3)], text: (
+        en: "You come home early, for once, and set the table yourself. Your mother eats, thanks you, and asks what you want. That's all the promise left behind.",
+        fr: "Pour une fois tu rentres tôt et tu mets la table. Ta mère mange, te remercie, et demande ce que tu veux. Voilà ce qui reste de la promesse.",
+    )),
+    (on: "wrote_dutch", by: "dutch", wait: 60, tone: Good, effects: [Respect(2)], text: (
+        en: "A guard who grew up on the Row says there's a letter taped above Dutch's bunk, two pages, lined paper. The other men think it's from his kid.",
+        fr: "Un gardien qui a grandi dans la rue raconte qu'une lettre est scotchée au-dessus du lit de Dutch. Deux pages, papier ligné. Les autres croient que c'est de son enfant.",
+    )),
+    (on: "paid_dutch_mother", wait: 52, tone: Good, effects: [Standing(3)], text: (
+        en: "First frost. Mrs. Mahler bangs twice on her radiator when you walk past, and the whole building bangs back. It has become a thing they do.",
+        fr: "Première gelée. Mme Mahler tape deux coups sur son radiateur quand tu passes, et tout l'immeuble répond. C'est devenu une habitude.",
+    )),
+    (on: "owe_brody", by: "brody", wait: 48, tone: Bad, effects: [Heat(3)], text: (
+        en: "\"Remember that Thursday?\" says Brody, leaning on your car. He doesn't ask for anything. He just likes to check that you still do.",
+        fr: "« Tu te souviens de ce jeudi ? » dit Brody, appuyé sur ta voiture. Il ne demande rien. Il vérifie juste que tu te souviens encore.",
+    )),
+    (on: "odell_owes", by: "marcus", wait: 60, tone: Good, effects: [Bond("marcus",3)], text: (
+        en: "A crate of rum arrives, no card. Under the bottles, one word on a barbershop receipt: \"Thursday.\" Marcus Odell pays his debts in cases.",
+        fr: "Une caisse de rhum arrive, sans carte. Sous les bouteilles, un mot sur un reçu de barbier : « Jeudi ». Marcus Odell paie ses dettes par caisses.",
+    )),
+    (on: "accused_ray", wait: 50, tone: Bad, effects: [Heart(-2)], text: (
+        en: "Ray moved away. His mother still does her wash at the Suds-n-Duds, and folds it at the far end, with her back to you.",
+        fr: "Ray a déménagé. Sa mère vient toujours laver son linge au Suds-n-Duds. Elle le plie tout au fond, en te tournant le dos.",
+    )),
+    (on: "knows_brody_informant", by: "brody", wait: 45, tone: Good, effects: [Heat(-4)], text: (
+        en: "You tell the cab-stand dispatcher about a shipment that doesn't exist. Friday, Brody spends the night in the rain watching an empty garage. Still works.",
+        fr: "Tu parles au standardiste des taxis d'une livraison qui n'existe pas. Vendredi, Brody passe la nuit sous la pluie devant un garage vide. Ça marche toujours.",
+    )),
+    (on: "party_photo", by: "reporter", wait: 70, effects: [Heat(2)], text: (
+        en: "The Daily Ledger runs the block party photo again: \"Summers we miss.\" Mrs. Ortiz frames it. So does somebody at the precinct.",
+        fr: "Le Daily Ledger ressort la photo de la fête de quartier : « Les étés qu'on regrette ». Mme Ortiz l'encadre. Quelqu'un au commissariat aussi.",
+    )),
+    (on: "threatened_kim", by: "kim", wait: 50, tone: Bad, effects: [Bond("grace",-4)], text: (
+        en: "Mr. Kim has the envelope ready before you open the door. He has learned your footsteps. Grace has learned to be out.",
+        fr: "M. Kim a l'enveloppe à la main avant que tu pousses la porte. Il a appris à reconnaître tes pas. Grace a appris à être sortie.",
+    )),
+    (on: "drifted_odell", by: "marcus", wait: 55, tone: Bad, effects: [Respect(-2)], text: (
+        en: "The face you left out runs a crew in the Yards now. Six people, all loyal. \"Thanks for the no,\" says the message.",
+        fr: "La personne que tu as laissée dehors dirige une équipe aux Voies ferrées. Six personnes, toutes loyales. « Merci pour le non », dit le message.",
+    )),
+    (on: "path_street", by: "mom", wait: 90, effects: [Heart(-1)], text: (
+        en: "Your mother keeps the candle from your eighteenth in the drawer with the string and the batteries. \"In case you change the wish,\" she says.",
+        fr: "Ta mère garde la bougie de tes dix-huit ans dans le tiroir des ficelles et des piles. « Au cas où tu changerais de vœu », dit-elle.",
+    )),
+    (on: "path_business", by: "robin", lacks: ["mom_dead"], wait: 90, effects: [Bond("robin",2)], text: (
+        en: "On a school form, next to \"family business\", Robin has written: \"Yes.\" The teacher asks which one. Robin says, \"Mom asks that too.\"",
+        fr: "Sur une fiche d'école, à « entreprise familiale », Robin a écrit : « Oui. » La maîtresse demande laquelle. « Ma mère pose la même question », dit Robin.",
+    )),
+    (on: "path_family", by: "mom", wait: 90, tone: Good, effects: [Bond("mom",4)], text: (
+        en: "A bad week, a slammed door, nobody talking. Your mother lights a leftover birthday candle in the middle of the table. \"Together, you said.\" Everyone sits.",
+        fr: "Sale semaine, une porte qui claque, plus personne ne se parle. Ta mère allume une vieille bougie d'anniversaire. « Tu avais dit : ensemble. » Tout le monde s'assoit.",
+    )),
+    (on: "plant_lookouts", by: "earl", wait: 52, tone: Bad, effects: [Heart(-2)], text: (
+        en: "Earl hears that one of your lookouts, forty-nine years old and a former foreman, ran from the police and broke a hip. \"He used to run a line,\" says Earl.",
+        fr: "Un de tes guetteurs, quarante-neuf ans, ancien contremaître, s'est cassé la hanche en fuyant la police. « Avant, il dirigeait une chaîne », dit Earl.",
+    )),
+    (on: "food_pantry", by: "earl", wait: 52, tone: Good, effects: [Standing(3)], text: (
+        en: "The folding table is still up. Someone who used to stand in the line now stands behind it, and winks as he passes you a can of beans to stack.",
+        fr: "La table pliante est toujours là. Quelqu'un qui faisait la queue est passé derrière, et te tend une boîte de haricots à ranger avec un clin d'œil.",
+    )),
+    (on: "union_friend", by: "earl", wait: 80, tone: Good, effects: [Standing(2)], text: (
+        en: "A truck driver you've never met won't take your money. \"You're in the book,\" he says. The union steward's book: the names of the ones who showed up.",
+        fr: "Un routier que tu ne connais pas refuse ton argent. « Tu es dans le livre », dit-il. Le livre du syndicat, avec les noms de ceux qui sont venus.",
+    )),
+    (on: "dutch_ally", by: "dutch", wait: 40, tone: Good, effects: [Respect(3)], text: (
+        en: "Two strangers ask for you on the Row. Dutch, in his folding chair, says you moved to Ohio. He says it so well that they thank him.",
+        fr: "Deux inconnus te cherchent dans la rue. Dutch, sur sa chaise pliante, dit que tu vis dans l'Ohio, maintenant. Il le dit si bien qu'ils le remercient.",
+    )),
+    (on: "dutch_crew", by: "deacon", wait: 40, effects: [Bond("deacon",-2)], text: (
+        en: "Deacon has kept a page on Dutch since the day you hired him: arrivals, departures, sighs. \"Nothing yet,\" he reports. He sounds almost disappointed.",
+        fr: "Deacon tient une page sur Dutch depuis que tu l'as embauché : arrivées, départs, soupirs. « Rien pour l'instant », annonce-t-il. On dirait qu'il est déçu.",
+    )),
+    (on: "dutch_feud", by: "dutch", wait: 45, tone: Bad, effects: [Standing(-2)], text: (
+        en: "Mrs. Mahler dies in the spring. Dutch comes for the funeral, stands at the bus stop in his one suit, and takes the next bus out without looking at the stoop.",
+        fr: "Mme Mahler meurt au printemps. Dutch vient pour l'enterrement, attend à l'arrêt dans son seul costume, et repart par le premier bus sans regarder le perron.",
+    )),
+    (on: "odell_peace", by: "marcus", wait: 45, tone: Good, effects: [Heat(-3)], text: (
+        en: "A fight starts at the tracks and stops by itself. Both sides remember the line in ketchup. Peace, it turns out, is a condiment.",
+        fr: "Une bagarre commence près des voies et s'arrête toute seule. Les deux camps se souviennent de la ligne au ketchup. La paix, au fond, est un condiment.",
+    )),
+    (on: "odell_betray", by: "marcus", wait: 60, tone: Bad, effects: [Nerve(-3)], text: (
+        en: "Marcus Odell sends you a bottle of ketchup for Christmas, with a bow. The seal is broken. He knows what you were thinking when you shook his hand.",
+        fr: "Marcus Odell t'envoie une bouteille de ketchup à Noël, avec un ruban. Le bouchon est déjà ouvert. Il sait à quoi tu pensais en lui serrant la main.",
+    )),
+    (on: "odell_war", by: "marcus", wait: 50, tone: Bad, effects: [Heat(3)], text: (
+        en: "The diner took out its corner booth. Too many bullet holes to patch. The waitress shows you the napkin she kept, with the ketchup on it.",
+        fr: "Le diner a retiré la banquette du coin. Trop de trous à reboucher. La serveuse te montre la serviette qu'elle a gardée, avec le ketchup dessus.",
+    )),
+    (on: "junie_runner", by: "junie", wait: 50, effects: [Bond("junie",3)], text: (
+        en: "Junie Odell has saved every twenty you paid. It's in a shoebox marked \"Mine.\" Marcus found the box. He hasn't said a word to either of you.",
+        fr: "Junie Odell a gardé tous les billets de vingt que tu as payés, dans une boîte à chaussures marquée « À moi ». Marcus a trouvé la boîte. Il n'en a parlé à personne.",
+    )),
+    (on: "covered_tommy", by: "tommy", wait: 50, effects: [Bond("tommy",3)], text: (
+        en: "Tommy carved something under Pops' basement stairs, that month he hid there. You find it with a flashlight: your name, and the word \"brother\" spelled wrong.",
+        fr: "Tommy a gravé quelque chose sous l'escalier de la cave de Pops, le mois où il s'y cachait. Tu le lis à la lampe : ton nom, et le mot « famille » mal écrit.",
+    )),
+    (on: "lulu_runs", by: "lulu", wait: 45, tone: Good, effects: [Cash(150)], text: (
+        en: "Lulu's shoebox of cassettes has a new one, unlabelled. It's you, talking on her answering machine, telling her to drive safely. \"Good for long nights.\"",
+        fr: "Dans la boîte à cassettes de Lulu, il y en a une sans étiquette. C'est ta voix sur son répondeur, qui lui dit d'être prudente. « Bien, pour les longues nuits. »",
+    )),
+    (on: "rode_miami", by: "lulu", wait: 70, tone: Good, effects: [Bond("lulu",4)], text: (
+        en: "You fall asleep sitting up in a chair and wake at the exact minute you meant to. Lulu, across the room, raises her coffee. She taught you that in Georgia.",
+        fr: "Tu t'endors sur une chaise et tu te réveilles à la minute prévue. En face, Lulu lève son café. Elle t'a appris ça en Géorgie.",
+    )),
+    (on: "miami_route", by: "lulu", wait: 52, effects: [Heat(3)], text: (
+        en: "A trooper outside Savannah waves at the second car. By now he knows the plates. Lulu changes the route that night, and doesn't sleep.",
+        fr: "Un policier près de Savannah salue la deuxième voiture. À force, il connaît la plaque. Lulu change l'itinéraire le soir même, et ne dort pas.",
+    )),
+    (on: "lulu_home", by: "lulu", wait: 52, tone: Good, effects: [Bond("lulu",3)], text: (
+        en: "Lulu picks you up in her cab without knowing it's you. \"Avenue?\" she says to the mirror. Then: \"I still hate you.\" She doesn't start the meter.",
+        fr: "Lulu te prend dans son taxi sans voir que c'est toi. « L'Avenue ? » dit-elle au rétroviseur. Puis : « Je te déteste toujours. » Elle ne lance pas le compteur.",
+    )),
+    (on: "owns_suds", by: "pops", wait: 52, tone: Good, effects: [Cash(200)], text: (
+        en: "Mr. Abramowitz sends a postcard from Florida. \"Is the end dryer still hot?\" It is. People stand near it in January, and some of them owe you nothing at all.",
+        fr: "M. Abramowitz envoie une carte de Floride. « Le sèche-linge du fond chauffe toujours trop ? » Oui. En janvier, les gens se mettent à côté, même ceux qui ne te doivent rien.",
+    )),
+    (on: "suds_grace", by: "grace", wait: 60, tone: Good, effects: [Bond("grace",4)], text: (
+        en: "An inspector asks for the owner of the Suds-n-Duds. Grace comes out with every receipt since the first day, in order. He leaves with his hat in his hand.",
+        fr: "Un inspecteur demande le propriétaire du Suds-n-Duds. Grace arrive avec tous les reçus depuis le premier jour, dans l'ordre. Il repart, le chapeau à la main.",
+    )),
+    (on: "partner_knows", wait: 52, tone: Good, effects: [Heart(2)], text: (
+        en: "\"How much?\" asks the one who shares your kitchen, without looking up from the paper. You say the real number. The page turns. It has become that simple.",
+        fr: "« Combien ? » demande la personne qui partage ta cuisine, sans lever les yeux du journal. Tu dis le vrai chiffre. La page se tourne. C'est devenu aussi simple que ça.",
+    )),
+    (on: "lied_books", wait: 48, tone: Bad, effects: [Heart(-2)], text: (
+        en: "You come home to find the ledger on the kitchen table, open, with a pencil beside it. Every place you lied has a small, neat question mark.",
+        fr: "En rentrant, tu trouves le registre sur la table de la cuisine, ouvert, un crayon à côté. Chaque mensonge porte un petit point d'interrogation, bien net.",
+    )),
+    (on: "brody_wedding", by: "brody", wait: 80, effects: [Heat(-3)], text: (
+        en: "Brody keeps the wedding photo on his desk downtown. When a new detective asks about you, he turns the frame round. \"Family friend,\" he says.",
+        fr: "Brody garde la photo du mariage sur son bureau. Quand un nouvel inspecteur pose des questions sur toi, il tourne le cadre. « Un proche de la famille », dit-il.",
+    )),
+    (on: "brody_insulted", by: "brody", wait: 60, tone: Bad, effects: [Heat(5)], text: (
+        en: "A traffic stop, a broken tail light that wasn't broken. \"I still have your frame,\" says Brody, writing. \"I'm looking for the right picture.\"",
+        fr: "Un contrôle, un phare cassé qui ne l'était pas. « Il te reste un cadre vide de ma part, dit Brody en écrivant. Je cherche la bonne photo. »",
+    )),
+    (on: "has_lawyer", wait: 45, tone: Good, effects: [Heat(-4)], text: (
+        en: "A detective opens his notebook, sees the business card you put on the table, and closes the notebook. \"Forget it,\" he tells his partner. Money well spent.",
+        fr: "Un inspecteur ouvre son carnet, voit la carte de visite que tu poses sur la table, et referme le carnet. « Laisse tomber », dit-il à son collègue. De l'argent bien dépensé.",
+    )),
+    (on: "pops_care", by: "pops", wait: 40, tone: Good, effects: [Bond("pops",4)], text: (
+        en: "Pops climbs the stairs without stopping on the landing. He does it twice, to be sure you're watching. \"Robbery, that doctor,\" he says, and he isn't even out of breath.",
+        fr: "Pops monte l'escalier sans s'arrêter au palier. Il le fait deux fois, pour que tu regardes bien. « Un voleur, ce docteur », dit-il, même pas essoufflé.",
+    )),
+    (on: "pops_book", by: "pops", wait: 45, effects: [Cash(250)], text: (
+        en: "Pops comes in his bathrobe to check your sums. He finds one mistake, points, and says nothing. You suspect he went looking all night for it.",
+        fr: "Pops vient en robe de chambre vérifier tes comptes. Il trouve une erreur, la montre du doigt, et se tait. Tu le soupçonnes de l'avoir cherchée toute la nuit.",
+    )),
+    (on: "robin_store", by: "robin", wait: 45, effects: [Bond("robin",2)], text: (
+        en: "Robin's math teacher sends a note home. A gift for probability, she writes, and an odd habit of asking who's holding the bank.",
+        fr: "La prof de maths de Robin envoie un mot. Un don pour les probabilités, écrit-elle, et une drôle de manie : demander qui tient la banque.",
+    )),
+    (on: "deacon_partner", by: "deacon", wait: 52, tone: Good, effects: [Bond("deacon",4)], text: (
+        en: "Deacon has new cards printed. Under his name, in small type: \"Partner.\" He gives you the first one, then asks for it back to straighten a corner.",
+        fr: "Deacon a fait imprimer des cartes. Sous son nom, en petit : « Associé ». Il te donne la première, puis la reprend pour redresser un coin.",
+    )),
+    (on: "deacon_resent", by: "deacon", wait: 45, tone: Bad, effects: [Bond("deacon",-5)], text: (
+        en: "You see one line of Deacon's notebook over his shoulder. It's a sum. Twenty percent, week after week, all the way down. At the bottom he hasn't written a total. He's written a date.",
+        fr: "Tu lis une ligne du carnet de Deacon par-dessus son épaule. C'est une addition : vingt pour cent, semaine après semaine. En bas, pas de total. Une date.",
+    )),
+    (on: "deacon_refused", by: "deacon", wait: 60, effects: [Bond("deacon",-2)], text: (
+        en: "\"I was going to ask you something,\" says Deacon at closing. He looks at you for a while. \"No. You answered it already, back then.\"",
+        fr: "« J'allais te demander quelque chose », dit Deacon à la fermeture. Il te regarde un moment. « Non. Tu as déjà répondu, à l'époque. »",
+    )),
+    (on: "shaw_student", by: "shaw", wait: 52, tone: Good, effects: [Cash(400)], text: (
+        en: "A banker explains a loan to you, very slowly. You ask who owns the company that owns the building. He stops being slow. Shaw would have smiled.",
+        fr: "Un banquier t'explique un prêt, très lentement. Tu demandes à qui est la société qui possède l'immeuble. Il ne parle plus lentement. Shaw aurait souri.",
+    )),
+    (on: "shaw_owes", by: "shaw", wait: 60, tone: Good, effects: [Bond("shaw",4)], text: (
+        en: "A judge you never met throws out a charge you were worried about. A week later, a card from upstate: \"We're not even. We're closer.\"",
+        fr: "Un juge que tu n'as jamais vu classe une affaire qui t'inquiétait. Une semaine après, une carte de la prison : « On n'est pas quittes. On s'en approche. »",
+    )),
+    (on: "goldstar_notes", wait: 45, effects: [Respect(3)], text: (
+        en: "Page thirty of the old man's notes lists who drank with whom, the winter of '61. One of the names has a street now. You drive down it differently.",
+        fr: "Page trente des notes du vieux : qui buvait avec qui, l'hiver 61. Un de ces noms est devenu une rue. Tu n'y roules plus de la même façon.",
+    )),
+    (on: "goldstar_threat", wait: 40, tone: Bad, effects: [Heart(-3)], text: (
+        en: "Gold Star is a shoe store now. The new owner says the old man sold up in a hurry. He'd left the counter exactly as it was the night you came.",
+        fr: "Gold Star vend des chaussures, maintenant. Le nouveau patron dit que le vieux a vendu très vite, sans toucher au comptoir. Il l'a laissé comme le soir de ta visite.",
+    )),
+    (on: "spared_goldstar", wait: 60, tone: Good, effects: [Heart(3)], text: (
+        en: "The old man at Gold Star saves you a cigar each New Year. He never smokes one himself. \"For the honest crook,\" he tells his customers, and won't explain.",
+        fr: "Le vieux de Gold Star te garde un cigare à chaque nouvel an. Lui ne fume pas. « Pour l'escroc honnête », dit-il aux clients, et il n'explique rien.",
+    )),
+    (on: "paid_tribute", by: "soldier", wait: 60, effects: [Respect(-2)], text: (
+        en: "A {power} soldier nods at you in the street. \"The kid with the can,\" he tells his friend. You'll be that until you're somebody else.",
+        fr: "Un soldat des {power} te salue dans la rue. « Le gosse à la boîte », dit-il à son ami. Tu resteras ça tant que tu ne seras pas quelqu'un d'autre.",
+    )),
+    (on: "gave_rosa", wait: 70, tone: Good, effects: [Standing(3)], text: (
+        en: "Rosa opened a flower stall with what was in that can. Every Friday there's a carnation on your step. She pretends it's the wind.",
+        fr: "Rosa a ouvert un étal de fleurs avec l'argent de la boîte. Chaque vendredi, un œillet t'attend sur la marche. Elle prétend que c'est le vent.",
+    )),
+    (on: "met_brody", by: "brody", wait: 40, text: (
+        en: "\"First time I saw you,\" says Brody, \"you looked at my hands. Everybody else looks at the badge.\" He still counts his envelopes in front of you.",
+        fr: "« La première fois, dit Brody, tu as regardé mes mains. Les autres regardent la plaque. » Il recompte toujours ses enveloppes devant toi.",
+    )),
+    (on: "refused_brody", by: "brody", wait: 50, effects: [Respect(3)], text: (
+        en: "A new kid on the next block tells Brody no, the way you did. Word is he used your exact words. Brody comes by to look at you for a minute, and drives off.",
+        fr: "Un gosse du pâté de maisons voisin dit non à Brody. Il paraît qu'il a repris tes mots exacts. Brody passe te regarder une minute, puis repart.",
+    )),
+    (on: "brody_enemy", by: "brody", wait: 52, tone: Bad, effects: [Heat(4)], text: (
+        en: "A rookie hands you a parking ticket by mistake with the whole pile. There are forty, already filled in with your name. Brody writes them on slow nights.",
+        fr: "Un bleu te donne par erreur tout le carnet au lieu d'une amende. Il y en a quarante, déjà remplies à ton nom. Brody les écrit les nuits calmes.",
+    )),
+    (on: "brody_photo", by: "brody", wait: 60, tone: Good, effects: [Heat(-4)], text: (
+        en: "You find the photograph from Pops' back window at the bottom of a drawer. Brody, an envelope, one clean shot. You make a second print. He never has to know.",
+        fr: "Au fond d'un tiroir, tu retrouves la photo prise depuis la fenêtre de Pops. Brody, une enveloppe, bien nette. Tu en fais un second tirage. Il n'a pas besoin de le savoir.",
+    )),
+    (on: "brody_curious", by: "brody", wait: 70, text: (
+        en: "Brody never closes his blinds anymore. He leaves them wide open and sits very straight. Somebody told him somebody had a camera.",
+        fr: "Brody ne ferme plus ses stores. Il les laisse grands ouverts et se tient très droit. On lui a dit que quelqu'un avait un appareil photo.",
+    )),
+    (on: "press_friend", by: "reporter", wait: 60, tone: Good, effects: [Heat(-2)], text: (
+        en: "Iris Calder calls at eleven at night. \"Page six tomorrow. Your name was in it. Now it isn't.\" She hangs up before you can thank her.",
+        fr: "Iris Calder appelle à onze heures du soir. « Page six, demain. Ton nom y était. Il n'y est plus. » Elle raccroche avant que tu dises merci.",
+    )),
+    (on: "hale_copy", by: "hale", wait: 70, effects: [Heat(-3)], text: (
+        en: "A man you know only from Shaw's pages resigns, for his health. In the photo behind him, slightly out of focus, Margaret Hale is folding a sheet of paper.",
+        fr: "Un homme que tu ne connais que par le Livre démissionne, pour raison de santé. Sur la photo, derrière lui, un peu floue, Margaret Hale replie une feuille.",
+    )),
+    // Boss and Kingpin, 1986 to 2004
+    (on: "table_tribute", wait: 60, effects: [Respect(-2)], text: (
+        en: "A new waiter at the big table brings you the good wine without being told. You have a usual, now. Your chair is still the one by the kitchen door.",
+        fr: "Un nouveau serveur t'apporte le bon vin sans qu'on le lui dise. Tu as tes habitudes, maintenant. Ta chaise est toujours celle près des cuisines.",
+    )),
+    (on: "city_war", wait: 60, tone: Bad, effects: [Heart(-2)], text: (
+        en: "A widow from the other side gets on your bus and sits down next to you, because it's the only seat. Eleven stops. Neither of you gets off first.",
+        fr: "Une veuve de l'autre camp monte dans ton bus et s'assoit à côté de toi. C'est la seule place. Onze arrêts. Personne ne descend en premier.",
+    )),
+    (on: "own_district", wait: 75, tone: Good, effects: [Respect(4)], text: (
+        en: "The bad blocks are still standing. Somebody has planted tomatoes on the worst one, in paint cans, and put up a sign: ASK FIRST.",
+        fr: "Les mauvais pâtés de maisons tiennent toujours debout. Sur le pire, quelqu'un a planté des tomates dans des pots de peinture, avec un écriteau : DEMANDEZ D'ABORD.",
+    )),
+    (on: "took_hill", by: "soldier", wait: 60, tone: Bad, effects: [Nerve(-3)], text: (
+        en: "You dream about the kitchen on the hill: the cardigan, the milk just starting to boil. In the dream you take the back stairs, and it still lasts nine minutes.",
+        fr: "Tu rêves de la cuisine sur la colline : le gilet, le lait qui commence à bouillir. Dans le rêve, tu prends l'escalier de service, et ça dure quand même neuf minutes.",
+    )),
+    (on: "bought_hill", by: "soldier", wait: 60, effects: [Nerve(-2)], text: (
+        en: "One of the captains you bought asks for a raise, politely, with his hat on his knee. He was bought once. He knows how the conversation goes.",
+        fr: "Un des capitaines que tu as achetés demande une augmentation, poliment, le chapeau sur le genou. On l'a déjà acheté une fois. Il connaît la conversation.",
+    )),
+    (on: "spared_boss", wait: 70, effects: [Respect(3)], text: (
+        en: "A postcard of a lake, with no signature. On the back: \"I carry my own suitcase now. It's lighter than I thought.\" You know that handwriting from a white card.",
+        fr: "Une carte postale d'un lac, sans signature. Au dos : « Ma valise, je la porte sans personne, maintenant. Elle est plus légère que je croyais. » Tu connais cette écriture.",
+    )),
+    (on: "fed_false_name", wait: 50, effects: [Heat(3)], text: (
+        en: "You buy an awning, out of guilt. Sal installs it himself, and tells you about the morning they kicked his door in. \"They wanted a man who runs everything,\" he says. \"I can't even run my son.\"",
+        fr: "Par remords, tu achètes un store. Sal le pose lui-même et te raconte le matin où ils ont enfoncé sa porte. « Ils cherchaient un homme qui dirige tout. Moi, je ne dirige même pas mon fils. »",
+    )),
+    (on: "on_tape", by: "hale", wait: 60, effects: [Heat(4)], text: (
+        en: "A stranger in line behind you laughs before you reach the end of your own joke. He looks at his shoes. You've told it only once, and it was on the telephone.",
+        fr: "Dans une file, un inconnu rit avant la fin de ta blague, puis regarde ses chaussures. Tu ne l'as racontée qu'une fois, et c'était au téléphone.",
+    )),
+    (on: "deacon_phones", by: "deacon", wait: 40, tone: Bad, effects: [Bond("deacon",-3)], text: (
+        en: "You dial your own office from a payphone. A polite young voice asks who's calling. You say your name. \"I'll see if Deacon can take it,\" says the voice.",
+        fr: "Tu appelles ton propre bureau depuis une cabine. Une jeune voix polie demande qui est à l'appareil. Tu dis ton nom. « Je vais voir si Deacon est disponible. »",
+    )),
+    (on: "nine_stood", wait: 60, tone: Good, effects: [Standing(2)], text: (
+        en: "The umbrella kid opens his own shop, and sells umbrellas. On the wall there's a photo of nine people on a long bench in their church clothes. He won't take your money.",
+        fr: "Le gosse au parapluie ouvre sa boutique, et il vend des parapluies. Au mur, une photo : neuf personnes en habits du dimanche sur un long banc. Il refuse ton argent.",
+    )),
+    (on: "nine_scared", wait: 55, tone: Bad, effects: [Standing(-3)], text: (
+        en: "The Rialto closes early the night you want to see the film. The lights are on, the posters are up, and the ticket girl is turning the sign round with both hands.",
+        fr: "Le Rialto ferme plus tôt, le soir où tu veux voir le film. Les lumières sont allumées, et la fille du guichet retourne la pancarte à deux mains.",
+    )),
+    (on: "brody_owned", by: "brody", wait: 50, effects: [Heat(-4)], text: (
+        en: "Brody mows his lawn on Sundays, in perfect lines. He sees your car go by and lifts one hand off the mower, the way you'd wave to a landlord.",
+        fr: "Le dimanche, Brody tond sa pelouse, en lignes parfaites. Il voit passer ta voiture et lève une main, comme on salue son propriétaire.",
+    )),
+    (on: "brody_talked", by: "hale", wait: 45, tone: Bad, effects: [Heat(6)], text: (
+        en: "A stenographer's transcript lands on Hale's desk: two hundred pages. On page one, the clerk has typed what Brody said as he sat down. \"How far back do you want to go?\"",
+        fr: "Une transcription arrive sur le bureau de Hale : deux cents pages. Page un, on a tapé ce que Brody a dit en s'asseyant : « Vous voulez remonter jusqu'où ? »",
+    )),
+    (on: "honored_odell", by: "junie", wait: 60, tone: Good, effects: [Bond("junie",4)], text: (
+        en: "Someone has put the program from Marcus Odell's funeral in your mailbox, with a line underlined in the hymn. There's no note. There's a smear of ketchup, and it isn't an accident.",
+        fr: "On a glissé dans ta boîte aux lettres le livret des obsèques de Marcus Odell, une ligne du cantique soulignée. Pas de mot. Une trace de ketchup, et ce n'est pas un accident.",
+    )),
+    (on: "junie_quits", by: "junie", wait: 55, tone: Good, effects: [Bond("junie",3)], text: (
+        en: "The wall at the overpass gets repainted. Junie's people do their half, then keep going, and do yours. The colour doesn't quite match. Nobody mentions it.",
+        fr: "On repeint le mur sous le pont. L'équipe de Junie fait sa moitié, continue, et fait la tienne. La couleur n'est pas tout à fait la même. Personne n'en parle.",
+    )),
+    (on: "deacon_gone", wait: 45, tone: Bad, effects: [Nerve(-4)], text: (
+        en: "You need glasses for small print now. In the drawer there's a pair already, not yours. You try them. They're almost right. You put them back and hold the page further away.",
+        fr: "Il te faut des lunettes pour lire de près. Dans le tiroir, il y en a une paire qui n'est pas à toi. Tu les essaies. Elles vont presque. Tu les remets et tu éloignes la page.",
+    )),
+    (on: "owned_up", wait: 60, tone: Good, effects: [Respect(3)], text: (
+        en: "A new kid asks if page forty-one is true. \"I was in the room,\" says the one making the coffee. \"We heard it from the horse's mouth. Now drink that and get to work.\"",
+        fr: "Un petit nouveau demande si la page quarante et un est vraie. « J'étais là, dit celui qui fait le café. On l'a entendue de la bouche même. Bois ça et va travailler. »",
+    )),
+    (on: "marsh_blackmail", by: "marsh", wait: 50, effects: [Bond("marsh",-4)], text: (
+        en: "Councilman Marsh gives a speech on family values with you in the third row. He loses his place twice. His wife, beside him, looks at you with great interest.",
+        fr: "Le conseiller Marsh fait un discours sur la famille. Tu es au troisième rang. Il perd le fil deux fois. Sa femme, à côté de lui, te regarde avec beaucoup d'intérêt.",
+    )),
+    (on: "wave_banned", wait: 60, tone: Good, effects: [Heart(3)], text: (
+        en: "A nurse at County General stops you on the steps. \"We keep a map of where they come in from,\" she says. \"Your corners are the white part.\" She doesn't say thank you. She isn't sure she should.",
+        fr: "Une infirmière de l'hôpital t'arrête sur les marches. « On a une carte des endroits d'où ils arrivent. Tes coins, c'est la partie blanche. » Elle ne dit pas merci. Elle n'est pas sûre de devoir.",
+    )),
+    (on: "wave_outside", wait: 50, tone: Bad, effects: [Heart(-4)], text: (
+        en: "A girl from across the river falls asleep on a dryer at the Suds-n-Duds. She walked over the bridge because she'd heard it was safe here. The pencil line never got as far as her.",
+        fr: "Une fille de l'autre rive s'endort sur un sèche-linge au Suds-n-Duds. Elle a passé le pont parce qu'ici, paraît-il, on ne risque rien. Le trait de crayon ne lui a rien dit.",
+    )),
+    (on: "kim_block_clean", by: "kim", wait: 55, tone: Good, effects: [Standing(3)], text: (
+        en: "The empty corner by the grocery isn't empty anymore. Mr. Kim has put out two crates and a chessboard. Old men argue there till dark, about nothing but chess.",
+        fr: "Le coin vide près de l'épicerie n'est plus vide. M. Kim y a posé deux caisses et un échiquier. Des vieux s'y disputent jusqu'au soir, et seulement à propos d'échecs.",
+    )),
+    (on: "lied_grace", by: "grace", wait: 45, tone: Bad, effects: [Bond("grace",-4)], text: (
+        en: "\"Yours or not yours?\" says Grace, holding up an umbrella someone left. It's raining, and it's a simple question. She waits longer than she needs to for the answer.",
+        fr: "« À toi ou pas à toi ? » demande Grace en montrant un parapluie oublié. Il pleut, et la question est simple. Elle attend ta réponse plus longtemps que nécessaire.",
+    )),
+    (on: "saved_kim_boy", by: "kim", wait: 60, tone: Good, effects: [Heart(3)], text: (
+        en: "The Kim boy gives you the right change, to the penny. Then he looks at your face, and takes a dollar back out of your hand. \"Tradition,\" he says.",
+        fr: "Le neveu de M. Kim te rend la monnaie exacte, au centime. Puis il regarde ta tête et reprend un dollar dans ta main. « La tradition », dit-il.",
+    )),
+    (on: "iris_ally", by: "reporter", wait: 45, tone: Good, effects: [Heat(-2)], text: (
+        en: "There's a box in Iris Calder's hall closet with your initial on it. She has told her lawyer, her sister and her cat what to do with it. \"It'll be told right,\" she says.",
+        fr: "Dans le placard d'Iris Calder, il y a une boîte avec ton initiale. Son avocat, sa sœur et son chat savent quoi en faire. « Ce sera raconté comme il faut », dit-elle.",
+    )),
+    (on: "iris_enemy", by: "reporter", wait: 40, tone: Bad, effects: [Heat(4)], text: (
+        en: "Iris Calder wins a prize for a series that opens with a stolen tape. In her speech she thanks her mother, her editor, \"and a thief, for my first line.\"",
+        fr: "Iris Calder reçoit un prix pour une série qui s'ouvre sur une cassette volée. Dans son discours, elle remercie sa mère, son chef, « et un voleur, pour ma première phrase ».",
+    )),
+    (on: "good_parent", wait: 60, tone: Good, effects: [Heart(4)], text: (
+        en: "Your child stops on the way home and points. \"Hydrant. Sycamore. Man who owes you money.\" You did that walk only once, naming things. One of you kept doing it.",
+        fr: "Ton enfant s'arrête sur le chemin et montre du doigt. « Bouche d'incendie. Platane. Monsieur qui te doit de l'argent. » Vous aviez fait ce jeu une seule fois. L'un de vous a continué.",
+    )),
+    (on: "taught_to_lie", wait: 60, tone: Bad, effects: [Heart(-4)], text: (
+        en: "There's a broken lamp and your child standing beside it. \"It was like that,\" says your child, in your exact voice. It's so well done that you believe it for a second. Then you feel cold.",
+        fr: "Une lampe cassée, et ton enfant debout à côté. « C'était déjà comme ça », dit-il, avec ta voix exacte. C'est si bien fait que tu y crois une seconde. Puis tu as froid.",
+    )),
+    (on: "absent_parent", wait: 60, tone: Bad, effects: [Heart(-4)], text: (
+        en: "Your child draws the family again. You're easy to spot. You're the one with a line going from the ear right off the edge of the page.",
+        fr: "Ton enfant redessine la famille. On te repère facilement. De ton oreille part un trait qui sort de la feuille.",
+    )),
+    (on: "robin_envelope", by: "robin", wait: 45, effects: [Bond("robin",2)], text: (
+        en: "Robin's library book is nineteen months overdue. The library sends a letter, then a second one. \"I'm still reading it,\" Robin tells them, and pays the fine.",
+        fr: "Le livre de bibliothèque de Robin a dix-neuf mois de retard. La bibliothèque écrit, puis réécrit. « Je n'ai pas fini », répond Robin, qui paie l'amende.",
+    )),
+    (on: "store_open", wait: 50, tone: Good, effects: [Standing(3)], text: (
+        en: "Ten to six in the morning, and the light goes on in Pops' store. A bus driver flashes his headlights at it, the way they all did when Pops had the key.",
+        fr: "Six heures moins dix, et la lumière s'allume chez Pops. Un chauffeur de bus lui fait un appel de phares, comme ils le faisaient tous quand Pops avait la clé.",
+    )),
+    (on: "store_numbers", wait: 50, effects: [Cash(300)], text: (
+        en: "Mrs. Ortiz buys milk, plays her birthday on the numbers, and asks where the cat went. You say you don't know. It sits on the wall across the street, facing the door.",
+        fr: "Mme Ortiz achète du lait, joue sa date de naissance et demande où est passé le chat. Tu dis que tu n'en sais rien. Il est sur le mur d'en face, tourné vers la porte.",
+    )),
+    (on: "robin_stays", by: "robin", wait: 50, tone: Bad, effects: [Bond("robin",3)], text: (
+        en: "A detective gets the two of you mixed up on the telephone. \"Same voice,\" he says. Robin laughs about it at supper. You're thinking of the day you said: stay.",
+        fr: "Un inspecteur vous confond au téléphone. « La même voix », dit-il. Robin en rit au dîner. Toi, tu penses au jour où tu as dit : reste.",
+    )),
+    (on: "took_the_trunk", by: "lulu", wait: 50, tone: Good, effects: [Bond("lulu",5)], text: (
+        en: "Lulu had a key cut for you, for a car you've never seen. \"Any night,\" she says. \"Any reason. You don't call first.\"",
+        fr: "Lulu t'a fait faire une clé, pour une voiture que tu n'as jamais vue. « N'importe quelle nuit, dit-elle. N'importe quelle raison. Tu n'appelles même pas avant. »",
+    )),
+    (on: "lulu_scared", by: "lulu", wait: 80, tone: Bad, effects: [Bond("lulu",-4)], text: (
+        en: "You see Lulu across a gas station. She sees you too. She puts the cap back on without filling the tank, and drives away with the needle on empty.",
+        fr: "Tu aperçois Lulu dans une station-service. Elle te voit aussi. Elle remet le bouchon sans faire le plein, et repart avec l'aiguille à zéro.",
+    )),
+    (on: "lulu_talks", by: "hale", wait: 40, tone: Bad, effects: [Heat(5)], text: (
+        en: "Hale's people start waiting at the ends of roads you thought were yours. One exit, then the next one down, in order. Somebody is reading them your map out loud.",
+        fr: "Les agents de Hale t'attendent au bout de routes que tu croyais à toi. Une sortie, puis la suivante, dans l'ordre. Quelqu'un leur lit ta carte à voix haute.",
+    )),
+    (on: "asked_terms", wait: 55, effects: [Heart(2)], text: (
+        en: "The driver's widow returns your envelopes, all of them, in a hatbox. None is open. On the lid she has written the date of the rain. You keep sending them.",
+        fr: "La veuve du chauffeur te renvoie tes enveloppes, toutes, dans un carton à chapeau. Aucune n'est ouverte. Sur le couvercle, la date de la pluie. Tu continues d'en envoyer.",
+    )),
+    (on: "tommy_saved", by: "tommy", wait: 45, effects: [Bond("tommy",4)], text: (
+        en: "When it rains, Tommy puts a hand flat on his side. When you're in the room he takes it away. \"I owe somebody everything,\" he told a stranger once, very proud.",
+        fr: "Quand il pleut, Tommy pose la main à plat sur son côté. Si tu es dans la pièce, il l'enlève. « Je dois tout à quelqu'un », a-t-il dit un jour, très fier.",
+    )),
+    (on: "snow_groceries", wait: 55, tone: Good, effects: [Standing(3)], text: (
+        en: "First snow since. On your landing there are three pots of soup, a jar of pickles and an oatmeal box, empty, with a flower in it. Nobody admits to anything.",
+        fr: "Première neige depuis. Sur ton palier : trois marmites de soupe, un bocal de cornichons, et une boîte de flocons d'avoine vide, avec une fleur. Personne n'avoue.",
+    )),
+    (on: "pension_kept", by: "earl", wait: 60, tone: Good, effects: [Standing(4)], text: (
+        en: "Earl shows you an envelope: a wedding invitation from a man off the old line. Under the time and the place, someone has added, \"The check cleared.\"",
+        fr: "Earl te montre une invitation : le mariage d'un ancien de la chaîne. Sous l'heure et l'adresse, quelqu'un a ajouté : « Le chèque est bien passé. »",
+    )),
+    (on: "pension_raided", by: "earl", wait: 50, tone: Bad, effects: [Heart(-5)], text: (
+        en: "One of the three hundred is bagging groceries at Mr. Kim's, at seventy-four. He packs yours carefully, eggs on top. \"Mind the bottom,\" he says. \"It's weak.\"",
+        fr: "Un des trois cents emballe les courses chez M. Kim, à soixante-quatorze ans. Il range les tiennes avec soin, les œufs dessus. « Attention au fond, dit-il. Il est fragile. »",
+    )),
+    (on: "taught_the_kid", wait: 40, effects: [Respect(2)], text: (
+        en: "Somebody in the street looks at your shoes before your face, and nods. He doesn't stop. You taught one kid that, in a yard. It got out before he did.",
+        fr: "Dans la rue, quelqu'un regarde tes chaussures avant ton visage, et hoche la tête. Il ne s'arrête pas. Tu as appris ça à un gosse, dans une cour. La leçon est sortie avant lui.",
+    )),
+    (on: "table_led", wait: 45, effects: [Nerve(-3)], text: (
+        en: "The head of the table turns out to have a draught. The oldest one could have told you. He sat there for a year once, and he still wears the scarf.",
+        fr: "Au bout de la table, il y a un courant d'air. Le plus vieux aurait pu te prévenir. Il s'y est assis un an, autrefois, et il porte encore l'écharpe.",
+    )),
+    (on: "table_junie", by: "junie", wait: 45, tone: Good, effects: [Respect(4)], text: (
+        en: "There are five chairs now, and nobody remembers asking for the fifth. Junie sends round the accounts beforehand, corrected, with a small bottle of ketchup as a paperweight.",
+        fr: "Il y a cinq chaises, et plus personne ne se souvient d'avoir accepté la cinquième. Junie envoie les comptes à l'avance, corrigés, avec un petit ketchup comme presse-papier.",
+    )),
+    (on: "took_fifth", by: "hale", wait: 40, effects: [Heat(3)], text: (
+        en: "The barbershop in Detroit sends you a T-shirt, size large. On the back they've printed all forty-one answers. They're all the same answer. The kids on the Row know it by heart.",
+        fr: "Le barbier de Detroit t'envoie un T-shirt. Au dos, il a imprimé tes quarante et une réponses. C'est quarante et une fois la même. Les gosses de la rue la connaissent par cœur.",
+    )),
+    (on: "told_senate", wait: 40, tone: Good, effects: [Standing(4)], text: (
+        en: "An inspector comes for the boiler on the Row in October, before the cold, with a form nobody has seen before. He says it's the law now. He doesn't know whose.",
+        fr: "En octobre, avant le froid, un inspecteur vient voir la chaudière avec un formulaire que personne ne connaît. Il dit que c'est la loi, maintenant. Il ne sait pas à qui on la doit.",
+    )),
+    (on: "smeared_hale", by: "hale", wait: 40, tone: Bad, effects: [Heart(-4)], text: (
+        en: "Hale's father has died. The notice in the paper is three lines long. Your lawyer sends flowers in your name, and they come back the same day, watered.",
+        fr: "Le père de Hale est mort. L'avis tient en trois lignes. Ton avocat envoie des fleurs en ton nom. Elles reviennent le jour même, arrosées.",
+    )),
+    (on: "lives_on_hill", wait: 40, effects: [Standing(-2)], text: (
+        en: "The delivery boy from the Row gets lost on the hill for an hour. \"Nobody up here knows anybody,\" he says. He's the first person to ring your bell since spring.",
+        fr: "Le livreur de la rue se perd une heure sur la colline. « Ici, personne ne connaît personne », dit-il. C'est la première fois depuis le printemps qu'on sonne chez toi.",
+    )),
+    (on: "stayed_on_row", wait: 40, tone: Good, effects: [Standing(3)], text: (
+        en: "The ladder comes back with one rung mended. Mrs. Ortiz's youngest says it was like that. By summer half the building has borrowed it, and it's better than new.",
+        fr: "L'échelle revient avec un barreau réparé. Le petit dernier de Mme Ortiz dit qu'elle était déjà comme ça. L'été venu, tout l'immeuble l'a empruntée, et elle est mieux que neuve.",
+    )),
+    (on: "summer_house", wait: 48, tone: Good, effects: [Heart(4)], text: (
+        en: "A girl from the ninth floor swims across the pond and back. She's never been in deeper water than a bath. She tells the whole bus, and then the whole Row.",
+        fr: "Une fille du neuvième traverse l'étang à la nage, aller et retour. Elle n'avait jamais connu plus profond qu'une baignoire. Elle le raconte à tout le bus, puis à toute la rue.",
+    )),
+    (on: "child_in", wait: 40, tone: Bad, effects: [Heart(-3)], text: (
+        en: "\"Who gets hurt if the number's wrong?\" your child asks, over the envelopes. It's the best question anyone has ever asked at that table. You say, \"Count them again.\"",
+        fr: "« Qui a mal, si le chiffre est faux ? » demande ton enfant, au-dessus des enveloppes. Personne n'a jamais posé meilleure question à cette table. Tu dis : « Recompte. »",
+    )),
+    (on: "child_forbidden", wait: 40, effects: [Heart(2)], text: (
+        en: "Your child gets a real job: a bakery, four in the morning. There's flour on the door that closed so quietly. Some of it is on your side of the handle.",
+        fr: "Ton enfant trouve un vrai travail : une boulangerie, à quatre heures du matin. Il y a de la farine sur la porte qui s'était fermée si doucement.",
+    )),
+    (on: "child_clean", wait: 40, effects: [Heart(-2)], text: (
+        en: "The school with the lake sends a report, all A's, to a name you have to read twice. You pin it up in the kitchen. Visitors ask whose child that is.",
+        fr: "L'école au bord du lac envoie un bulletin, excellent, à un nom que tu dois lire deux fois. Tu l'accroches dans la cuisine. Les gens demandent de qui est cet enfant.",
+    )),
+    (on: "page_kept", wait: 35, tone: Bad, effects: [Nerve(-4)], text: (
+        en: "The fruit still comes every New Year. This time there are eleven baskets instead of twelve. You check the obituaries, then the locks.",
+        fr: "Les corbeilles de fruits arrivent toujours au nouvel an. Cette fois, il y en a onze au lieu de douze. Tu vérifies les avis de décès, puis les serrures.",
+    )),
+    (on: "legend_told", wait: 40, effects: [Respect(3)], text: (
+        en: "A man at an airport bar tells you the story of the nine umbrellas. He does it better than the book. You ask how it ends, and he says, \"Nobody knows.\" You pay for his drink.",
+        fr: "Au bar d'un aéroport, un homme te raconte l'histoire des neuf parapluies. Mieux que dans le livre. Tu demandes comment ça finit. « Personne ne le sait. » Tu paies son verre.",
+    )),
+    (on: "grace_free", by: "grace", wait: 40, tone: Good, effects: [Bond("grace",5)], text: (
+        en: "Grace mails you eleven dollars in an envelope, a ten and a one. \"Now it balances,\" says the note. You frame the one. You spend the ten on lunch with her.",
+        fr: "Grace t'envoie onze dollars dans une enveloppe : un billet de dix, un billet de un. « Maintenant, le compte est bon. » Tu encadres le petit. Avec l'autre, tu lui paies à déjeuner.",
+    )),
+    (on: "grace_perjured", by: "grace", wait: 40, tone: Bad, effects: [Bond("grace",-3)], text: (
+        en: "Grace has stopped rounding, even for a tip. \"I lied once,\" she says. \"It was a very good one. I don't want to find out I have a talent.\"",
+        fr: "Grace n'arrondit plus rien, même un pourboire. « J'ai menti une fois, dit-elle. C'était très réussi. Je ne veux pas découvrir que j'ai un don. »",
+    )),
+    (on: "grace_away", by: "grace", wait: 40, effects: [Bond("grace",2)], text: (
+        en: "A paper bag comes from Vancouver, folded flat. There's no letter. On the side, in pencil, there's the price of eggs there, and next to it, the price here, with a question mark.",
+        fr: "Un sac en papier arrive de Vancouver, plié à plat. Pas de lettre. Dessus, au crayon, le prix des œufs là-bas, et à côté, le prix ici, avec un point d'interrogation.",
+    )),
+    (on: "dutch_saved_you", by: "dutch", wait: 35, tone: Good, effects: [Bond("dutch",4)], text: (
+        en: "You never sit in a restaurant on a Friday at nine-ten without looking at the empty chairs. Dutch calls every week at nine-eleven. \"You eating at home?\" he says, and hangs up.",
+        fr: "Le vendredi à neuf heures dix, tu regardes toujours les chaises vides. Dutch appelle à neuf heures onze. « Tu manges chez toi ? » demande-t-il, et il raccroche.",
+    )),
+    (on: "dutch_wronged", wait: 35, tone: Bad, effects: [Heart(-4)], text: (
+        en: "The coffee can from Dutch's mat is on your shelf. You finally open it. There's four hundred and ten dollars in it, and a list of the Fridays he meant to warn you about.",
+        fr: "La boîte à café trouvée sur le paillasson de Dutch est sur ton étagère. Tu l'ouvres enfin. Quatre cent dix dollars, et une liste de vendredis dont il voulait te prévenir.",
+    )),
+    (on: "paid_the_can", wait: 45, tone: Good, effects: [Heart(3)], text: (
+        en: "A ten-dollar bill turns up in your coat, folded into a tiny square. You know who put it there. Four hundred and ten, he'd said. He must have counted again, and found he was wrong.",
+        fr: "Un billet de dix apparaît dans ton manteau, plié en tout petit carré. Tu sais qui l'a mis. Quatre cent dix, disait-il. Il a dû recompter, et voir qu'il se trompait.",
+    )),
+    (on: "honest_eulogy", wait: 40, tone: Good, effects: [Heart(4)], text: (
+        en: "A window on your street stays dark until a boy comes round the corner, late. Then the light goes on. His mother sees you looking up. \"You told us about that,\" she says.",
+        fr: "Dans ta rue, une fenêtre reste noire jusqu'à ce qu'un garçon tourne le coin, en retard. Puis elle s'allume. Sa mère te voit regarder. « C'est toi qui nous l'as raconté. »",
+    )),
+    (on: "silent_eulogy", wait: 40, tone: Bad, effects: [Heart(-3)], text: (
+        en: "You move the shoebox from the closet to the shelf, and from the shelf to the closet. On her birthday you say the eulogy out loud, in the car, at a red light. It's quite good.",
+        fr: "Tu passes la boîte à chaussures du placard à l'étagère, et de l'étagère au placard. Le jour de son anniversaire, tu dis enfin l'éloge, dans ta voiture, à un feu rouge.",
+    )),
+    (on: "paid_for_robin", by: "robin", wait: 35, effects: [Bond("robin",4)], text: (
+        en: "Robin leaves two empty suitcases in your hall, the good kind. \"I looked them up,\" says the note. \"They cost more than I'm worth.\" Under that: \"Thank you anyway.\"",
+        fr: "Robin laisse deux valises vides dans ton entrée, de la bonne marque. « J'ai regardé le prix », dit le mot. « C'est plus que je ne vaux. » Et dessous : « Merci quand même. »",
+    )),
+    (on: "acquitted", wait: 35, effects: [Heat(3)], text: (
+        en: "You meet one of the twelve jurors at the fish counter. She holds her ticket and looks at you, and doesn't say hello. \"I've thought about it,\" she says. \"I still don't know.\"",
+        fr: "Au rayon poisson, tu croises une des douze jurées. Elle tient son ticket, te regarde et ne dit pas bonjour. « J'y ai repensé, dit-elle. Je ne sais toujours pas. »",
+    )),
+    (on: "tommy_took_it", by: "tommy", wait: 35, tone: Bad, effects: [Bond("tommy",3)], text: (
+        en: "A photo from Tommy, sent from inside: a grey wall with a gap in it. On the back, very carefully printed: \"They gave me the doorway.\" He's standing in it, checking both ways.",
+        fr: "Une photo de Tommy, envoyée de prison : un mur gris avec une ouverture. Au dos, en lettres appliquées : « On m'a donné la porte. » Il se tient dedans et regarde des deux côtés.",
+    )),
+    (on: "pleaded_guilty", by: "hale", wait: 30, tone: Good, effects: [Heart(3)], text: (
+        en: "Hale has kept the pen you signed with. She doesn't use it. When a young agent asks how you make someone confess, she puts it on the table. \"You wait,\" she says.",
+        fr: "Hale a gardé le stylo avec lequel tu as signé. Elle ne s'en sert pas. Quand un jeune agent demande comment on obtient des aveux, elle le pose sur la table. « On attend. »",
+    )),
+    (on: "tommy_spared", by: "tommy", wait: 35, tone: Good, effects: [Bond("tommy",4)], text: (
+        en: "Tommy has found work: he's the doorman of a school. He holds it open for three hundred children, twice a day, and checks both ways every time.",
+        fr: "Tommy a trouvé du travail : il garde l'entrée d'une école. Deux fois par jour, il tient la porte à trois cents enfants, et chaque fois il regarde des deux côtés.",
+    )),
+    (on: "tommy_forgave", by: "tommy", wait: 35, tone: Good, effects: [Heart(3)], text: (
+        en: "In the public record of your trial there's one line you know by heart: \"Witness removes glasses. Witness pauses.\" You're the only one in the city who knows what goes in the gap.",
+        fr: "Dans les archives de ton procès, une ligne : « Le témoin retire ses lunettes. Le témoin marque une pause. » Personne d'autre que toi ne sait ce qui manque.",
+    )),
+    (on: "tommy_bought", by: "tommy", wait: 35, tone: Bad, effects: [Bond("tommy",-3)], text: (
+        en: "Tommy spends your money on a new door for his mother's building, a heavy one with a good lock. When you ask who paid for it, he says he can't recall.",
+        fr: "Avec ton argent, Tommy a offert une porte neuve à l'immeuble de sa mère, lourde, avec une bonne serrure. Tu demandes qui l'a payée. Il dit qu'il ne se souvient plus.",
+    )),
+    (on: "lulu_stood", by: "lulu", wait: 35, tone: Good, effects: [Bond("lulu",4)], text: (
+        en: "\"Want to go for a drive?\" says Lulu, and you both laugh until she has to pull over. Then she says it again, in the voice she used on the stand, and starts the engine.",
+        fr: "« On va faire un tour ? » dit Lulu, et vous riez si fort qu'elle doit s'arrêter. Puis elle le redit, avec sa voix du tribunal, et remet le contact.",
+    )),
+    (on: "built_clinic", wait: 40, tone: Good, effects: [Heart(4)], text: (
+        en: "The plants in the clinic's waiting room have reached the ceiling. Someone has tied them up with hospital bracelets. Delia Moss says people like to have something to do with them.",
+        fr: "Dans la salle d'attente de la clinique, les plantes touchent le plafond. On les a attachées avec des bracelets d'hôpital. « Les gens aiment bien qu'ils servent », dit Delia Moss.",
+    )),
+    (on: "heard_the_names", wait: 40, effects: [Heart(4)], text: (
+        en: "A woman on the bus says her son's name to a friend, and you say his last name before you can stop yourself. Letter R, third box. She turns round. You tell her how you know.",
+        fr: "Dans le bus, une femme dit le prénom de son fils, et tu dis son nom de famille avant de pouvoir te retenir. Lettre R, troisième boîte. Elle se retourne. Tu lui dis pourquoi tu le sais.",
+    )),
+    (on: "clause_nineteen", by: "marsh", wait: 45, tone: Good, effects: [Standing(4)], text: (
+        en: "The first windows go up on the old rail yards. Someone has hung washing on a balcony before the paint is dry. Page two hundred, small print, blue pyjamas.",
+        fr: "Les premières fenêtres apparaissent aux Voies ferrées. On a étendu du linge sur un balcon avant que la peinture sèche. Page deux cents, petits caractères, un pyjama bleu.",
+    )),
+    (on: "gave_laundry", wait: 40, tone: Good, effects: [Standing(3)], text: (
+        en: "The staff of the Suds-n-Duds vote to fix the hot dryer, then vote again, and keep it. They send you the minutes of the meeting. It's eleven to two, with one speech.",
+        fr: "Les employés du Suds-n-Duds votent pour réparer le sèche-linge trop chaud, puis revotent, et le gardent. Ils t'envoient le compte rendu : onze contre deux, et un discours.",
+    )),
+    (on: "open_all_night", wait: 30, effects: [Heart(3)], text: (
+        en: "A phone bill comes for that September night: forty pages, all one number each, all under a minute. You pay it. Then you ask the company for a copy to keep.",
+        fr: "La facture de téléphone de cette nuit de septembre arrive : quarante pages d'appels, presque tous de moins d'une minute. Tu la paies. Puis tu en demandes une copie, pour la garder.",
+    )),
+    (on: "helped_hale", by: "hale", wait: 30, tone: Good, effects: [Heat(-5)], text: (
+        en: "The grocery box comes back from Hale's office, taped shut. Everything's in it, in order. On the last manifest there's a note stuck on: \"Never opened after page six. M.H.\"",
+        fr: "Le carton d'épicerie revient du bureau de Hale, bien scotché. Tout y est, dans l'ordre. Sur le dernier manifeste, un petit papier : « Rien lu après la page six. M.H. »",
+    )),
+    (on: "row_trust", wait: 30, tone: Good, effects: [Standing(4)], text: (
+        en: "A child behind one of the nine doors has started measuring herself against the frame. The first pencil mark is dated. There's a lot of clean wood above it.",
+        fr: "Derrière une des neuf portes, une petite fille mesure sa taille contre le cadre. Le premier trait de crayon est daté. Il reste beaucoup de bois propre au-dessus.",
+    )),
+    (on: "stayed_for_it", by: "hale", wait: 25, tone: Good, effects: [Respect(3)], text: (
+        en: "The young agent who apologized about your door sends a card at Christmas. He has a door of his own now. He says he never drinks coffee without looking at the lock.",
+        fr: "Le jeune agent qui s'était excusé pour ta porte t'envoie une carte à Noël. Il a une porte à lui, maintenant. Il dit qu'il ne boit plus un café sans regarder la serrure.",
+    )),
+    (on: "nine_families", wait: 60, tone: Good, effects: [Heart(3)], text: (
+        en: "At the cemetery there are nine graves with fresh flowers, on both sides of the path. The gardener says the money arrives every spring. He's stopped asking which side it's from.",
+        fr: "Au cimetière, neuf tombes ont des fleurs fraîches, des deux côtés de l'allée. Le gardien dit que l'argent arrive chaque printemps. Il ne demande plus de quel côté il vient.",
+    )),
+    (on: "ran_from_it", by: "hale", wait: 25, effects: [Respect(2)], text: (
+        en: "The diner in the next state has a plaque on one stool, and a pie named after you. It's rhubarb. A postcard says that Hale stops there every year, and tips well.",
+        fr: "Dans l'État d'à côté, le diner a posé une plaque sur un tabouret et donné ton nom à une tarte. À la rhubarbe. Hale, paraît-il, s'y arrête tous les ans.",
+    )),
+    // Old age, 2005 on
+    (on: "laundry_back", wait: 35, tone: Good, effects: [Heart(3)], text: (
+        en: "The petition against your laundromat hangs by the change machine now, framed. Two of the people who signed it bring their sheets on Tuesdays, and pretend not to look at it.",
+        fr: "La pétition contre ta laverie est encadrée à côté de la machine à monnaie. Deux des signataires apportent leurs draps le mardi, et font semblant de ne pas la voir.",
+    )),
+    (on: "store_child", wait: 40, tone: Good, effects: [Heart(3)], text: (
+        en: "There's a jar of dimes by the register at Pops' store that wasn't there before. Your child put it out, for whoever comes up short. Nobody has ever explained the jar. Nobody has ever emptied it.",
+        fr: "À côté de la caisse, chez Pops, il y a un bocal de pièces qui n'existait pas. C'est ton enfant qui l'a posé, pour ceux à qui il manque dix cents. Personne n'a jamais expliqué le bocal. Personne ne l'a vidé.",
+    )),
+    (on: "store_neighbor", wait: 40, tone: Good, effects: [Heart(3)], text: (
+        en: "Inés opens at six, and at five to six a coffee is already waiting on the counter, by the stool. She has never said who it's for. It has the right amount of sugar in it.",
+        fr: "Inés ouvre à six heures. À moins cinq, un café attend déjà sur le comptoir, près du tabouret. Elle n'a jamais dit pour qui. Il y a juste ce qu'il faut de sucre.",
+    )),
+    (on: "store_closed", wait: 35, tone: Bad, effects: [Heart(-2)], text: (
+        en: "The pharmacy closes at nine and has no stool. At home, Pops' stool still doesn't fit anywhere. You've stopped trying to place it. You step round it, the way everyone always did.",
+        fr: "La pharmacie ferme à neuf heures et n'a pas de tabouret. Chez toi, celui de Pops ne va toujours nulle part. Tu ne cherches plus. Tu le contournes, comme tout le monde l'a toujours fait.",
+    )),
+    (on: "stoop_truth", wait: 35, tone: Good, effects: [Heart(4)], text: (
+        en: "Somebody waves at you from the window of the Number 9: sixteen, books on one knee, the same new sneakers. The stoop behind you is empty, and has been for months.",
+        fr: "Quelqu'un te fait signe derrière la vitre du bus 9 : seize ans, des livres sur les genoux, les mêmes baskets neuves. Derrière toi le perron est vide, et depuis des mois.",
+    )),
+    (on: "stoop_legend", wait: 35, tone: Bad, effects: [Heart(-4)], text: (
+        en: "The kid has nine umbrellas now, or says so. You hear your own story told back on the corner, with the voices, by someone who doesn't know it had a second half.",
+        fr: "Le gosse du perron a neuf parapluies, maintenant, ou il le raconte. Au coin, tu entends ta propre histoire, avec les voix, dite par quelqu'un qui ignore qu'elle avait une suite.",
+    )),
+    (on: "stoop_silence", wait: 35, effects: [Heart(-2)], text: (
+        en: "The kid is still on Dutch's stoop, and there's a second one on the step below. They stop talking when you go by. \"That's nobody,\" says the first. You said so yourself.",
+        fr: "Le gosse est toujours sur le perron de Dutch, et il y en a un deuxième, une marche plus bas. Ils se taisent quand tu passes. « C'est personne », dit le premier. C'est toi qui l'avais dit.",
+    )),
+    (on: "cold_case_told", wait: 40, tone: Good, effects: [Nerve(4)], text: (
+        en: "A card comes once a year from the sister of the man on the stairs. No message, only the date, written by hand. You keep them in order. It's the one appointment you've never missed.",
+        fr: "Une fois par an, la sœur de l'homme de l'escalier t'envoie une carte. Aucun message, juste la date, à la main. Tu les gardes dans l'ordre. C'est le seul rendez-vous que tu n'as jamais manqué.",
+    )),
+    (on: "cold_case_buried", wait: 45, tone: Bad, effects: [Nerve(-4)], text: (
+        en: "Detective Osei comes back, same day, same time, as she said she would. She doesn't bring papers. She asks how your stairs are, and drinks her tea, and looks at the calendar on her way out.",
+        fr: "L'inspectrice Osei revient, même jour, même heure, comme elle l'avait dit. Elle n'apporte aucun papier. Elle demande si l'escalier te fatigue, boit son thé, et regarde le calendrier en sortant.",
+    )),
+    (on: "told_brody", wait: 40, tone: Good, effects: [Heart(3)], text: (
+        en: "There are flowers tied to the third bollard on the river wall. Real ones, changed every month. Hal Brody's raincoat still hangs behind your door, and in wet weather you leave it where it is.",
+        fr: "Il y a des fleurs nouées à la troisième borne, sur le quai. Des vraies, changées chaque mois. L'imperméable de Hal Brody est toujours derrière ta porte. Quand il pleut, tu ne le prends pas.",
+    )),
+    (on: "heir_blood", wait: 40, effects: [Heart(2)], text: (
+        en: "You go past the office late and the light's on. Your child is in the chair, shoes off, adding the week up with a pencil and losing count at the same place you always did.",
+        fr: "Tu passes tard devant le bureau, la lumière est allumée. Ton enfant est dans le fauteuil, chaussures enlevées, à refaire les comptes au crayon, et se trompe au même endroit que toi.",
+    )),
+    (on: "heir_junie", by: "junie", wait: 40, tone: Good, effects: [Respect(4)], text: (
+        en: "Somebody lays the white line across the overpass one last time, in ketchup, as a joke. Junie Odell sends a bucket and two people, one from each side of the tracks, to wash it off together.",
+        fr: "Pour rire, quelqu'un retrace la vieille ligne sur le pont, au ketchup. Junie Odell envoie un seau et deux personnes, une de chaque côté des voies, pour la laver ensemble.",
+    )),
+    (on: "heir_ana", wait: 40, tone: Good, effects: [Respect(4)], text: (
+        en: "Ana Reyes sends you your own plan back, the one from last spring. She has crossed out half of it, in green. At the bottom: \"Now it works.\" You read it twice, and it does.",
+        fr: "Ana Reyes te renvoie ton propre plan, celui du printemps dernier. Elle en a barré la moitié, en vert. En bas : « Maintenant, ça marche. » Tu le relis deux fois. Ça marche.",
+    )),
+    (on: "lesson_mercy", wait: 35, tone: Good, effects: [Heart(4)], text: (
+        en: "The notebook is up to a hundred and six names. A mother you've never met stops you at the bakery: somebody remembered her birthday. She wants to know whose idea it was. You say it was your mother's.",
+        fr: "Le carnet en est à cent six noms. À la boulangerie, une mère que tu n'as jamais vue t'arrête : quelqu'un s'est souvenu de son anniversaire. Elle demande qui a eu l'idée. Tu réponds : ma mère.",
+    )),
+    (on: "lesson_fear", wait: 35, tone: Bad, effects: [Nerve(-4)], text: (
+        en: "At Sunday lunch every chair in the room has its back to a wall. It makes for an odd sort of circle. Nobody can pass the salt without getting up, and nobody gets up.",
+        fr: "Au déjeuner du dimanche, toutes les chaises ont le dos au mur. Ça fait un drôle de cercle. Personne ne peut passer le sel sans se lever, et personne ne se lève.",
+    )),
+    (on: "lesson_leave", wait: 35, tone: Good, effects: [Heart(3)], text: (
+        en: "The notebook comes in the mail, wrapped in brown paper. All of its pages are clean. Tucked in the back there's a photograph of a boat, a dog, and a thumb over half the lens.",
+        fr: "Le carnet arrive par la poste, dans du papier brun. Toutes les pages sont blanches. À la fin, on a glissé une photo : un bateau, un chien, et un pouce sur la moitié de l'objectif.",
+    )),
+    (on: "hale_friend", by: "hale", wait: 40, tone: Good, effects: [Heart(3)], text: (
+        en: "Margaret Hale has started saving you the crossword. She fills in the ones she knows, in ink, and leaves you the crimes. The box with your name on it holds the pigeons' bread.",
+        fr: "Margaret Hale te garde les mots croisés. Elle remplit ce qu'elle sait, au stylo, et te laisse les crimes. Le carton à ton nom sert à ranger le pain des pigeons.",
+    )),
+    (on: "grandchild_told", wait: 35, tone: Good, effects: [Heart(4)], text: (
+        en: "Your grandchild keeps one quarter from that roll in a matchbox, and won't spend it. \"It's from the story,\" goes the explanation. \"The one where you wish you hadn't.\"",
+        fr: "Du rouleau de pièces, il en reste une dans une boîte d'allumettes, et défense de la dépenser. « Elle vient de l'histoire, dit la petite voix. Celle que tu regrettes. »",
+    )),
+    (on: "confessed", wait: 40, effects: [Nerve(5)], text: (
+        en: "Forty blank tapes, on the shelf over your bed. One night you play one, right through, both sides. It hisses quietly, like someone who has heard it all and isn't going to say.",
+        fr: "Quarante cassettes vierges, sur l'étagère au-dessus de ton lit. Une nuit tu en écoutes une, les deux faces. Elle souffle tout bas, comme quelqu'un qui sait tout et ne dira rien.",
+    )),
+    (on: "left_out", wait: 40, effects: [Heart(-1)], text: (
+        en: "A student writes to ask who \"see Laundry Row\" was. She's read the whole index and it's the only entry that goes nowhere. You write back a kind letter about laundry.",
+        fr: "Une étudiante t'écrit : qui est cette entrée, « voir rue des Laveries » ? Elle a lu tout l'index, c'est la seule qui ne mène nulle part. Tu lui réponds une lettre très gentille, sur le linge.",
+    )),
+    (on: "showed_the_page", wait: 35, effects: [Heart(2)], text: (
+        en: "The old man with the bridge dies in the spring. Among his things there's a note for you: \"The second from the left. I remembered.\" He'd asked them to be sure you got it.",
+        fr: "Le vieil homme au pont meurt au printemps. Dans ses affaires, un mot pour toi : « Le deuxième à gauche. Ça m'est revenu. » Il avait bien insisté pour qu'on te le donne.",
+    )),
+    (on: "let_go", wait: 35, tone: Good, effects: [Health(3)], text: (
+        en: "In a whole year on the lake you've caught one fish, and apologized to it. The envelope comes monthly. You've stopped counting what's in it, and it took you some time to notice.",
+        fr: "En un an au bord du lac, tu as pris un poisson, et tu lui as demandé pardon. L'enveloppe arrive chaque mois. Tu ne recomptes plus. Tu as mis du temps à t'en apercevoir.",
+    )),
+    (on: "kept_grip", by: "soldier", wait: 35, tone: Bad, effects: [Heart(-3)], text: (
+        en: "Somebody has baked again. It's on your desk when you come in, iced, with nothing written on it at all. You look at it until lunch. You ask for it to be taken out by the window.",
+        fr: "Quelqu'un a encore fait un gâteau. Il est sur ton bureau, glacé, sans rien d'écrit dessus. Tu le regardes jusqu'à midi. Puis tu demandes qu'on le fasse sortir par la fenêtre.",
+    )),
+    (on: "robin_toast", by: "robin", wait: 35, tone: Good, effects: [Heart(4)], text: (
+        en: "The sheet of paper from your birthday turns up in Robin's coat, the speech that was never read. It's one line long: \"Say it so they'll know who walked me to school.\"",
+        fr: "La feuille de ton anniversaire refait surface dans le manteau de Robin, le discours jamais lu. Il tient en une ligne : « Dire qui m'accompagnait à l'école. »",
+    )),
+    (on: "junie_peace", by: "junie", wait: 35, tone: Good, effects: [Heart(3)], text: (
+        en: "Two sets of flowers on Marcus Odell's grave this year, laid without a word, one from each side of the tracks. On the way out Junie takes your arm, on account of the ice. There isn't any ice.",
+        fr: "Deux bouquets cette année sur la tombe de Marcus Odell, un de chaque côté des voies. En repartant, Junie te prend le bras, à cause du verglas. Il n'y a pas de verglas.",
+    )),
+    (on: "made_amends", wait: 35, tone: Good, effects: [Heart(4)], text: (
+        en: "The one who gave you tea moves away, and leaves you the cup. Of the six who slammed the door, two now nod to you on the street. You've stopped crossing it.",
+        fr: "La personne qui t'avait offert le thé déménage, et te laisse la tasse. Des six qui avaient claqué leur porte, deux te saluent dans la rue. Tu ne changes plus de trottoir.",
+    )),
+    (on: "paid_amends", wait: 35, effects: [Heart(1)], text: (
+        en: "You make the pound cake, in the end, from the recipe that came back with the money. It's a very good cake. You still can't tell if it was an insult. You have a second slice, to be sure.",
+        fr: "Tu finis par le faire, ce gâteau, avec la recette revenue en même temps que l'argent. Il est très bon. Tu ne sais toujours pas si c'était une insulte. Tu en reprends, pour vérifier.",
+    )),
+    (on: "memory_shared", wait: 35, effects: [Heart(3)], text: (
+        en: "A new label has appeared, low down, in crayon, on your own sleeve: MINE. You don't know who stuck it there. You find that you agree with it.",
+        fr: "Une nouvelle étiquette est apparue, au crayon de couleur, sur ta propre manche : À MOI. Tu ne sais plus qui l'a collée. Tu te rends compte que tu es d'accord.",
+    )),
+    (on: "notebooks", wait: 40, effects: [Heart(2)], text: (
+        en: "Someone reads to you from a notebook in the afternoons. It's a good story, about a stoop. \"Then what happened?\" you ask, every time, and every time they turn the page and tell you.",
+        fr: "L'après-midi, on te lit un cahier. C'est une belle histoire, avec un perron. « Et après ? » demandes-tu à chaque fois. Et à chaque fois on tourne la page, et on te raconte.",
+    )),
+    (on: "last_walk", wait: 30, tone: Good, effects: [Heart(4)], text: (
+        en: "The cushion stays on the stoop. Nobody sits on it, and nobody takes it in when it rains. People touch it on their way past, the way you'd check on a sleeping child.",
+        fr: "Le coussin est resté sur le perron. Personne ne s'y assoit, et personne ne le rentre quand il pleut. Les gens l'effleurent en passant, comme on vérifie qu'un enfant dort.",
+    )),
+    (on: "last_apology", wait: 30, tone: Good, effects: [Heart(4)], text: (
+        en: "It went all the way down the street and round the corner, the word you said at the window. Weeks later it comes back up, from somebody's grandmother, with a dish: \"We heard you.\"",
+        fr: "Le mot que tu as dit à la fenêtre a descendu toute la rue et tourné au coin. Des semaines après il remonte, avec un plat, porté par une grand-mère : « Le mot est bien arrivé. »",
+    )),
+    (on: "last_wave", wait: 30, effects: [Respect(4)], text: (
+        en: "A boy on the corner does your wave for his friends: one hand, palm in, half a second. He's got it exactly. He has no idea what it's for.",
+        fr: "Au coin, un garçon refait ton salut pour ses copains : une main, la paume vers soi, une demi-seconde. C'est exactement ça. Il ne sait pas du tout à quoi ça sert.",
+    )),
+    (on: "alvin_even", wait: 35, tone: Good, effects: [Cash(200)], text: (
+        en: "The hat arrives by messenger. Slick Alvin has left it to you, with $200 folded in the band and a note: \"You guessed. I always knew you guessed.\" You put the money on seven.",
+        fr: "Le chapeau arrive par coursier. Alvin le Lisse te le laisse, avec 200 $ pliés dans le ruban et un mot : « Tu avais deviné. Je l'ai toujours su. » Tu joues l'argent sur le sept.",
+    )),
+    (on: "asked_after_them", wait: 35, effects: [Heart(3)], text: (
+        en: "Petey's van stops outside, and his daughter hands you a list. Four of the eleven answered his letters. One wants a job. \"Dad says you'd walk him over,\" she says. You get your coat.",
+        fr: "La camionnette de Petey s'arrête, et sa fille te tend une liste. Sur les onze, quatre ont répondu à ses lettres. L'un cherche du travail. « Papa dit que tu l'accompagnerais. » Tu prends ton manteau.",
+    )),
+    (on: "the_part", wait: 35, effects: [Heart(2)], text: (
+        en: "There's a parking lot where your mother's building was. The part from the boiler holds your kitchen door open. On cold mornings, you'd swear, it's a little warmer than the floor.",
+        fr: "À la place de l'immeuble de ta mère, il y a un parking. La pièce de la chaudière tient la porte de ta cuisine. Les matins froids, tu jurerais qu'elle est un peu plus chaude que le sol.",
+    )),
+    (on: "last_supper_block", wait: 35, tone: Good, effects: [Heart(4)], text: (
+        en: "They've scattered to nine different streets, your mother's old neighbors. On the first cold Friday somebody books a hall, and everyone brings a chair. There are still two places set for nobody.",
+        fr: "Les anciens voisins de ta mère vivent dans neuf rues différentes. Le premier vendredi froid, quelqu'un loue une salle, et chacun apporte sa chaise. On met toujours deux couverts pour personne.",
+    )),
+    (on: "roof_talk", by: "robin", wait: 35, tone: Good, effects: [Heart(4)], text: (
+        en: "The two lawn chairs are still up on the roof. Robin says it's because neither of you can carry them down anymore. Neither of you has tried.",
+        fr: "Les deux chaises longues sont restées sur le toit. Robin dit que c'est parce que personne n'a plus la force de les descendre. Personne n'a essayé.",
+    )),
+    (on: "told_the_child", wait: 35, tone: Good, effects: [Heart(4)], text: (
+        en: "A postcard from your child, with a picture of somewhere clean. \"Somebody asked where I'm from. It took an hour. I missed my train.\" Then, squeezed in along the edge: \"They want to see the dryers.\"",
+        fr: "Une carte de ton enfant, avec la photo d'un endroit très propre. « On m'a demandé d'où je venais. Ça a pris une heure. J'ai raté mon train. » Et, serré dans la marge : « Ils veulent voir les sèche-linge. »",
+    )),
+    (on: "said_goodbye", wait: 35, tone: Good, effects: [Heart(3)], text: (
+        en: "You throw out your toothbrush, one morning, and buy a new one, and don't put it next to anything. It's an ordinary Tuesday. You only notice in the afternoon how light it was.",
+        fr: "Un matin tu jettes ta brosse à dents, tu en achètes une neuve, et tu ne la mets à côté de rien. C'est un mardi ordinaire. L'après-midi seulement, tu remarques comme il était léger.",
+    )),
+    // The heirs
+    (on: "name_taken", wait: 45, effects: [Respect(3)], text: (
+        en: "The chair has stopped creaking. You ask who oiled it. Nobody did. \"It does that,\" says the oldest man in the room, \"once it's used to somebody.\"",
+        fr: "Le fauteuil ne grince plus. Tu demandes qui l'a huilé. Personne. « Il fait ça, dit le plus vieux de la pièce, une fois qu'il s'est habitué à quelqu'un. »",
+    )),
+    (on: "steward_forgiven", wait: 50, tone: Good, effects: [Cash(600)], text: (
+        en: "An envelope appears on your desk every first Monday, with small bills in it and a line crossed off a list. This month's says: \"Shoes, brown, size six.\" There are eleven pairs to go.",
+        fr: "Chaque premier lundi, une enveloppe arrive sur ton bureau : des petits billets, et une ligne rayée d'une liste. Ce mois-ci : « Chaussures marron, taille 38. » Il reste onze paires.",
+    )),
+    (on: "steward_punished", wait: 50, tone: Bad, effects: [Heart(-2)], text: (
+        en: "You find a box at the back of the office cupboard: every school report you ever got, in order, signed on the line for parents. The one who signed them doesn't work here anymore.",
+        fr: "Au fond du placard du bureau, tu trouves un carton : tous tes bulletins, dans l'ordre, signés à la ligne des parents. La personne qui les a signés ne travaille plus ici.",
+    )),
+    (on: "steward_kept", wait: 55, tone: Good, effects: [Cash(500)], text: (
+        en: "The year is up. Your steward puts both books on the desk, and the keys on top, and a third book you'd never heard of. \"Good,\" comes the verdict, when you ask about it. \"You asked.\"",
+        fr: "L'année est finie. On pose sur ton bureau les deux livres, les clés, et un troisième livre dont personne ne t'avait parlé. Tu demandes ce que c'est. « Bien, te répond-on. Tu as demandé. »",
+    )),
+    (on: "counsel", wait: 40, tone: Good, effects: [Heat(-4)], text: (
+        en: "\"Looks like rain,\" you say, looking at a man's nice dry shoes, and you send everybody home. The police come at ten and find the lights off. It was the first thing you learned through that glass.",
+        fr: "« On dirait qu'il va pleuvoir », dis-tu en regardant les chaussures bien sèches d'un inconnu, et tu renvoies tout le monde. La police arrive à dix heures : tout est éteint. Ta première leçon, à travers la vitre.",
+    )),
+    (on: "eleven_well", wait: 45, tone: Good, effects: [Heart(4)], text: (
+        en: "A taxi stops for you in the rain, and the driver won't start the meter. \"You're the one who reads out the names,\" he says. He has ten others to thank you for.",
+        fr: "Sous la pluie un taxi s'arrête, et le chauffeur ne met pas le compteur. « C'est toi qui lis les noms », dit-il. Il te remercie pour les dix autres.",
+    )),
+    (on: "debts_paid", wait: 45, tone: Good, effects: [Respect(4)], text: (
+        en: "The pocket watch stops, one night, at ten past four. By noon three people have come to the door to say the old man died in his sleep, and that he told everyone what the name was worth.",
+        fr: "Une nuit, la montre du vieil homme s'arrête à quatre heures dix. À midi, trois personnes sont venues te dire qu'il est mort dans son sommeil, et qu'il avait dit à tous ce que valait le nom.",
+    )),
+    (on: "debts_refused", wait: 55, tone: Bad, effects: [Respect(-3)], text: (
+        en: "A shop you like stops giving you credit. So does the tailor. Nobody's rude about it. Somewhere three brothers are going door to door with a piece of paper folded eight times.",
+        fr: "Une boutique que tu aimes bien ne te fait plus crédit. Le tailleur non plus. Tout le monde reste poli. Quelque part, trois frères font du porte à porte avec un papier plié en huit.",
+    )),
+    (on: "crew_heard", by: "soldier", wait: 45, tone: Good, effects: [Respect(3)], text: (
+        en: "The man with the sick wife is home by six these days. He leaves you a jar of her soup with your name on the lid. The others have started bringing you things too: mostly ideas.",
+        fr: "L'homme dont la femme est malade rentre chez lui à six heures, maintenant. Il te laisse un bocal de sa soupe, ton nom sur le couvercle. Les autres t'apportent des choses aussi : surtout des idées.",
+    )),
+    (on: "crew_told", by: "soldier", wait: 45, tone: Good, effects: [Respect(3)], text: (
+        en: "There's a gap at the table where the empty chair was. One morning they've all moved up, without a word, and it's gone. Somebody has oiled your old bicycle and leaned it by the door.",
+        fr: "À table, il restait un trou là où était la chaise vide. Un matin tout le monde s'est décalé, sans un mot, et il n'y en a plus. Près de la porte, quelqu'un a posé ton vieux vélo, bien huilé.",
+    )),
+    (on: "two_photos", wait: 45, tone: Good, effects: [Standing(2)], text: (
+        en: "A third nail has gone up over the laundromat register, next to your two photographs. No picture yet. The woman who hammered it in says it's never too early to be ready.",
+        fr: "Au-dessus de la caisse, à côté des deux photos, il y a un troisième clou. Pas encore de cadre. La femme qui l'a planté dit qu'il n'est jamais trop tôt pour prévoir.",
+    )),
+    (on: "photo_down", wait: 45, effects: [Heart(-1)], text: (
+        en: "The clock over the register stops, and when you take it down the pale square is still there behind it. Somebody has written on the wall, small, in pencil: \"We remember what time it was.\"",
+        fr: "L'horloge de la laverie s'arrête. Quand tu la décroches, le carré pâle est toujours derrière. Quelqu'un y a écrit au crayon, tout petit : « On se souvient de l'heure qu'il était. »",
+    )),
+    (on: "own_way", wait: 45, tone: Good, effects: [Standing(4)], text: (
+        en: "The gym has a roof, and rain goes past it. There's a small brass plate by the door with your first name on it, only the first one. The children think you must be a saint, or a plumber.",
+        fr: "Le gymnase a un toit, et la pluie reste dehors. Près de la porte, une petite plaque avec ton prénom, rien que ton prénom. Les enfants pensent que tu fais des miracles, ou de la plomberie.",
+    )),
+    (on: "old_way", wait: 45, tone: Bad, effects: [Heat(5)], text: (
+        en: "The man in the good coat is on the front page, being helped into a car, smiling that warm dry smile. In the photo he's holding out his hand to somebody. They've cropped it. You know whose hand it is.",
+        fr: "L'homme au beau manteau est en première page, on le fait monter dans une voiture, il sourit. Sur la photo, il tend la main à quelqu'un. Ils ont coupé. Tu sais à qui est l'autre main.",
+    )),
+    (on: "knows_the_end", wait: 45, effects: [Heart(3)], text: (
+        en: "You catch yourself touching the laundromat window on your way past, like the others do. You don't remember when it started. The glass is worn smooth there, at about the height of a hand.",
+        fr: "Tu te surprends à toucher la vitre de la laverie en passant, comme les autres. Tu ne sais plus quand ça a commencé. À hauteur de main, le verre est tout lisse.",
+    )),
+    (on: "keeps_the_candle", wait: 45, tone: Good, effects: [Heart(3)], text: (
+        en: "You forget the candle, one night, and run back across the street in your socks. It's already lit. Beside it is a box of matches that isn't yours. There are more of you than you thought.",
+        fr: "Un soir tu oublies la bougie, et tu retraverses la rue en chaussettes. Elle est déjà allumée. À côté, une boîte d'allumettes qui n'est pas la tienne. Tu n'es donc pas la seule personne à veiller.",
+    )),
+    // Choices without a flag: the first years
+    (on: "s16_sneakers/1", by: "robin", wait: 55, tone: Good, effects: [Bond("robin",3)], text: (
+        en: "Robin's feet have caught up with the new sneakers, the ones you bought a size too big. They're falling apart. Robin won't let your mother throw them out.",
+        fr: "Les pieds de Robin ont rattrapé les baskets que tu avais prises une taille au-dessus. Elles partent en morceaux. Robin interdit à ta mère de les jeter.",
+    )),
+    (on: "s16_window/2", by: "grace", wait: 55, tone: Bad, effects: [Bond("grace",-3)], text: (
+        en: "A bottle breaks outside Kim's Grocery. Grace comes out with the broom, sees that it's you standing there, and starts sweeping without asking. She learned that the first time.",
+        fr: "Une bouteille se casse devant l'épicerie Kim. Grace sort avec le balai, voit que c'est toi, et commence sans rien demander. Elle a compris la première fois.",
+    )),
+    (on: "s16_dice/2", by: "pops", wait: 55, tone: Good, effects: [Bond("pops",3)], text: (
+        en: "You finally ask Pops what he said to Slick Alvin, those four words in the street. \"I know your mother,\" says Pops, and goes back to his crossword.",
+        fr: "Tu demandes enfin à Pops ce qu'il a dit à Alvin le Lisse, ces quatre mots dans la rue. « Je connais ta mère », répond Pops, et il retourne à ses mots croisés.",
+    )),
+    (on: "s16_dice/3", wait: 60, tone: Good, effects: [Cash(60)], text: (
+        en: "Slick Alvin has done well at the Rialto. He sends a kid over with a napkin, and in it, folded small, your share of a Friday. \"For the address,\" it says.",
+        fr: "Les affaires d'Alvin le Lisse marchent bien au Rialto. Il t'envoie un gosse avec une serviette, et dedans, pliée en quatre, ta part d'un vendredi. « Pour l'adresse », dit le mot.",
+    )),
+    (on: "s16_supper/2", by: "mom", lacks: ["robin_dead"], wait: 50, effects: [Bond("robin",2)], text: (
+        en: "Robin comes home with the best mark in the class, in fractions. \"You asked me to explain them, that Sunday,\" says Robin. Your mother says, \"I remember what else was asked.\"",
+        fr: "Robin rapporte la meilleure note de la classe, en fractions. « C'est toi qui m'as fait expliquer, ce dimanche-là. » Ta mère dit : « Je me souviens de l'autre question, aussi. »",
+    )),
+    (on: "ck_package/3", wait: 50, effects: [Respect(-1)], text: (
+        en: "Lonnie from the fourth floor has a leather jacket now. He jingles when he walks. He holds the door for you, with a nod, the way you'd hold it for somebody's cousin.",
+        fr: "Lonnie, du quatrième, a une veste en cuir, maintenant. Il tinte quand il marche. Il te tient la porte avec un signe de tête, comme pour le cousin de quelqu'un.",
+    )),
+    (on: "ck_package_bank/2", by: "pops", wait: 50, tone: Good, effects: [Bond("mom",3)], text: (
+        en: "Your mother brings Pops a pie, for no reason. He takes it with both hands. \"She asked what I'd asked you,\" he tells you later, \"and I told her what you said.\"",
+        fr: "Ta mère apporte une tarte à Pops, sans raison. Il la prend à deux mains. « Elle voulait savoir ce que je t'avais proposé, te dit-il plus tard. Je lui ai dit ta réponse. »",
+    )),
+    (on: "ck_jumped/2", by: "marcus", wait: 45, tone: Bad, effects: [Respect(-3)], text: (
+        en: "A Yards kid takes a soda out of your hand on Ninth Street, drinks it, and gives you back the bottle. He doesn't even run. Somebody told him he wouldn't need to.",
+        fr: "Sur la 9e rue, un gosse des Voies ferrées te prend ton soda, le boit, et te rend la bouteille. Il ne court même pas. On lui a dit que ce n'était pas la peine.",
+    )),
+    (on: "ck_county/1", by: "mom", wait: 40, effects: [Bond("mom",-2)], text: (
+        en: "A bill comes from County General for eleven stitches. Your mother has already paid it, two dollars at a time. She's kept the receipts in the drawer where you'd find them.",
+        fr: "Une facture arrive de l'hôpital pour onze points de suture. Ta mère l'a déjà payée, deux dollars à la fois. Elle a rangé les reçus là où tu les trouverais.",
+    )),
+    (on: "ck_county/2", by: "mom", wait: 45, effects: [Heat(-2)], text: (
+        en: "Your mother asks you to change a bulb over the stairs, and holds the ladder. \"Careful,\" she says. \"You know how you are with stairs.\" She doesn't smile at all.",
+        fr: "Ta mère te demande de changer l'ampoule de l'escalier, et tient l'échelle. « Attention, dit-elle. On sait comment ça finit, toi et les escaliers. » Elle ne sourit pas du tout.",
+    )),
+    (on: "ck_county_promise/0", by: "mom", wait: 45, tone: Good, effects: [Bond("mom",4)], text: (
+        en: "Now your mother gets off the No. 9 bus one stop early on purpose. You always see her in time to put the money away. You both call it luck.",
+        fr: "Maintenant ta mère descend exprès du bus 9 un arrêt plus tôt. Tu la vois toujours à temps pour ranger l'argent. Vous appelez ça de la chance.",
+    )),
+    (on: "ck_letter/1", by: "dutch", wait: 60, tone: Bad, effects: [Nerve(-2)], text: (
+        en: "A prison envelope comes, with your name in careful capitals. It's empty. Dutch Mahler wants you to know that he can write to you and say nothing, too.",
+        fr: "Une enveloppe de la prison arrive, ton nom en capitales bien droites. Elle est vide. Dutch Mahler veut que tu saches qu'il sait se taire, lui aussi.",
+    )),
+    (on: "ck_tip/2", by: "brody", wait: 45, tone: Bad, effects: [Heat(4)], text: (
+        en: "\"I hear it might rain Tuesday,\" says Brody to the kid beside you, and not to you. He buys one soda. He isn't in the business of telling you things twice.",
+        fr: "« Il paraît qu'il va pleuvoir mardi », dit Brody au gosse à côté de toi, et pas à toi. Il achète un seul soda. Il ne te prévient jamais deux fois.",
+    )),
+    (on: "ck_tip_visit/0", wait: 45, effects: [Heat(3)], text: (
+        en: "There's a drawing of you at the precinct, and it's pretty good. Whoever did it only ever saw you from behind, going over a fence. It's the best likeness of your jacket you've seen.",
+        fr: "Au commissariat, il y a un dessin de toi, plutôt réussi. Son auteur ne t'a vu que de dos, par-dessus une clôture. Ta veste est très ressemblante.",
+    )),
+    (on: "ck_tip_visit/1", by: "brody", wait: 50, effects: [Heat(-2)], text: (
+        en: "\"You stood still,\" says Brody, out of nowhere, months later. \"Hands on the wall, not a word. Most people cry, or they talk.\" He seems to have been thinking about it.",
+        fr: "« Tu n'as pas bougé, dit Brody sans prévenir, des mois après. Les mains au mur, pas un mot. Les gens pleurent, d'habitude, ou ils parlent. » On dirait qu'il y a réfléchi.",
+    )),
+    (on: "ck_party/1", wait: 52, effects: [Cash(80)], text: (
+        en: "A man you beat at the block party asks for his ninety back, a year later. It was his sound system money. You find you still remember the song that was playing.",
+        fr: "Un an après la fête de quartier, un homme te réclame les quatre-vingt-dix dollars que tu lui as gagnés aux dés. C'était pour sa sono. Tu te souviens encore de la chanson.",
+    )),
+    (on: "ck_party/2", by: "robin", wait: 52, tone: Bad, effects: [Heart(-2)], text: (
+        en: "The whole Row is laughing at something from the block party. You ask what. Robin starts to explain, gets halfway, and gives up kindly. \"You had to be there.\"",
+        fr: "Toute la rue rit d'un souvenir de la fête. Tu demandes lequel. Robin commence à raconter, s'arrête au milieu, et renonce gentiment. « Il fallait être là. »",
+    )),
+    (on: "ck_report/2", by: "robin", wait: 55, tone: Bad, effects: [Bond("robin",-4)], text: (
+        en: "Robin wins a day at the science museum, all expenses paid, in an essay contest. You ask what the essay was about. \"Museums,\" says Robin. \"What I think is in them.\"",
+        fr: "Robin gagne une journée au musée des sciences, grâce à une rédaction. Tu demandes quel était le sujet. « Les musées, dit Robin. Ce que j'imagine qu'il y a dedans. »",
+    )),
+    (on: "ck_fee/0", by: "kim", wait: 50, tone: Good, effects: [Bond("kim",4)], text: (
+        en: "Ten dollars, in the same envelope, every week, and this time there's a pear on top. Mr. Kim has not had a brick since. He tells people that he has a friend in glass.",
+        fr: "Dix dollars, la même enveloppe, chaque semaine, et cette fois une poire posée dessus. M. Kim n'a plus reçu une seule brique. Il dit aux gens qu'il a une relation dans le verre.",
+    )),
+    (on: "ck_fee_books/1", by: "grace", wait: 50, tone: Good, effects: [Bond("grace",4)], text: (
+        en: "You find your old school notebook at Kim's Grocery. Grace has kept it by the register. She has corrected it, too, all of it, long after the lessons were over.",
+        fr: "Tu retrouves ton vieux cahier à l'épicerie Kim. Grace l'a gardé près de la caisse. Et elle l'a corrigé, en entier, bien après la fin des leçons.",
+    )),
+    (on: "ck_fee_books/2", by: "grace", wait: 45, effects: [Cash(-11)], text: (
+        en: "The eleven dollars turn up missing again, and then again. Grace Kim slides a sharp pencil across the counter to you, says nothing, and charges you a dime for it.",
+        fr: "Il te manque encore onze dollars, et la semaine d'après aussi. Grace Kim pousse vers toi un crayon bien taillé, sans un mot, et te le facture dix cents.",
+    )),
+    (on: "ck_winter/2", by: "mom", wait: 52, tone: Bad, effects: [Heart(-2)], text: (
+        en: "First night of frost. On the fifth floor somebody new has moved in. Mrs. Abernathy's coat is still on the hook behind the door, they say, and did you know her?",
+        fr: "Première nuit de gel. Au cinquième, il y a de nouveaux voisins. Le manteau de Mme Abernathy est resté accroché derrière la porte, disent-ils. Et toi, tu la connaissais ?",
+    )),
+    (on: "y_plant/3", by: "marcus", wait: 52, tone: Bad, effects: [Respect(-2)], text: (
+        en: "The best-run corner in the Yards has a shift bell, a lunch break and a suggestion box. They're the plant's men. They stood at your stoop first, for most of a week.",
+        fr: "Aux Voies ferrées, le coin le mieux tenu a une cloche, une pause déjeuner et une boîte à idées. Ce sont les hommes de l'usine. Ils avaient d'abord attendu devant ton perron, presque une semaine.",
+    )),
+    (on: "y_haul/2", by: "lulu", wait: 50, effects: [Bond("lulu",-2)], text: (
+        en: "Lulu has gone to Miami for somebody else. She sends you an orange in a padded envelope. It's still warm from the sun, or from the postman. \"Your loss,\" says the label.",
+        fr: "Lulu est descendue à Miami pour quelqu'un d'autre. Elle t'envoie une orange dans une enveloppe. Elle est encore tiède, à cause du soleil ou du facteur. « Tant pis pour toi », dit l'étiquette.",
+    )),
+    (on: "y_suds/2", wait: 50, tone: Bad, effects: [Respect(-2)], text: (
+        en: "{power} own the Suds-n-Duds, and your own laundry goes round in it. The new change machine keeps one quarter in five. You do the sum while the shirts dry. You wish you hadn't.",
+        fr: "Le Suds-n-Duds est aux {power}, et ton propre linge y tourne. La nouvelle machine garde une pièce sur cinq. Tu fais le calcul pendant que tes chemises sèchent. Tu n'aurais pas dû.",
+    )),
+    (on: "y_unit/0", by: "pops", wait: 45, tone: Good, effects: [Heat(-4)], text: (
+        en: "The album they made of you, out of that gray sedan, gets shown to a judge: fourteen days, eighty photographs, dominoes in every one. He asks who was winning.",
+        fr: "L'album fait depuis la berline grise arrive devant un juge : quatorze jours, quatre-vingts photos, des dominos sur toutes. Il demande qui gagnait.",
+    )),
+    (on: "y_unit/2", wait: 45, effects: [Heat(-2)], text: (
+        en: "You see the photograph at last: your old corner, empty, on a nice clear day. The gang unit had it framed for the man who took it. A week's work, in very good light.",
+        fr: "Tu vois enfin la photo : ton ancien coin, vide, par très beau temps. La brigade l'a fait encadrer pour son auteur. Une semaine de travail, avec une lumière superbe.",
+    )),
+    (on: "y_ninety/2", by: "shaw", wait: 60, effects: [Nerve(2)], text: (
+        en: "An old man with taped glasses sits down at your counter, orders tea and studies you. \"Tier C,\" he says. \"You were the one who counted cracks. I made it two hundred and six.\"",
+        fr: "Un vieil homme aux lunettes scotchées s'assoit au comptoir, commande un thé et te regarde. « Quartier C, dit-il. Tu comptais les fissures. Moi, j'en ai trouvé deux cent six. »",
+    )),
+    (on: "y_ninety_letter/2", by: "shaw", wait: 60, effects: [Respect(-2)], text: (
+        en: "Somebody across the city suddenly knows which judge to talk to, and on which day. He got a letter from County, they say, in beautiful handwriting. You were the first one it was sent to.",
+        fr: "À l'autre bout de la ville, quelqu'un sait soudain à quel juge parler, et quel jour. Il a reçu une lettre de prison, paraît-il, d'une très belle écriture. Tu avais reçu la première.",
+    )),
+    (on: "reporter/1", wait: 55, tone: Bad, effects: [Heat(4)], text: (
+        en: "A crime story in the Daily Ledger has somebody in it with your height, your coat, and your way of leaning on a doorway. No name. The writer says she's never forgotten a rude person.",
+        fr: "Dans le Daily Ledger, un article décrit quelqu'un de ta taille, avec ton manteau et ta façon de t'appuyer aux portes. Pas de nom. L'autrice dit qu'elle n'oublie jamais les gens désagréables.",
+    )),
+    (on: "reporter/2", by: "reporter", wait: 60, text: (
+        en: "The young reporter tries you again, about somebody else this time. \"I know,\" she says, before you open your mouth. \"You never saw him, either.\" She buys you a coffee for it.",
+        fr: "La jeune journaliste retente sa chance, à propos de quelqu'un d'autre. « Je sais, dit-elle avant que tu ouvres la bouche. Lui non plus, tu ne l'as jamais vu. » Elle t'offre un café.",
+    )),
+    (on: "book/1", by: "pops", wait: 60, effects: [Bond("pops",2)], text: (
+        en: "There's a new board in the laundromat floor. Pops says it was rotten. He looks at the board, and then at you. \"You told me to forget it,\" he says. \"So I'm forgetting it.\"",
+        fr: "Il y a une planche neuve dans le sol de la laverie. Pops dit que l'ancienne était pourrie. Il regarde la planche, puis toi. « Tu m'as dit d'oublier, dit-il. Alors j'oublie. »",
+    )),
+    (on: "brody_raise/0", by: "brody", wait: 45, effects: [Heat(-3)], text: (
+        en: "Brody's wife has a new coat, and he makes a point of introducing you. \"This is the one I told you about,\" he says. She thanks you for the coat. Brody looks at his shoes.",
+        fr: "La femme de Brody a un manteau neuf, et il tient à te la présenter. « C'est la personne dont je t'ai parlé. » Elle te remercie pour le manteau. Brody regarde ses chaussures.",
+    )),
+    (on: "lulu_debt/0", by: "lulu", wait: 50, tone: Good, effects: [Bond("lulu",4)], text: (
+        en: "Lulu has three hundred dollars for you, in an oil can. You tell her to keep it. She nods, puts it back under the seat, and drives you home the long way, by the river.",
+        fr: "Lulu a trois cents dollars pour toi, dans un bidon d'huile. Tu lui dis de les garder. Elle hoche la tête, les remet sous le siège, et te ramène par le chemin le plus long, le long du fleuve.",
+    )),
+    (on: "lulu_debt/2", by: "lulu", wait: 50, effects: [Respect(3)], text: (
+        en: "A collector with a crooked nose sees the Cutlass at a light, sees who's in it, and waits for the next green. And the next one. Lulu waves at him with all ten fingers.",
+        fr: "Un encaisseur au nez tordu voit la Cutlass au feu, voit qui est dedans, et attend le vert suivant. Puis celui d'après. Lulu le salue, avec ses dix doigts.",
+    )),
+    (on: "block_party/0", wait: 52, tone: Good, effects: [Standing(3)], text: (
+        en: "First hot day of the year. A boy knocks at your door with a wrench as long as his arm. \"Mom says you're the one to ask about the hydrant,\" he says. There are thirty kids behind him.",
+        fr: "Premier jour de chaleur. Un garçon frappe à ta porte avec une clé aussi longue que son bras. « Maman dit que pour la bouche d'incendie, c'est toi. » Derrière lui, il y a trente gosses.",
+    )),
+    (on: "block_party/1", wait: 52, effects: [Standing(-1)], text: (
+        en: "The block has its party again this year. There's a table with everyone's names on paper cups. You find one with nothing written on it, turned upside down, at the end.",
+        fr: "La rue refait sa fête cette année. Sur une table, des gobelets avec le nom de chacun. Tout au bout, il y en a un retourné, sans rien d'écrit dessus.",
+    )),
+    (on: "pawn_ticket/0", wait: 50, effects: [Respect(2)], text: (
+        en: "You're still wearing the cheap watch from Dutch's cigar box. It loses four minutes a day. The old man at Gold Star sets it right for nothing, and looks at your pocket, not your wrist.",
+        fr: "Tu portes encore la montre de la boîte à cigares de Dutch. Elle perd quatre minutes par jour. Le vieux de Gold Star la remet à l'heure gratis, en regardant ta poche, pas ton poignet.",
+    )),
+    (on: "pawn_ticket/1", by: "soldier", wait: 50, tone: Bad, effects: [Nerve(-2)], text: (
+        en: "A captain from {power} is wearing a cheap watch, and wearing it like gold. \"From an old ticket,\" he says. \"You'd be amazed what was folded under it.\" You sold it for $150.",
+        fr: "Un capitaine des {power} porte une montre bon marché comme si elle était en or. « Un vieux ticket, dit-il. Tu n'imagines pas ce qu'il y avait plié dessous. » Tu l'avais vendu 150 $.",
+    )),
+    (on: "pawn_ticket/2", by: "deacon", wait: 50, effects: [Bond("deacon",-1)], text: (
+        en: "\"Eleven forty-seven,\" says Deacon, for no reason, over the accounts. It's the number of the ticket you burned. He's written it in the margin. He isn't a man who likes a gap.",
+        fr: "« Mille cent quarante-sept », dit Deacon sans raison, au milieu des comptes. C'est le numéro du ticket que tu as brûlé. Il l'a noté dans la marge. Il n'aime pas les blancs.",
+    )),
+    (on: "lulu_glovebox/0", by: "lulu", wait: 50, effects: [Nerve(-2)], text: (
+        en: "The Lincoln smells of cigars again. Lulu has aired it for a week and changed the seats. \"It's since you broke that seal,\" she says, and she drives with the windows down in January.",
+        fr: "La Lincoln sent de nouveau le cigare. Lulu l'a aérée une semaine, elle a changé les sièges. « C'est depuis que tu as brisé ce cachet. » Elle roule vitres ouvertes, en plein janvier.",
+    )),
+    (on: "lulu_glovebox/1", by: "lulu", wait: 50, tone: Bad, effects: [Cash(-100)], text: (
+        en: "The collector who bought the sealed envelope is in the paper, buying an island. Lulu reads it to you aloud, twice, and then asks you for a hundred dollars, on principle.",
+        fr: "Le collectionneur de l'enveloppe cachetée est dans le journal : il s'achète une île. Lulu te lit l'article deux fois à voix haute, puis te demande cent dollars, par principe.",
+    )),
+    (on: "hale_visit/0", by: "hale", wait: 60, effects: [Heat(3)], text: (
+        en: "Margaret Hale's card has been under that coffee cup so long that it's left a ring. You turn it over. She'd written on the back, before she ever asked you: \"I know you have it.\"",
+        fr: "La carte de Margaret Hale est restée si longtemps sous la tasse qu'elle a gardé un rond de café. Tu la retournes. Au dos, elle avait écrit d'avance : « Je sais que tu l'as. »",
+    )),
+    (on: "kim_scared/0", by: "kim", wait: 45, tone: Good, effects: [Bond("kim",3)], text: (
+        en: "Mr. Kim has painted over his OPEN sign. It now says STILL OPEN. Customers use his side of the street again, and a few of them, not many, nod to you through the new glass.",
+        fr: "M. Kim a repeint sa pancarte OUVERT. Elle dit maintenant TOUJOURS OUVERT. Les clients reviennent sur son trottoir, et quelques-uns, pas beaucoup, te saluent à travers la vitre neuve.",
+    )),
+    (on: "goldstar_book/0", wait: 50, effects: [Heat(3)], text: (
+        en: "A patrolman comes in to buy batteries, turns white, and pays you triple. You look him up in the pawnbroker's book that night. Page nine: a trumpet, his mother's ring, $300.",
+        fr: "Un agent entre acheter des piles, devient tout blanc, et te paie le triple. Le soir, tu cherches son nom dans le livre du prêteur. Page neuf : une trompette, la bague de sa mère, 300 $.",
+    )),
+    (on: "goldstar_book/1", by: "soldier", wait: 50, effects: [Heat(-3)], text: (
+        en: "\"You sent back a book, once,\" says a soldier from {power}. \"Did you read it first?\" You tell him no. He looks at you with real pity, and lets your truck go by.",
+        fr: "« Un jour, tu nous as rendu un livre, dit un soldat des {power}. Tu l'avais lu, avant ? » Tu réponds non. Il te regarde avec une vraie pitié, et laisse passer ton camion.",
+    )),
+    (on: "goldstar_book/2", wait: 50, tone: Good, effects: [Standing(3)], text: (
+        en: "Strangers have been leaving things at the pawnshop door: a pie, a bottle, somebody's good umbrella. The old man never told anyone whose debts were in the book you burned. They found out.",
+        fr: "Des inconnus déposent des choses devant la boutique du prêteur : une tarte, une bouteille, un bon parapluie. Il n'a jamais dit quelles dettes contenait le livre que tu as brûlé. Ils ont fini par le savoir.",
+    )),
+    (on: "dock_truck/0", wait: 45, effects: [Standing(2)], text: (
+        en: "A patrolman is invited in to watch the game on Laundry Row. Then next door. Then across the hall. By the fourth identical television he has stopped writing, and he sits down for the ninth inning.",
+        fr: "Un agent est invité à voir le match dans la rue des Laveries. Puis à côté. Puis en face. Au quatrième téléviseur identique, il cesse d'écrire et s'assoit pour la fin de la partie.",
+    )),
+    (on: "dock_truck/1", wait: 45, tone: Good, effects: [Heat(-4)], text: (
+        en: "The driver from dock 9 stops his truck to shake your hand. There were two detectives in the back, that Thursday, behind the televisions, he says. One of them had brought sandwiches.",
+        fr: "Le chauffeur du quai 9 arrête son camion pour te serrer la main. Ce jeudi-là, il y avait deux inspecteurs au fond, derrière les téléviseurs. L'un d'eux avait apporté des sandwichs.",
+    )),
+    (on: "bo_line/1", by: "earl", wait: 52, effects: [Heart(-1)], text: (
+        en: "It's raining, and the Number 9 stops for you where there isn't a stop. Earl's friend at the wheel won't take your fare. \"He kept that second uniform,\" he says. \"It's your size.\"",
+        fr: "Il pleut, et le bus 9 s'arrête pour toi là où il n'y a pas d'arrêt. Le collègue d'Earl refuse ton argent. « Il a gardé le deuxième uniforme, dit-il. C'est ta taille. »",
+    )),
+    // Choices without a flag: the city years
+    (on: "bo_board/1", wait: 45, tone: Good, effects: [Heat(-3)], text: (
+        en: "You reach for something you're sure you wrote down once, and there's only the smell of the oil drum. It's safe now. It's so safe that nobody will ever know it, including you.",
+        fr: "Tu cherches une chose que tu avais notée, tu en jurerais, et il ne reste que l'odeur du bidon. C'est à l'abri. Tellement à l'abri que personne ne le saura plus jamais, même pas toi.",
+    )),
+    (on: "bo_board/2", wait: 50, effects: [Heart(2)], text: (
+        en: "A girl in the lobby of your lawyer's building smiles at you, all of a sudden, with perfectly straight teeth. Her father picks up his bucket and takes her by the hand.",
+        fr: "Dans le hall de ton avocat, une petite fille te sourit d'un coup, avec des dents parfaitement droites. Son père ramasse son seau et la prend par la main.",
+    )),
+    (on: "bo_board_iris/1", by: "reporter", wait: 45, tone: Good, effects: [Bond("reporter",3)], text: (
+        en: "The landlord with the insurance has been arrested at his bank. Iris Calder sends you an aspirin in an envelope, taped to the front page. \"Careful people,\" says the card.",
+        fr: "Le propriétaire à l'assurance est arrêté dans sa banque. Iris Calder t'envoie une aspirine dans une enveloppe, scotchée à la une. « Aux gens prudents », dit la carte.",
+    )),
+    (on: "bo_static/0", wait: 45, effects: [Heat(-3)], text: (
+        en: "The phone company takes out the booth on Ninth Street, the one that saw both ends of the block. You stand there with a pocketful of dimes, as if somebody had sold your house.",
+        fr: "On démonte la cabine de la 9e rue, celle d'où l'on voyait les deux bouts de la rue. Tu restes devant avec tes pièces plein la poche, comme si on avait vendu ta maison.",
+    )),
+    (on: "bo_static_deacon/1", by: "deacon", wait: 45, effects: [Bond("deacon",-3)], text: (
+        en: "The two people who share the telephone aren't speaking to each other. Each of them tells you so, on paper. Deacon has filed both notes together. He hasn't said a word, and he's very cheerful.",
+        fr: "Les deux personnes qui se partagent le téléphone ne se parlent plus. Chacune te l'écrit. Deacon a classé les deux mots ensemble. Il n'a rien dit, et il est de très bonne humeur.",
+    )),
+    (on: "bo_subpoenas/1", wait: 45, tone: Good, effects: [Heart(3)], text: (
+        en: "Your barber turns down your money. \"I looked that lady in the eye,\" he says, snipping, \"and I told her the truth. You've got a cowlick.\" It's the best haircut you've ever had.",
+        fr: "Ton coiffeur refuse ton argent. « J'ai regardé cette dame dans les yeux, dit-il en coupant, et je lui ai dit la vérité. Tu as un épi. » C'est la meilleure coupe de ta vie.",
+    )),
+    (on: "bo_marsh/2", by: "marsh", wait: 45, effects: [Cash(-300)], text: (
+        en: "The city finds a twelfth violation in your boiler room: too clean. Councilman Marsh sends his regards, along with half a sandwich, wrapped. It's from the lunch that you paid for.",
+        fr: "La ville trouve une douzième infraction dans ta chaufferie : trop propre. Le conseiller Marsh t'envoie ses amitiés et un demi-sandwich emballé. Il vient du déjeuner que tu avais payé.",
+    )),
+    (on: "bo_nephew/2", by: "grace", wait: 45, tone: Bad, effects: [Heart(-4)], text: (
+        en: "Two mothers buy milk at the same hour every Friday now, Mr. Kim's sister and the seller's. They don't talk. One Friday they carry each other's bags. Neither of them looks at your window.",
+        fr: "Deux mères achètent leur lait à la même heure, chaque vendredi : la sœur de M. Kim, et la mère du vendeur. Elles ne se parlent pas. Un vendredi, elles portent leurs sacs ensemble. Aucune ne regarde ta fenêtre.",
+    )),
+    (on: "bo_nephew_debt/2", by: "grace", wait: 45, tone: Bad, effects: [Bond("grace",-4)], text: (
+        en: "Grace has had the lock taken off the back room at the grocery. \"It doesn't need one,\" she says. There's a radio in there, the aunt's radio. It came back. He hasn't.",
+        fr: "Grace a fait enlever la serrure de l'arrière-boutique. « Plus besoin », dit-elle. Il y a un poste de radio à l'intérieur, celui de la tante. Il est revenu, lui.",
+    )),
+    (on: "bo_cradle/2", by: "mom", wait: 55, effects: [Heart(-3)], text: (
+        en: "The scale is back in the counting room, and your mother dusts round it. She has knitted something small, in yellow, and put it in no drawer in particular. Nobody asks who it's for.",
+        fr: "La balance est revenue dans la salle des comptes, et ta mère fait la poussière autour. Elle a tricoté quelque chose de tout petit, en jaune. Personne ne demande pour qui.",
+    )),
+    (on: "bo_popslast_robin/2", by: "robin", wait: 50, tone: Bad, effects: [Bond("robin",-3)], text: (
+        en: "A letter from Robin, polite as a dentist's. It thanks you for the rum. In the last line the pen has stopped, long enough to leave a blot, and then gone on about the weather.",
+        fr: "Une lettre de Robin, polie comme celle d'un dentiste. Elle te remercie pour le rhum. À la dernière ligne, le stylo s'est arrêté, assez pour faire une tache, puis il reprend sur la météo.",
+    )),
+    (on: "bo_popslast_page/0", by: "shaw", wait: 50, effects: [Nerve(-2)], text: (
+        en: "You're sitting, so Shaw turns the photograph over at last. Six men at a table and a chair tipped forward. \"That one's not empty,\" he says. \"He'd just gone to answer the door.\"",
+        fr: "Cette fois tu as pris une chaise, alors Shaw retourne enfin la photo. Six hommes à table, une chaise penchée. « Elle n'est pas vide, celle-là, dit-il. Il était allé ouvrir la porte. »",
+    )),
+    (on: "bo_popslast_page/1", wait: 50, effects: [Heart(2)], text: (
+        en: "You've had the bread bag framed, the one with Pops' floor plan on it. Visitors take it for art. In the right light you can read what he crossed out, under \"Sorry it's you\": \"Glad.\"",
+        fr: "Tu as fait encadrer le sac à pain avec le plan de Pops. Les visiteurs croient que c'est de l'art. Sous une bonne lampe, sous « Désolé que ce soit toi », on lit le mot barré : « Heureux ».",
+    )),
+    (on: "bo_popslast_page/2", by: "shaw", wait: 50, effects: [Cash(300)], text: (
+        en: "Another envelope of soft old bills, \"for the second night.\" Shaw never stayed a second night. You move the flour bins and find a board that's cleaner than the others, and nothing at all under it.",
+        fr: "Encore une enveloppe de vieux billets, « pour la deuxième nuit ». Shaw n'est jamais resté une deuxième nuit. Tu pousses les bacs à farine : une planche plus propre que les autres, et rien dessous.",
+    )),
+    (on: "bo_rain/1", wait: 50, tone: Good, effects: [Heart(3)], text: (
+        en: "A deck of cards falls out of a winter coat. It's the one from the cabin, with six aces in it. Everybody at the table claims two of them. You deal, and nobody goes anywhere until morning.",
+        fr: "Un jeu de cartes tombe d'un manteau d'hiver. C'est celui du chalet, avec ses six as. Chacun en revendique deux. Tu distribues, et personne ne va nulle part avant le matin.",
+    )),
+    (on: "bo_storm/1", wait: 48, effects: [Heart(-3)], text: (
+        en: "It snows again, only an inch. On the ninth floor somebody lights a candle, early, and puts it in the window that looks down on the corner you took. It's there the next night too.",
+        fr: "Il neige encore, à peine deux centimètres. Au neuvième, quelqu'un allume une bougie et la pose à la fenêtre qui donne sur le coin que tu as pris. Elle y est encore le lendemain.",
+    )),
+    (on: "bo_storm/2", wait: 48, tone: Bad, effects: [Heart(-4)], text: (
+        en: "There's an apartment to let in number twelve, one room, good radiator. The card in the window has been there since the blizzard. You sleep badly on the nights when it snows.",
+        fr: "Il y a un logement à louer au numéro douze : une pièce, bon radiateur. L'annonce est là depuis la tempête. Les nuits où il neige, tu dors mal.",
+    )),
+    (on: "bo_thanks/0", by: "mom", wait: 52, tone: Good, effects: [Bond("mom",4)], text: (
+        en: "Thanksgiving again, and one place too many. You sit down at the other plate, this time, the one with the gravy already on it. Your mother passes the potatoes, and her hand isn't quite steady.",
+        fr: "Encore Thanksgiving, et un couvert de trop. Cette fois, tu t'assois devant l'autre assiette, celle où la sauce est déjà versée. Ta mère te passe les pommes de terre. Sa main tremble un peu.",
+    )),
+    (on: "bo_thanks/1", by: "robin", wait: 52, tone: Good, effects: [Heart(3)], text: (
+        en: "\"How was the turkey?\" Robin asks on the telephone, in the middle of March, and that's all it takes. You laugh till somebody bangs on the wall. It wasn't even a funny turkey.",
+        fr: "« Et la dinde ? » demande Robin au téléphone, en plein mois de mars, et ça suffit. Tu ris jusqu'à ce qu'on tape au mur. Elle n'avait pourtant rien de drôle, cette dinde.",
+    )),
+    (on: "bo_thanks/2", by: "mom", wait: 52, tone: Bad, effects: [Bond("mom",-3)], text: (
+        en: "The hallway phone rings in the middle of dinner. Your mother has your plate covered in foil before you've even turned your head. She's got very quick at it.",
+        fr: "Le téléphone du couloir sonne en plein dîner. Ta mère a couvert ton assiette de papier alu avant que tu tournes la tête. À force, elle va très vite.",
+    )),
+    (on: "bo_pension/2", by: "earl", wait: 45, tone: Good, effects: [Standing(3)], text: (
+        en: "Earl is asked to a dinner downtown and given a plaque. He's made Hale spell your name right on the thank-you list. She did. She underlined it, too, out of habit.",
+        fr: "On invite Earl à un dîner en ville et on lui remet une plaque. Il a exigé que Hale écrive bien ton nom sur la liste des remerciements. Elle l'a fait. Elle l'a même souligné, par habitude.",
+    )),
+    (on: "in_letters/0", wait: 45, tone: Good, effects: [Heart(4)], text: (
+        en: "The pigeon you drew in prison has been on somebody's refrigerator, all this while, held up by a magnet shaped like a pear. Somebody has given it a second good foot.",
+        fr: "Le pigeon que tu as dessiné en prison est resté tout ce temps sur un réfrigérateur, sous un aimant en forme de poire. Quelqu'un lui a dessiné une deuxième patte en bon état.",
+    )),
+    (on: "in_letters/1", wait: 45, effects: [Heart(-3)], text: (
+        en: "You find a box of colored pencils in a drawer at home, hardly used, sharpened at both ends. Nobody will say whose. You asked for the list, back then, and got it.",
+        fr: "Dans un tiroir, tu trouves une boîte de crayons de couleur, presque neufs, taillés des deux bouts. Personne ne dit à qui ils sont. À l'époque tu avais répondu à la liste. Rien qu'à la liste.",
+    )),
+    (on: "in_yard/0", wait: 50, tone: Good, effects: [Heart(4)], text: (
+        en: "Every Sunday at ten the phone rings, and a young voice reads you the baseball scores, very seriously, right through to the attendance. Your tongue goes to the place where the tooth was.",
+        fr: "Chaque dimanche à dix heures, le téléphone sonne, et une jeune voix te lit les résultats de baseball, très sérieusement, jusqu'au nombre de spectateurs. Ta langue cherche la dent qui manque.",
+    )),
+    (on: "in_yard/2", wait: 50, tone: Bad, effects: [Heart(-4)], text: (
+        en: "A clear blue day, not a cloud. Everyone on the Row says how lovely. You keep your eyes down at about the height of a fence, and get indoors as soon as you can.",
+        fr: "Un grand ciel bleu, pas un nuage. Toute la rue trouve ça magnifique. Toi, tu gardes les yeux baissés, à peu près à hauteur de clôture, et tu rentres dès que tu peux.",
+    )),
+    (on: "in_parole/0", wait: 45, effects: [Nerve(3)], text: (
+        en: "The woman from the parole board gets on your bus. She doesn't look away. \"I voted for you, that day,\" she says at her stop. \"The other two had to go and lie down.\"",
+        fr: "La femme de la commission monte dans ton bus. Elle ne détourne pas les yeux. « Ce jour-là, j'ai voté pour toi, dit-elle à son arrêt. Les deux autres ont eu besoin d'aller s'allonger. »",
+    )),
+    (on: "in_parole/1", wait: 45, effects: [Heart(-1)], text: (
+        en: "Someone shows you your file, for a favor. You turn to the page and find the word she wrote and underlined, that morning: \"Rehearsed.\" Under it, smaller: \"So was I.\"",
+        fr: "Contre un service, on te montre ton dossier. Tu trouves la page, et le mot qu'elle avait souligné ce matin-là : « Répété. » Et dessous, en plus petit : « Moi aussi. »",
+    )),
+    // Choices without a flag: the kingpin years
+    (on: "kp_lastpage_iris/2", by: "reporter", wait: 45, effects: [Heart(-2)], text: (
+        en: "Iris Calder's book is on a table outside a shop, half price. She's written in that copy, for whoever picks it up: \"Everything in here is accurate.\" You buy it. You put it back.",
+        fr: "Le livre d'Iris Calder est soldé sur une table, devant une librairie. Dans cet exemplaire, elle a écrit pour qui l'ouvrira : « Tout est exact. » Tu l'achètes. Puis tu le reposes.",
+    )),
+    (on: "kp_trial_gus/2", by: "tommy", wait: 45, tone: Bad, effects: [Heart(-4)], text: (
+        en: "A card comes at New Year from Tommy Vance, in his big slow letters. \"I said it. I hope you slept.\" There's a space where he tried to think of something else to put.",
+        fr: "Pour le nouvel an, une carte de Tommy Vance, avec ses grosses lettres lentes. « Je l'ai dit. J'espère que tu dors. » Il y a un blanc, là où il a cherché quoi ajouter.",
+    )),
+    (on: "kp_trial_lulu/1", by: "lulu", wait: 45, tone: Good, effects: [Heart(3)], text: (
+        en: "A road map arrives, no letter with it. One road is drawn over in red, a small one, the one she left out in court. At the end of it there's an X, and \"Good fishing.\"",
+        fr: "Une carte routière arrive, sans lettre. Une seule route est repassée en rouge, une petite, celle qu'elle n'a pas dite au tribunal. Au bout, une croix, et « Bonne pêche ».",
+    )),
+    (on: "kp_trial_lulu/2", by: "lulu", wait: 45, tone: Bad, effects: [Bond("lulu",-4)], text: (
+        en: "A dollar bill comes in the mail, folded very small. There's no name on it and no address. It's the one you left on the table at the courthouse, for the coffee.",
+        fr: "Un billet d'un dollar arrive par la poste, plié tout petit. Pas de nom, pas d'adresse. C'est celui que tu avais laissé sur la table du tribunal, pour le café.",
+    )),
+    (on: "kp_clinic/2", wait: 45, effects: [Standing(-1)], text: (
+        en: "The clinic writes again: \"Dear Neighbor.\" You're in line at the bank behind Delia Moss, who has holes in her nurse's shoes. She thanks you by name. She has learned all one hundred.",
+        fr: "Le dispensaire réécrit : « Cher voisin, chère voisine ». À la banque, tu es derrière Delia Moss, ses chaussures d'infirmière sont trouées. Elle te remercie par ton nom. Elle a appris les cent.",
+    )),
+    (on: "kp_clinic/3", wait: 45, tone: Bad, effects: [Heart(-4)], text: (
+        en: "Someone has stuck four little photographs over the register at your café: a nurse, asleep, sitting up. You ask who did it. \"We all did,\" says the girl, and gives you your change.",
+        fr: "Quelqu'un a collé quatre petites photos au-dessus de la caisse du café : une infirmière qui dort assise. Tu demandes qui a fait ça. « Tout le monde », dit la serveuse, et elle te rend ta monnaie.",
+    )),
+    (on: "kp_marsh_vote/2", by: "marsh", wait: 45, effects: [Standing(2)], text: (
+        en: "The trains still go through the Yards at five past six. Edwin Marsh has moved to a district with a lake. He writes that he can't sleep there. \"It's the quiet,\" he complains. \"You did this.\"",
+        fr: "Les trains traversent toujours les Voies ferrées à six heures cinq. Edwin Marsh a déménagé près d'un lac. Il t'écrit qu'il n'y dort pas. « C'est le silence, se plaint-il. C'est ta faute. »",
+    )),
+    (on: "kp_laundry/1", wait: 45, effects: [Nerve(-2)], text: (
+        en: "Your accountant has made the chart again. The pencil line, the light one, has gone up. He's rubbed it out and redrawn it so often that there's a hole in the paper, and he shows you through it.",
+        fr: "Ton comptable a refait son graphique. La ligne au crayon, la pâle, a monté. À force de la gommer et de la retracer, il a troué la feuille. Il te regarde par le trou.",
+    )),
+    (on: "kp_september/1", wait: 48, tone: Bad, effects: [Heart(-4)], text: (
+        en: "It's September again. They read out the names on the radio, all of them, and the Row comes out on its steps. You go through the books for that quarter, and close them, and stay indoors.",
+        fr: "C'est de nouveau septembre. À la radio, on lit les noms, tous, et la rue sort sur ses perrons. Tu rouvres les comptes de ce trimestre-là, tu les refermes, et tu restes chez toi.",
+    )),
+    (on: "kp_condos/2", wait: 48, tone: Bad, effects: [Standing(-3)], text: (
+        en: "Mrs. Ortiz's grandson is loading a truck. It isn't the lofts, he explains, those are nine blocks away. It's only the rent. He's very nice about it. He leaves you the stepladder.",
+        fr: "Le petit-fils de Mme Ortiz charge un camion. Ce ne sont pas les lofts, explique-t-il, ils sont à neuf rues d'ici. C'est juste le loyer. Il est très gentil. Il te laisse l'escabeau.",
+    )),
+    // Choices without a flag: old age
+    (on: "lc_block/0", wait: 35, tone: Good, effects: [Heart(3)], text: (
+        en: "The old man from the café window has your name right, and uses it. He'd been on that corner in '81, he says. On Thursdays there are two cups on the table by the glass, both of them misspelled.",
+        fr: "Le vieil homme du café connaît ton vrai nom, et il s'en sert. En 81, il était au coin, dit-il. Le jeudi, il y a deux gobelets sur la table près de la vitre, deux noms mal écrits.",
+    )),
+    (on: "lc_block/1", wait: 35, effects: [Heart(2)], text: (
+        en: "The café is having its basement cleared. The girl from the register has stopped you in the street: there was one they couldn't get up the stairs. Did you want number four? You did.",
+        fr: "Le café vide sa cave. La fille de la caisse t'arrête dans la rue : il y en a un qu'on n'a pas pu monter. Est-ce que tu veux le numéro quatre ? Oui. Bien sûr que oui.",
+    )),
+    (on: "lc_tour/0", wait: 35, effects: [Cash(2)], text: (
+        en: "A postcard comes from Osaka, sent to \"The Leek, Laundry Row.\" It found you in nine days. There's a photograph in it, and in the photograph you look, to your surprise, quite happy.",
+        fr: "Une carte arrive d'Osaka, adressée à « La personne au poireau, rue des Laveries ». Elle a mis neuf jours à te trouver. Dedans, une photo. Et sur la photo, à ta grande surprise, tu as l'air bien.",
+    )),
+    (on: "lc_tour/1", wait: 35, tone: Good, effects: [Heart(4)], text: (
+        en: "Somebody has left the fedora on a peg at the depot, and the red bus stops for a full minute now. The guide says one name, and one age. The tourists take their own hats off. Nobody told them to.",
+        fr: "Le guide a laissé son feutre au dépôt, et le bus rouge s'arrête maintenant une minute entière. Il dit un nom, et un âge. Les touristes ôtent leur chapeau. Personne ne le leur a demandé.",
+    )),
+    (on: "lc_tour/2", wait: 35, effects: [Cash(300)], text: (
+        en: "You see your hat on a man in the park, on a dog, and on the mayor. A very old lady stops you to say it isn't the real one. She was there. The real one, she says, was brown.",
+        fr: "Tu vois ton chapeau sur un homme au parc, sur un chien, et sur le maire. Une très vieille dame t'arrête : ce n'est pas le vrai. Elle y était. Le vrai, dit-elle, était marron.",
+    )),
+    (on: "lc_raincoat/1", wait: 40, tone: Bad, effects: [Heart(-4)], text: (
+        en: "A postcard from Florida: an orange, a pier. Hal Brody's daughter is down there with his photograph, asking at the bars. \"People are so kind,\" she writes. \"Somebody thinks he saw him.\"",
+        fr: "Une carte de Floride : une orange, une jetée. La fille de Hal Brody est là-bas avec sa photo, elle fait le tour des bars. « Les gens sont si gentils, écrit-elle. Quelqu'un croit l'avoir vu. »",
+    )),
+    (on: "lc_raincoat/2", wait: 40, tone: Bad, effects: [Heart(-3)], text: (
+        en: "The card is still on the table, square to the edge. PROMISED. Your own old telephone number, in Hal Brody's capitals. You dial it one night. It rings somewhere, for quite a while.",
+        fr: "La carte est toujours sur la table, bien droite. PROMIS. Ton ancien numéro, en majuscules, de la main de Hal Brody. Une nuit tu le composes. Ça sonne quelque part, assez longtemps.",
+    )),
+    (on: "lc_doctor/0", wait: 35, tone: Good, effects: [Health(3)], text: (
+        en: "The cardiologist turns the screen round again: the small gray fist, right on the beat. \"You did this,\" she says. You did it by going to bed. The fish with the face sends its regards.",
+        fr: "La cardiologue tourne encore son écran : le petit poing gris, pile en mesure. « C'est grâce à toi », dit-elle. Grâce à toi, au lit à dix heures. Et au poisson qui avait encore sa tête.",
+    )),
+    (on: "lc_doctor/1", wait: 35, tone: Good, effects: [Health(3)], text: (
+        en: "The seam aches when it's going to snow. You've been right eleven times. The Row has begun asking you, and not the radio, and there's always somebody out with a shovel before the first flake.",
+        fr: "La cicatrice te lance quand il va neiger. Onze fois sur onze, tu as vu juste. Toute la rue te consulte, au lieu de la radio, et quelqu'un sort toujours la pelle avant le premier flocon.",
+    )),
+    (on: "lc_doctor/2", wait: 35, tone: Bad, effects: [Health(-4)], text: (
+        en: "The valet from the hospital parking lot nods to you, out of uniform, at a funeral. He's kept the end of the cigar. \"I never saw anybody enjoy one like that,\" he says. You take the stairs slowly.",
+        fr: "Le voiturier de l'hôpital te salue à un enterrement, sans son uniforme. Il a gardé le bout du cigare. « Je n'ai jamais vu quelqu'un en profiter autant. » Tu montes les marches lentement.",
+    )),
+    (on: "lc_hale/1", by: "hale", wait: 38, tone: Good, effects: [Heart(3)], text: (
+        en: "It's a better day. Margaret Hale tells you so before you've sat down. \"Yes,\" she says. \"It was.\" It takes you a minute to remember the question, and then you both look for the pigeons.",
+        fr: "C'est un meilleur jour. Margaret Hale te le dit avant même que tu t'assoies. « Oui, dit-elle. Ça valait la peine. » Il te faut une minute pour retrouver la question. Puis vous cherchez les pigeons.",
+    )),
+    (on: "lc_hale/2", by: "hale", wait: 40, effects: [Heart(2)], text: (
+        en: "A box is delivered with your name on it, in Margaret Hale's hand. It's the case she never finished. Everything's been taken out, except two paper cups, one inside the other.",
+        fr: "On te livre un carton à ton nom, de la main de Margaret Hale. C'est l'affaire qu'elle n'a jamais finie. Tout a été enlevé, sauf deux gobelets en carton, l'un dans l'autre.",
+    )),
+    (on: "lc_grandchild/1", wait: 35, tone: Good, effects: [Heart(3)], text: (
+        en: "Your grandchild has asked for the map, the one from show and tell, and has hung it over the bed. The crosses are in it still. Beside them, in felt pen, somebody has begun adding ice-cream shops.",
+        fr: "La carte montrée à l'école est maintenant accrochée au-dessus d'un petit lit. Les croix y sont toujours. À côté, au feutre, quelqu'un a commencé à ajouter les marchands de glaces.",
+    )),
+    (on: "lc_grandchild/2", wait: 35, effects: [Heart(-2)], text: (
+        en: "Another drawing comes: the fireman, the lady with the map, and the one in the very big coat. This time the coat has a face, with a question mark on it. \"Are you better yet?\"",
+        fr: "Un autre dessin arrive : le pompier, la dame à la carte, et la personne au très grand manteau. Cette fois, elle a un visage, avec un point d'interrogation. « Ça va mieux ? »",
+    )),
+    (on: "lc_robin/2", by: "robin", wait: 35, effects: [Heart(-1)], text: (
+        en: "The folded paper is still where you put it, under the good plates. Robin asks if you ever read it. \"No.\" Robin nods. \"I'd rather say it, anyway,\" says Robin, and then the kettle boils.",
+        fr: "Le papier plié est toujours sous les belles assiettes. Robin demande si tu l'as lu. « Non. » Robin hoche la tête. « Je préfère te le dire, de toute façon. » Et puis la bouilloire siffle.",
+    )),
+    (on: "lc_junie/1", by: "junie", wait: 35, tone: Good, effects: [Heart(3)], text: (
+        en: "Junie Odell has moved a bishop like a knight again, looking straight at you, and waits. It's the whole point of Thursdays, you understand now. You let a good long minute go by before you say it.",
+        fr: "Junie Odell déplace encore un fou comme un cavalier, en te fixant, et attend. C'est tout l'intérêt du jeudi, tu l'as compris. Tu laisses passer une bonne minute avant de le dire.",
+    )),
+    (on: "lc_junie/2", by: "junie", wait: 35, effects: [Heart(-1)], text: (
+        en: "The stone table is empty on Thursday. There's a board set up on it, one move made, and a note under the king: \"Marcus. It was Marcus who was right.\" It's your turn.",
+        fr: "Jeudi, la table de pierre est vide. Un échiquier est installé, un coup déjà joué, un mot sous le roi : « Marcus. C'est Marcus qui avait raison. » C'est à toi de jouer.",
+    )),
+    (on: "lc_amends/2", wait: 35, tone: Bad, effects: [Heart(-3)], text: (
+        en: "You go through the list at night, instead of sheep. Fourteen names, in order, with the addresses. The ash is long gone from the ashtray. You've never got to the end of it asleep.",
+        fr: "La nuit, tu récites la liste, en guise de moutons. Quatorze noms, dans l'ordre, avec les adresses. Il n'y a plus de cendre dans le cendrier. Tu n'as jamais réussi à t'endormir avant la fin.",
+    )),
+    (on: "lc_fall/0", wait: 35, tone: Good, effects: [Heart(4)], text: (
+        en: "There's a bell on your third step now, a brass one, from the school. You've never had to ring it. But children do, going past, and eight seconds later the whole Row is on your stairs.",
+        fr: "Il y a une cloche sur ta troisième marche, en cuivre, celle de l'école. Tu n'as jamais eu à sonner. Les gosses, si, en passant. Et huit secondes après, toute la rue est dans ton escalier.",
+    )),
+    (on: "lc_fall/1", wait: 35, tone: Good, effects: [Nerve(4)], text: (
+        en: "Somebody has painted a white line on your third step, and somebody else a small flag at the top. On Sundays you're asked about the climb. In the current version there's weather.",
+        fr: "Quelqu'un a peint une ligne blanche sur la troisième marche, et quelqu'un d'autre un petit drapeau en haut. Le dimanche, on te demande de raconter l'ascension. Dans la dernière version, il y a du vent.",
+    )),
+    (on: "lc_fall/2", wait: 35, tone: Good, effects: [Heart(4)], text: (
+        en: "The girl with the bread comes at six every day and stays till seven. She wants to know what happened to them all. You're only up to 1984, and you're both in no hurry.",
+        fr: "La fille au pain vient tous les jours à six heures et reste jusqu'à sept. Elle veut savoir ce qu'ils sont tous devenus. Tu n'en es qu'à 1984, et personne n'est pressé.",
+    )),
+    (on: "lc_memory/2", wait: 35, tone: Bad, effects: [Heart(-3)], text: (
+        en: "There's a man who comes on Thursdays and holds your hand. You nod to him. He's told you his name, and you nodded. He has started to tell it to you at the door, before you can.",
+        fr: "Un homme vient le jeudi et te tient la main. Tu hoches la tête. Il t'a dit son nom, et tu as hoché la tête. Maintenant il le dit dès la porte, avant que tu puisses le faire.",
+    )),
+    (on: "lc_supper/0", wait: 30, tone: Good, effects: [Heart(4)], text: (
+        en: "You buy bread for six these days. The baker has stopped asking. In the mornings there's one clean plate too many in the rack, and you put it away with the others, where it goes.",
+        fr: "Tu achètes du pain pour six, maintenant. Le boulanger ne pose plus de questions. Le matin, il y a une assiette propre de trop dans l'égouttoir. Tu la ranges avec les autres, à sa place.",
+    )),
+    (on: "lc_supper/1", wait: 30, tone: Good, effects: [Nerve(4)], text: (
+        en: "It's a Tuesday. You notice it about four in the afternoon, with the light coming in sideways and somebody's radio on. \"So that's it,\" you think. It's really not bad at all.",
+        fr: "C'est un mardi. Tu le remarques vers quatre heures, avec la lumière de côté et la radio de quelqu'un. « Alors c'est ça », penses-tu. Franchement, ce n'est pas mal du tout.",
+    )),
+    (on: "lc_supper/2", wait: 30, effects: [Heart(-1)], text: (
+        en: "You've had the tap mended, and now there isn't even that. Some nights you leave the light off, on purpose, with four chairs pulled out from the table. Nobody has let themselves in yet.",
+        fr: "Tu as fait réparer le robinet, et maintenant il n'y a même plus ça. Certaines nuits, tu laisses exprès la lumière éteinte, et quatre chaises tirées. Personne n'est encore entré.",
+    )),
+    (on: "lc_alvin/0", wait: 35, tone: Good, effects: [Heart(3)], text: (
+        en: "A boy on the steps asks how you could tell, that time, that the dice were loaded. Slick Alvin has told him you can hear it. The boy holds two up to your ear. You listen, and you say, \"Seven.\"",
+        fr: "Sur les marches, un gosse demande comment tu avais su, pour les dés pipés. Alvin le Lisse lui a dit que tu les entendais. Il t'en approche deux de l'oreille. Tu écoutes, et tu dis : « Sept. »",
+    )),
+    (on: "lc_alvin/2", wait: 35, effects: [Heart(2)], text: (
+        en: "Dutch's steps are empty, and somebody has left a deck of cards there, squared, with a pebble on top. You look through it. Five aces. You leave it for whoever comes next.",
+        fr: "Les marches de Dutch sont vides, avec un jeu de cartes bien rangé dessus, sous un caillou. Tu le parcours. Cinq as. Tu le laisses à qui viendra après.",
+    )),
+    (on: "lc_petey/0", wait: 35, tone: Good, effects: [Heart(3)], text: (
+        en: "The sun gets down as far as the corner of the laundromat window, about four, in autumn, and you can read what Petey scratched there. It's the day after the brick. It's the day you walked him over.",
+        fr: "En automne, vers quatre heures, le soleil atteint le coin de la vitre de la laverie, et on lit la date que Petey y a gravée. C'est le lendemain de la brique. Le jour où tu l'as accompagné.",
+    )),
+    (on: "lc_petey/2", wait: 35, effects: [Cash(-100)], text: (
+        en: "Another bill from SAUL & DAUGHTER, GLASS: a hundred dollars, for a window that isn't broken. You pay it. You understand it's a sort of insurance, and that you aren't the one being protected.",
+        fr: "Encore une facture de SAUL ET FILLE, VITRERIE : cent dollars, pour une vitre intacte. Tu paies. Tu comprends que c'est une sorte d'assurance, et que ce n'est pas toi qu'elle protège.",
+    )),
+    (on: "lc_boiler/2", wait: 35, effects: [Heart(3)], text: (
+        en: "Two knocks in your own pipes tonight, all the way up, like somebody arriving. The plumber says it's air. You put the kettle on anyway, and get down a second cup.",
+        fr: "Deux coups dans ta tuyauterie, ce soir, du bas jusqu'en haut, comme quelqu'un qui arrive. Le plombier dit que c'est de l'air. Tu mets quand même l'eau à chauffer, et tu sors une deuxième tasse.",
+    )),
+    (on: "lc_roof/3", by: "robin", wait: 35, effects: [Heart(3)], text: (
+        en: "Robin has bought you a suitcase. It isn't for anywhere, Robin says. It's just that you never had one. You keep it by the door with a toothbrush in it, and it does you good.",
+        fr: "Robin t'a offert une valise. Pour aller nulle part, dit Robin. C'est juste que tu n'en avais jamais eu. Tu la gardes près de la porte, avec une brosse à dents dedans. Ça te fait du bien.",
+    )),
+    (on: "lc_roof/4", by: "robin", wait: 35, tone: Good, effects: [Heart(4)], text: (
+        en: "They've started to come up, the ones who used to stand and look. There are nineteen chairs on the roof now. You and Robin still don't know the second verse, but it's covered.",
+        fr: "Ceux qui regardaient d'en bas ont fini par monter. Il y a dix-neuf chaises sur le toit, maintenant. Robin et toi ne savez toujours pas chanter, mais ça ne s'entend plus.",
+    )),
+    (on: "lc_kid/2", wait: 35, effects: [Heart(-1)], text: (
+        en: "The telephone, Sunday, seven o'clock. \"Someone asked again,\" says your child. \"I said it was your doing.\" A breath. \"Then I said some of the good parts were, too.\" You stay in the room.",
+        fr: "Le téléphone, dimanche, sept heures. « On m'a encore demandé, dit ton enfant. J'ai dit que c'était à cause de toi. » Un souffle. « Et puis j'ai dit : le bon, aussi. » Tu restes dans la pièce.",
+    )),
+    (on: "lc_kid/3", wait: 35, tone: Bad, effects: [Heart(-3)], text: (
+        en: "A card at Christmas, a nice one, with a printed name. The cup your child used is still upside down in the rack. You drink out of the others.",
+        fr: "Une carte à Noël, jolie, avec le nom imprimé. La tasse de ton enfant est toujours retournée dans l'égouttoir. Tu te sers des autres.",
+    )),
+    (on: "lc_toothbrush/1", wait: 38, effects: [Heart(2)], text: (
+        en: "A photograph comes: a blue door, four sizes of boots, a dog. On the back, in handwriting you'd know in the dark: \"He barked for an hour. He never barks at the mailman.\"",
+        fr: "Une photo arrive : une porte bleue, quatre tailles de bottes, un chien. Au dos, une écriture que tu reconnaîtrais dans le noir : « Il a aboyé une heure. Il n'aboie jamais après le facteur. »",
+    )),
+    (on: "lc_toothbrush/2", wait: 38, effects: [Heart(2)], text: (
+        en: "You change the water in the glass by the sink. It doesn't need it. Both toothbrushes lean the same way now, and you haven't worked out which of them moved.",
+        fr: "Tu changes l'eau du verre, près du lavabo. Ce n'est pas nécessaire. Les deux brosses penchent du même côté, maintenant, et tu ne sais pas laquelle a bougé.",
+    )),
+    // Choices without a flag: the heirs
+    (on: "he_visit/1", wait: 45, effects: [Cash(400)], text: (
+        en: "You take the coffee can out again, for the look of it, and there's something you missed, flat against the bottom: a photograph of you, at six, asleep on a pile of warm towels.",
+        fr: "Tu ressors la boîte à café, juste pour la revoir, et quelque chose t'avait échappé, collé au fond : une photo de toi, à six ans, en plein sommeil sur un tas de serviettes chaudes.",
+    )),
+    (on: "he_visit/3", wait: 45, effects: [Nerve(3)], text: (
+        en: "A guard you don't know stops you on the street. \"Every visiting day,\" he says. \"Sits there at the glass. We say, nobody's coming. And we get told: good.\"",
+        fr: "Un gardien que tu ne connais pas t'arrête dans la rue. « Chaque jour de visite, une place prise derrière la vitre, dit-il. On prévient que personne ne viendra. Et on nous répond : bien. »",
+    )),
+    (on: "he_debts/1", wait: 45, tone: Good, effects: [Heart(3)], text: (
+        en: "The old man comes on Fridays now, for the chair. He's down to the stories that nobody meant you to hear. You've stopped asking about the other half, and so, you notice, has he.",
+        fr: "Le vieil homme vient le vendredi, maintenant, pour la chaise. Il en est aux histoires que personne ne voulait te raconter. Tu ne parles plus de l'autre moitié. Lui non plus, d'ailleurs.",
+    )),
+    (on: "he_crew/2", by: "soldier", wait: 45, tone: Bad, effects: [Respect(-3)], text: (
+        en: "Payday, and they're all there early, looking pleasantly at your hands. You pay the usual. \"Oh,\" says one of them, and he looks at the empty chair as if it might put in a word.",
+        fr: "Jour de paie. Ils arrivent tous en avance et regardent gentiment tes mains. Tu paies comme d'habitude. « Ah », dit l'un, et il regarde la chaise vide, comme si elle pouvait intervenir.",
+    )),
+    (on: "he_shadow/2", wait: 45, tone: Good, effects: [Heart(3)], text: (
+        en: "The boy who looks at photographs is back, with his mother's sheets. He studies you for some time. \"They came, didn't they,\" he says. \"The one you were waiting for.\" You say you think so.",
+        fr: "Le garçon des photos est revenu, avec les draps de sa mère. Il t'observe un moment. « La personne est venue, hein ? dit-il. Celle qu'on attendait. » Tu dis que oui, peut-être.",
+    )),
+    (on: "he_ownway/2", wait: 45, tone: Bad, effects: [Standing(-2)], text: (
+        en: "You can't shut the safe. You take out one Friday to make room, and count it, and it's exactly what the clinic wants for Mondays. You hold it for a time, and then you buy a bigger safe.",
+        fr: "Le coffre ne ferme plus. Tu sors un vendredi pour faire de la place, tu le comptes : c'est juste ce qu'il faut à la clinique pour les lundis. Tu le gardes en main un moment. Puis tu achètes un plus grand coffre.",
+    )),
+    (on: "he_candle/6", wait: 45, effects: [Heart(-1)], text: (
+        en: "The power goes out all along the Row, and there's one light left in it, in the laundromat window. You find your way home by it. Going past, you put your palm to the glass.",
+        fr: "Une panne éteint toute la rue. Il ne reste qu'une lumière, dans la vitre de la laverie. C'est elle qui te ramène chez toi. En passant, tu poses la main sur le verre.",
+    )),
+]

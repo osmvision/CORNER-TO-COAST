@@ -73,6 +73,15 @@ pub enum EventKind {
         rep: u32,
         grace: bool,
     },
+    /// An old choice comes back: its year, its words, and what it left behind.
+    Echo {
+        year: i32,
+        /// A cast id, or empty for the narrator.
+        who: String,
+        choice: Text,
+        text: Text,
+        tone: Tone,
+    },
 }
 
 /// What claiming today's shift gives, or gave.

@@ -2,6 +2,7 @@ mod board;
 mod book;
 pub mod calendar;
 mod campaign;
+mod echo;
 mod hood;
 mod identity;
 mod jobs;
@@ -24,13 +25,14 @@ pub use campaign::{
     OLD_AGE_DEATH, OLD_AGE_YEAR, OLDEST, PANIC_NERVE, Regent, START_AGE, START_YEAR, Skip,
     Succession, YearMark, YearReport, ending, stage_goal, stage_name,
 };
+pub use echo::{Echo, Owed, echoes};
 pub use hood::{
     Approach, Blocker, Corner, District, Holder, Odds, PUSHBACK, SCOUT_BONUS, Spot, TAKE_COST,
     Upgrade, corner, corners, districts,
 };
 pub use identity::{Background, Gender, Identity, PORTRAITS, Temperament, gendered};
 pub use jobs::{JOB_SLOTS, Job, JobKind};
-pub use life::{Ending, endings, life_events};
+pub use life::{Ending, endings, life_events, scene};
 pub use money::{DOCTOR_COST, FRONT_COST, LAWYER_COST, SAFEHOUSE_COST, SCOUT_COST, Spend};
 pub use night::{NIGHT_EVERY, NIGHTS_MAX};
 pub use player::{

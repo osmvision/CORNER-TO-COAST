@@ -32,7 +32,8 @@ pub struct Ending {
     pub at_most: Vec<(Stat, i64)>,
 }
 
-/// Every life storylet: the early life (to 1986) and the late life (from 1986).
+/// Every life storylet: the early life (to 1986), the late life (from 1986), and the cards that bring
+/// an old choice back.
 pub fn life_events() -> &'static [Situation] {
     static CATALOG: OnceLock<Vec<Situation>> = OnceLock::new();
     CATALOG.get_or_init(|| {
@@ -40,9 +41,30 @@ pub fn life_events() -> &'static [Situation] {
             .expect("data/life_early.ron is valid");
         let late: Vec<Situation> = ron::from_str(include_str!("../../../data/life_late.ron"))
             .expect("data/life_late.ron is valid");
+        let back: Vec<Situation> = ron::from_str(include_str!("../../../data/life_back.ron"))
+            .expect("data/life_back.ron is valid");
         all.extend(late);
+        all.extend(back);
         all
     })
+}
+
+/// The place behind a story card: a picture's name in `public/scenes`, from `data/scenes.ron`.
+pub fn scene(card: &str) -> Option<&'static str> {
+    #[derive(Deserialize)]
+    struct Set {
+        card: String,
+        scene: String,
+    }
+    static CATALOG: OnceLock<Vec<Set>> = OnceLock::new();
+    CATALOG
+        .get_or_init(|| {
+            ron::from_str(include_str!("../../../data/scenes.ron"))
+                .expect("data/scenes.ron is valid")
+        })
+        .iter()
+        .find(|s| s.card == card)
+        .map(|s| s.scene.as_str())
 }
 
 pub fn endings() -> &'static [Ending] {
@@ -56,6 +78,35 @@ pub fn endings() -> &'static [Ending] {
 mod tests {
     use super::*;
     use std::collections::HashSet;
+
+    #[test]
+    fn every_scene_has_its_card_and_its_picture() {
+        #[derive(Deserialize)]
+        struct Set {
+            card: String,
+            scene: String,
+        }
+        let all: Vec<Set> = ron::from_str(include_str!("../../../data/scenes.ron")).unwrap();
+        for s in &all {
+            assert!(crate::situation(&s.card).is_some(), "no card {}", s.card);
+            let picture = format!(
+                "{}/../../public/scenes/{}.webp",
+                env!("CARGO_MANIFEST_DIR"),
+                s.scene
+            );
+            assert!(
+                std::path::Path::new(&picture).exists(),
+                "no picture {}",
+                s.scene
+            );
+            assert_eq!(
+                scene(&s.card),
+                Some(s.scene.as_str()),
+                "{} is there twice",
+                s.card
+            );
+        }
+    }
 
     #[test]
     fn life_data_parses_with_unique_ids() {

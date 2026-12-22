@@ -39,8 +39,16 @@ pub fn Stage(
     on_pick: Callback<usize>,
     lang: RwSignal<Lang>,
     #[prop(optional)] fill: Option<Callback<String, String>>,
+    /// The place behind the speaker: a picture's name in `/scenes`.
+    #[prop(optional_no_strip)]
+    scene: Option<&'static str>,
+    /// The year, for a face that ages with the story.
+    #[prop(default = engine::START_YEAR)]
+    year: i32,
 ) -> impl IntoView {
     let member = speaker.and_then(cast::find);
+    let face = member.and_then(|m| m.src_in(year));
+    let solo = face.is_none();
     let typed = RwSignal::new(0usize);
     let leaving = RwSignal::new(false);
     let len = Memo::new(move |_| body.with(|b| b.chars().count()));
@@ -125,12 +133,13 @@ pub fn Stage(
     };
 
     view! {
-        <div class="stage" class:leaving=leaving class:solo=member.and_then(|m| m.src()).is_none()
+        <div class="stage" class:leaving=leaving class:solo=solo
             role="dialog" aria-modal="true" aria-labelledby="stage-title">
+            {scene.map(|s| view! { <img class="stage-scene" src=format!("/scenes/{s}.webp") alt="" decoding="async"/> })}
             <div class="stage-wash"></div>
             <div class="stage-band"></div>
             <div class="stage-burst"></div>
-            {member.and_then(|m| m.src()).map(|src| view! { <img class="stage-face" src=src alt=""/> })}
+            {face.map(|src| view! { <img class="stage-face" src=src alt=""/> })}
             {member.map(|m| view! {
                 <div class="stage-name">
                     <b>{move || m.name(lang.get())}</b>
@@ -173,6 +182,7 @@ pub fn SituationStage(
     cash: i64,
     /// One per choice; choices from another life stay out of sight.
     doors: Vec<Door>,
+    year: i32,
     fill: Callback<String, String>,
     lang: RwSignal<Lang>,
     on_choose: Callback<(String, usize)>,
@@ -217,6 +227,7 @@ pub fn SituationStage(
     let id = s.id.clone();
     view! {
         <Stage speaker title=text(s.title.clone()) body=text(s.body.clone()) choices lang fill
+            scene=engine::scene(&s.id) year
             on_pick=Callback::new(move |i: usize| if let Some(n) = real.get(i) { on_choose.run((id.clone(), *n)) })/>
     }
 }

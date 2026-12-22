@@ -4,6 +4,7 @@ use std::time::Duration;
 use engine::{Event, EventKind, Job, Recap, Text, titles};
 use leptos::prelude::*;
 
+use crate::cast;
 use crate::i18n::{self, Key, Lang, t};
 use crate::{PlayerView, WorldView, leaderboard};
 
@@ -90,7 +91,11 @@ pub fn JobsPanel(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> impl
 
 /// Plays the player's new events one at a time.
 #[component]
-pub fn Celebration(queue: RwSignal<VecDeque<Event>>, lang: RwSignal<Lang>) -> impl IntoView {
+pub fn Celebration(
+    queue: RwSignal<VecDeque<Event>>,
+    lang: RwSignal<Lang>,
+    fill: Callback<String, String>,
+) -> impl IntoView {
     move || {
         let e = queue.with(|q| q.front().cloned())?;
         let seq = e.seq;
@@ -164,6 +169,31 @@ pub fn Celebration(queue: RwSignal<VecDeque<Event>>, lang: RwSignal<Lang>) -> im
                 "job",
                 6000,
             ),
+            EventKind::Echo { year, who, choice, text, tone } => {
+                let member = cast::find(&who);
+                let at = engine::date_at(e.tick).year;
+                let say = move |x: &Text| fill.run(lang.get().pick(x).to_string());
+                let class = match tone {
+                    engine::Tone::Good => "good",
+                    engine::Tone::Bad => "bad",
+                    engine::Tone::Plain => "plain",
+                };
+                view! {
+                    <div class=format!("celebrate echo {class}") on:click=move |_| next()>
+                        <section class="echo-card" role="dialog" aria-modal="true" aria-labelledby="echo-year">
+                            {member.and_then(|m| m.src_in(at)).map(|src| view! { <img class="echo-face" src=src alt=""/> })}
+                            <h2 id="echo-year" class="echo-year">{year}</h2>
+                            <p class="echo-choice">
+                                <small>{move || lang.get().of("You chose", "Ton choix")}</small>
+                                <q>{move || say(&choice).trim_matches(['"', '«', '»', ' ', '\u{a0}']).to_string()}</q>
+                            </p>
+                            <p class="echo-text">{move || say(&text)}</p>
+                            <button class="primary" autofocus>{tx(Key::Continue)}</button>
+                        </section>
+                    </div>
+                }
+                .into_any()
+            }
             EventKind::Shift { streak, cash, rep, grace } => small(
                 view! {
                     <div class="punch big-punch">

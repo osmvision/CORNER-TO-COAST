@@ -514,6 +514,11 @@ fn EndPage(
                             .iter()
                             .map(|x| view! { <li>{say(x)}</li> })
                             .collect_view();
+                        let after = life
+                            .afterword
+                            .iter()
+                            .map(|x| view! { <li>{say(x)}</li> })
+                            .collect_view();
                         let line = life
                             .lineage
                             .iter()
@@ -528,6 +533,10 @@ fn EndPage(
                             <p class="kicker">{who}</p>
                             <p>{say(&e.body)}</p>
                             <ul class="epilogue">{epilogue}{next.map(|n| view! { <li>{n}</li> })}</ul>
+                            {(!life.afterword.is_empty()).then(|| view! {
+                                <h3>{l.of("What stayed behind", "Ce qui reste")}</h3>
+                                <ul class="epilogue">{after}</ul>
+                            })}
                             {(!life.lineage.is_empty()).then(|| view! {
                                 <h3>{l.of("The line", "La lignée")}</h3>
                                 <ul class="lineage">{line}</ul>

@@ -5090,3 +5090,126 @@ button.back-ink {
     --top: 134px;
   }
 }
+
+/* ── Echoes: an old choice comes back ───────────────────── */
+
+.celebrate.echo {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(18, 17, 16, 0.78);
+  cursor: pointer;
+  animation: fade 200ms both;
+}
+
+.echo-card {
+  --edge: var(--ink);
+  position: relative;
+  width: min(480px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px 22px;
+  background: #efe5c8;
+  border: 3px solid var(--ink);
+  border-top: 10px solid var(--edge);
+  box-shadow: 10px 10px 0 var(--ink);
+  animation: echo-in 420ms cubic-bezier(0.2, 1.2, 0.4, 1) both;
+
+  .good & {
+    --edge: #7a5600;
+  }
+
+  .bad & {
+    --edge: var(--red);
+  }
+
+  .primary {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 16px;
+  }
+}
+
+.echo-face {
+  float: right;
+  width: 104px;
+  height: 120px;
+  margin: -4px -6px 6px 12px;
+  object-fit: cover;
+  object-position: top;
+  border-bottom: 3px solid var(--ink);
+  filter: sepia(0.35) contrast(1.05);
+}
+
+.echo-year {
+  margin: 0;
+  font: italic 900 clamp(2.6rem, 12vw, 3.6rem) / 0.95 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.echo-choice {
+  margin: 10px 0 0;
+
+  small {
+    display: block;
+    font: 900 0.72rem/1.2 var(--label);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  q {
+    font: 700 1.05rem/1.3 var(--body);
+  }
+}
+
+.echo-text {
+  clear: both;
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--ink);
+  font: 400 1.12rem/1.45 var(--body);
+}
+
+@keyframes echo-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) rotate(-2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebrate.echo,
+  .echo-card {
+    animation: none;
+  }
+}
+
+/* ── Story cards: the place behind the speaker ──────────── */
+
+.stage-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+  animation: fade 420ms var(--ease-out) both;
+
+  // The picture sets the place, so the red band steps back.
+  ~ .stage-band {
+    opacity: 0.82;
+  }
+
+  ~ .stage-burst {
+    display: none;
+  }
+}
+
+.leaving .stage-scene {
+  opacity: 0;
+  transition: opacity 260ms;
+}

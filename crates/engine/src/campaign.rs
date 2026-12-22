@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::calendar::{TICKS_PER_WEEK, date_at};
+use crate::echo::Owed;
 use crate::hood::{Holder, corners, districts};
 use crate::identity::Temperament;
 use crate::life::{Ending, endings, life_events};
@@ -127,6 +128,13 @@ pub struct Life {
     pub skip: Option<Skip>,
     /// When each repeatable card was last answered, for its cooldown.
     pub answered: BTreeMap<String, u64>,
+    /// Choices that have yet to come back, and the ones that did (see `echo`).
+    pub echoes: Vec<Owed>,
+    pub echoed: Vec<String>,
+    /// The tick the last one came back.
+    pub echo_at: u64,
+    /// What was still owed when the life ended: the last page's closing lines.
+    pub afterword: Vec<Text>,
 }
 
 impl Default for Life {
@@ -159,6 +167,10 @@ impl Default for Life {
             succession: None,
             skip: None,
             answered: BTreeMap::new(),
+            echoes: Vec::new(),
+            echoed: Vec::new(),
+            echo_at: 0,
+            afterword: Vec::new(),
         }
     }
 }
@@ -585,6 +597,8 @@ impl Player {
                 .is_none_or(|c| self.holder(c) == Holder::You)
             && s.requires.iter().all(|f| self.has_flag(f))
             && !s.lacks.iter().any(|f| self.has_flag(f))
+            // An old choice is first recalled by its echo; only then does it knock on the door.
+            && !(self.life.echoes.iter()).any(|o| s.requires.contains(&o.flag))
             && (s.repeatable || !self.flags.contains(&format!("seen:{}", s.id)))
             && s.min_age.is_none_or(|a| self.life.age >= a)
             && s.max_age.is_none_or(|a| self.life.age <= a)
@@ -826,6 +840,7 @@ impl Player {
         }
         self.life.ending = Some(id.to_owned());
         self.life.ended = Some(tick);
+        self.close_echoes();
         self.life.stage = Stage::LastChapter;
         self.life.promotion = None;
         self.situation = None;
@@ -1318,6 +1333,7 @@ impl Player {
         self.flags
             .retain(|f| f != "heir" && f != "married" && !PERSONAL.contains(&f.as_str()));
         self.flags.push("heir".into());
+        self.drop_echoes();
         if inside {
             self.flags.push("forebear_inside".into());
         }
@@ -2237,6 +2253,9 @@ mod tests {
         /// How often each card came up, and the heat at each turn's end.
         times: std::collections::BTreeMap<String, u32>,
         heat: Vec<u8>,
+        /// Old choices that came back, and those left for the last page.
+        echoed: std::collections::BTreeSet<String>,
+        afterword: usize,
     }
 
     /// Plays one life from the First Night to its ending, with random open choices and actions.
@@ -2302,6 +2321,7 @@ mod tests {
                 t.stage = t.stage.max(Some(p(&w).life.stage));
             }
             t.heat.push(p(&w).heat);
+            t.echoed.extend(p(&w).life.echoed.iter().cloned());
             // Half the lives skip ahead, half play every turn.
             if seed.is_multiple_of(2) {
                 w.end_week(ID).unwrap();
@@ -2314,6 +2334,8 @@ mod tests {
         t.years = date_at(w.tick).year;
         t.generation = pl.life.generation;
         t.ending = pl.life.ending.clone().unwrap();
+        t.echoed.extend(pl.life.echoed.iter().cloned());
+        t.afterword = pl.life.afterword.len();
         assert!(ending(&t.ending).is_some(), "unknown ending {}", t.ending);
         t
     }
@@ -2369,6 +2391,20 @@ mod tests {
             &often[..12.min(often.len())]
         );
         println!("endings: {ends:?}");
+        let mut back: Vec<_> = lives.iter().map(|t| t.echoed.len()).collect();
+        back.sort_unstable();
+        println!(
+            "echoes in a life: median {}, most {}; {} of {} ever seen; closing lines {:.1} a life",
+            back[back.len() / 2],
+            back[back.len() - 1],
+            lives
+                .iter()
+                .flat_map(|t| &t.echoed)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len(),
+            crate::echoes().len(),
+            lives.iter().map(|t| t.afterword).sum::<usize>() as f64 / lives.len() as f64
+        );
         let heirs = lives.iter().filter(|t| t.generation > 1).count();
         println!("lives with an heir: {heirs} of {}", lives.len());
         for style in 0..3 {

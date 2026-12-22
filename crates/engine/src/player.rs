@@ -34,10 +34,11 @@ pub struct CrewMember {
     pub hurt: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tone {
     Good,
     Bad,
+    #[default]
     Plain,
 }
 
@@ -657,6 +658,7 @@ impl Player {
                 _ => self.flags.push(f.clone()),
             }
         }
+        self.owe_echoes(tick, s, index);
         if s.repeatable {
             self.life.answered.insert(s.id.clone(), tick);
         }
@@ -865,6 +867,7 @@ impl Player {
             self.apply(tick, &d.effects);
             self.note(tick, d.note, d.tone);
         }
+        self.echo_tick(tick);
 
         if self.situation.is_none()
             && tick >= self.last_situation + 4
