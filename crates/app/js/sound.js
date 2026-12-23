@@ -513,7 +513,27 @@ export function setScene(scene) {
   state.scene = scene;
 }
 
-/** A subtle cue for a real story moment. Never the only way something is shown. */
+const GAME_CUES = {
+  tap: (t) => hat(t, false, 0.6),
+  page: (t) => noiseHit(t, { freq: 2600, type: 'bandpass', q: 0.7, dur: 0.16, gain: 0.07 }),
+  stamp: (t) => { kick(t, 0.5); snare(t + 0.01, 0.4); },
+  // Two dice on brick: a handful of uneven clicks that settle.
+  dice: (t) => [0, 0.05, 0.12, 0.21, 0.33].forEach((d, i) => noiseHit(t + d,
+    { freq: 2100 + 500 * (i % 2), type: 'bandpass', q: 5, dur: 0.045, gain: 0.3 - i * 0.045 })),
+  cash: (t) => [0, 0.06, 0.12].forEach((d) => noiseHit(t + d,
+    { freq: 3400, type: 'bandpass', q: 1.2, dur: 0.06, gain: 0.09 })),
+  pick: (t) => { noiseHit(t, { freq: 3000, type: 'bandpass', q: 1, dur: 0.07, gain: 0.09 }); keys(t, 81, 0.25, 0.035); },
+  good: (t) => { keys(t, 69, 0.6, 0.06); keys(t + 0.12, 74, 0.9, 0.06); },
+  bad: (t) => { kick(t, 0.6); keys(t + 0.03, 57, 0.9, 0.06); keys(t + 0.03, 58, 0.9, 0.04); },
+  threat: (t) => { bass(t, 33, 0.9); bass(t + 0.45, 34, 0.9); },
+  lamp: (t) => noiseHit(t, { freq: 5200, type: 'bandpass', q: 3, dur: 0.12, gain: 0.06 }),
+  hit: (t) => snare(t, 0.7),
+  miss: (t) => kick(t, 0.45),
+  crew: (t) => { kick(t, 0.5); kick(t + 0.14, 0.5); },
+};
+Object.assign(GAME_CUES, { won: GAME_CUES.good, lost: GAME_CUES.bad, backed: GAME_CUES.page });
+
+/** A subtle cue for a real story moment or a move in a street game. Never the only way something is shown. */
 export function cue(kind) {
   if (!state.on || !ctx) return;
   const t = ctx.currentTime + 0.02;
@@ -521,5 +541,5 @@ export function cue(kind) {
     noiseHit(t, { freq: 900, type: 'bandpass', q: 2, dur: 0.5, gain: 0.08 });
     keys(t + 0.05, 74, 0.9, 0.05);
     keys(t + 0.2, 69, 1.1, 0.04);
-  }
+  } else if (Object.hasOwn(GAME_CUES, kind)) GAME_CUES[kind](t);
 }
