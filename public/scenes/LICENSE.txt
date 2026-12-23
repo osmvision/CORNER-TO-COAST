@@ -1,3 +1,6 @@
+church, courtroom, diner, hospital, laundromat, prison and yard were made for this game
+(tools/scenes/draw). All the others:
+
 Scene art adapted from "Noir Game Backgrounds" by DevsDaddy
 https://github.com/DevsDaddy/NoirGameBackgrounds
 
