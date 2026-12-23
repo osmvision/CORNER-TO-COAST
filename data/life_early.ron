@@ -1806,7 +1806,7 @@
         choices: [
             (
                 label: (en: "Learn from him", fr: "Apprendre de lui"),
-                hint: (en: "A head for money, a Black Book lead.", fr: "Le sens de l'argent, une piste : le Livre noir."),
+                hint: (en: "A head for money, a Black Book lead.", fr: "Le sens de l'argent, une piste : le Carnet noir."),
                 result: (en: "After lights-out, Shaw teaches you how money hides: shell companies, cash businesses, a judge's brother-in-law. \"Someday I'll tell you about the book.\"", fr: "Après l'extinction des feux, Shaw t'apprend comment l'argent se cache : sociétés-écrans, commerces en liquide, le beau-frère d'un juge. « Un jour, je te parlerai du livre. »"),
                 effects: [Trait("Bookish"), Bond("shaw", 20), Arc("black_book", 1)],
                 faces: ["shaw"],
@@ -1844,7 +1844,7 @@
         choices: [
             (
                 label: (en: "Visit on Thursday", fr: "Lui rendre visite jeudi"),
-                hint: (en: "Lessons through glass. A Black Book lead.", fr: "Des leçons au parloir. Une piste : le Livre noir."),
+                hint: (en: "Lessons through glass. A Black Book lead.", fr: "Des leçons au parloir. Une piste : le Carnet noir."),
                 result: (en: "Through the glass, Shaw draws diagrams on a napkin: who pays whom, through which laundromat, for which judge. \"Come back next Thursday.\"", fr: "Derrière la vitre, Shaw dessine des schémas sur une serviette : qui paie qui, par quelle laverie, pour quel juge. « Reviens jeudi prochain. »"),
                 effects: [Bond("shaw", 20), Trait("Bookish"), Heat(3), Arc("black_book", 1)],
                 faces: ["shaw"],
@@ -1879,7 +1879,7 @@
         choices: [
             (
                 label: (en: "Buy his notes", fr: "Acheter ses notes"),
-                hint: (en: "$800. A Black Book page, and a target.", fr: "800 $. Une page du Livre noir, et une cible."),
+                hint: (en: "$800. A Black Book page, and a target.", fr: "800 $. Une page du Carnet noir, et une cible."),
                 result: (en: "You count out eight hundred. The old man slides the box across and finally sits, like a man setting down a piano.", fr: "Tu comptes huit cents dollars. Le vieux fait glisser la boîte et s'assoit enfin, comme quelqu'un qui pose un piano."),
                 cost: 800,
                 effects: [Cash(-800), Page, Arc("black_book", 1)],
