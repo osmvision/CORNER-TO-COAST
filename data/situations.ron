@@ -5,13 +5,13 @@
         speaker: Some("pops"),
         title: (en: "Dutch's stash", fr: "La planque de Dutch"),
         body: (
-            en: "Dutch Mahler got picked up this morning. Pops says his stash is still in dryer #4 at the Suds-n-Duds: four hundred dollars in a coffee can. By tonight someone will claim his corner.",
-            fr: "Dutch Mahler s'est fait ramasser ce matin. Pops dit que sa planque est toujours dans le sèche-linge n°4 du Suds-n-Duds : quatre cents dollars dans une boîte de café. Ce soir, quelqu'un prendra son coin.",
+            en: "Dutch Mahler got picked up this morning. Pops says his stash is still in dryer #4 at the Suds-n-Duds: four hundred dollars, in a coffee can.",
+            fr: "Dutch Mahler s'est fait ramasser ce matin. Pops dit que sa planque est toujours dans le sèche-linge n°4 du Suds-n-Duds : quatre cents dollars dans une boîte à café.",
         ),
         choices: [
             (
                 label: (en: "Keep it", fr: "La garder"),
-                hint: (en: "Cash now. Dutch's people will come asking.", fr: "De l'argent tout de suite. Les gens de Dutch viendront poser des questions."),
+                hint: (en: "Cash now. Dutch's people will come asking.", fr: "De l'argent tout de suite. Dutch enverra du monde."),
                 result: (en: "You walk out with $400 in a coffee can. Pops watched you do it.", fr: "Tu repars avec 400 $ dans une boîte de café. Pops t'a regardé[|e] faire."),
                 effects: [Cash(400), Heat(5)],
                 flags: ["kept_stash"],
@@ -31,12 +31,12 @@
             ),
             (
                 label: (en: "Give it to Rosa", fr: "La donner à Rosa"),
-                hint: (en: "Dutch's girlfriend is raising his kid alone. The block remembers.", fr: "La copine de Dutch élève leur enfant seule. Le quartier s'en souviendra."),
+                hint: (en: "She raises his kid alone. The block remembers.", fr: "Elle élève leur enfant seule. Le quartier s'en souviendra."),
                 result: (en: "Rosa cries, then hugs you, then tells you to be careful. The whole block heard.", fr: "Rosa pleure, te serre dans ses bras, puis te dit de faire attention. Tout le quartier l'a su."),
                 effects: [Standing(10)],
                 flags: ["gave_rosa"],
                 later: [(in_ticks: 40, effects: [Heat(-15), Standing(5)], tone: Good,
-                    note: (en: "Rosa told the detectives she never saw you. Dutch sent word from County: he owes you.", fr: "Rosa a dit aux inspecteurs qu'elle ne t'avait jamais vu[|e]. Dutch a fait passer un mot depuis la prison : il te doit une fière chandelle."))],
+                    note: (en: "Rosa told the detectives she never saw you. Dutch sent word from County: he owes you.", fr: "Rosa a dit aux inspecteurs qu'elle ne te connaissait pas. Dutch fait passer un mot depuis la prison : il te doit ça."))],
                 next: Some("crew"),
             ),
         ],
@@ -46,8 +46,8 @@
         speaker: Some("pops"),
         title: (en: "Your first crew", fr: "Ta première équipe"),
         body: (
-            en: "Three people from the block want in. You can only feed two. Deacon is careful and smart, and never raises his voice. Lulu Reyes drives like the devil and owes money to the wrong people. Tommy Vance is huge, loyal, and has a terrible temper.",
-            fr: "Trois personnes du quartier veulent en être. Tu ne peux en nourrir que deux. Deacon est prudent, malin, et n'élève jamais la voix. Lulu Reyes conduit comme le diable et doit de l'argent aux mauvaises personnes. Tommy Vance est immense, fidèle, et a un caractère épouvantable.",
+            en: "Three want in. You can feed two. Deacon: careful, smart. Lulu Reyes: drives like the devil, owes the wrong people. Tommy Vance: huge, loyal, terrible temper.",
+            fr: "Trois veulent en être. Tu peux en nourrir deux. Deacon : prudent, malin. Lulu Reyes : conduit comme le diable, doit de l'argent aux mauvaises personnes. Tommy Vance : immense, fidèle, sale caractère.",
         ),
         choices: [
             (
@@ -84,20 +84,20 @@
         speaker: Some("brody"),
         title: (en: "Officer Hal Brody", fr: "L'agent Hal Brody"),
         body: (
-            en: "Brody walks this beat. He stops at your corner, looks at your new crew, and says fifty dollars a week keeps his eyes on the other side of the street.",
-            fr: "Brody fait sa ronde ici. Il s'arrête à ton coin, regarde ta nouvelle équipe, et dit que cinquante dollars par semaine lui feront regarder de l'autre côté de la rue.",
+            en: "Officer Brody stops at your corner and counts your new crew. Fifty dollars a week, he says, and he'll look at the other side of the street.",
+            fr: "L'agent Brody s'arrête à ton coin et compte ta nouvelle équipe. Pour cinquante dollars par semaine, dit-il, il regardera l'autre côté de la rue.",
         ),
         choices: [
             (
                 label: (en: "Pay him", fr: "Le payer"),
-                hint: (en: "Less heat. A cop in your pocket, or are you in his?", fr: "Moins de pression. Un flic dans ta poche, ou toi dans la sienne ?"),
+                hint: (en: "Less heat. Whose pocket is it, though?", fr: "Moins de pression. Mais qui tient l'autre ?"),
                 result: (en: "Brody pockets the fifty. \"See you next week, kid.\" The night is over. Now you hustle.", fr: "Brody empoche les cinquante. « À la semaine prochaine, [petit|petite]. » La nuit est finie. Maintenant, au boulot."),
                 effects: [Cash(-50), Heat(-10), Bond("brody", 10), Arc("brodys_envelope", 1)],
                 flags: ["paid_brody", "met_brody", "brody_envelope"],
             ),
             (
                 label: (en: "Refuse", fr: "Refuser"),
-                hint: (en: "Respect on the block. Heat from the precinct.", fr: "Du respect dans le quartier. De la pression du commissariat."),
+                hint: (en: "The block's respect. The precinct's heat.", fr: "Le respect du quartier. La pression du commissariat."),
                 result: (en: "You tell Brody the corner isn't for sale. He smiles like a man writing your name down. The night is over. Now you hustle.", fr: "Tu dis à Brody que le coin n'est pas à vendre. Il sourit comme quelqu'un qui note ton nom. La nuit est finie. Maintenant, au boulot."),
                 effects: [Heat(15), Respect(5), Bond("brody", -20), Arc("brodys_envelope", 1)],
                 flags: ["refused_brody", "met_brody", "brody_enemy"],
@@ -105,8 +105,8 @@
                     note: (en: "Brody stopped your crew three times this week. Just because he could.", fr: "Brody a contrôlé ton équipe trois fois cette semaine. Juste parce qu'il le pouvait."))],
             ),
             (
-                label: (en: "Photograph him taking an envelope", fr: "Le photographier en train de prendre une enveloppe"),
-                hint: (en: "Leverage that might get you killed.", fr: "Un moyen de pression qui pourrait te coûter la vie."),
+                label: (en: "Photograph him taking an envelope", fr: "Le photographier, une enveloppe à la main"),
+                hint: (en: "Leverage that might get you killed.", fr: "De quoi le tenir. Ou de quoi mourir."),
                 result: (en: "From Pops's back window you catch Brody taking someone else's envelope. One clean shot. The night is over. Now you hustle.", fr: "Depuis la fenêtre de l'arrière-boutique de Pops, tu surprends Brody qui prend l'enveloppe d'un autre. Une photo nette. La nuit est finie. Maintenant, au boulot."),
                 effects: [Respect(3), Bond("brody", -10), Arc("brodys_envelope", 1)],
                 flags: ["brody_photo", "met_brody", "brody_curious"],
@@ -147,7 +147,7 @@
             ),
             (
                 label: (en: "Make an example of him", fr: "Faire un exemple"),
-                hint: (en: "Fear works. Until it doesn't.", fr: "La peur, ça marche. Jusqu'au jour où ça ne marche plus."),
+                hint: (en: "Fear works. Until it doesn't.", fr: "La peur, ça marche. Jusqu'au jour où."),
                 result: (en: "Tommy-style: a broken window and a lesson everyone on the block learns by morning.", fr: "Façon Tommy : une vitrine cassée et une leçon que tout le quartier apprend avant le matin."),
                 effects: [Respect(8), Standing(-12), Heat(6)],
                 later: [(in_ticks: 40, effects: [Heat(12)], tone: Bad,
@@ -184,7 +184,7 @@
             ),
             (
                 label: (en: "Talk your way out", fr: "Négocier"),
-                hint: (en: "Say you work for {boss}. Hope nobody checks.", fr: "Dire que tu travailles pour {boss}. Espérer que personne ne vérifie."),
+                hint: (en: "Say you work for {boss}. Hope nobody checks.", fr: "Dire que {boss} t'envoie. Espérer qu'on ne vérifie pas."),
                 result: (en: "You drop {boss}'s name like you've met. They leave, unsure.", fr: "Tu cites le nom de {boss} comme si tu le connaissais. Ils partent, pas convaincus."),
                 effects: [Respect(3)],
                 later: [(in_ticks: 30, effects: [Respect(-8), Heat(5)], tone: Bad,
@@ -231,18 +231,18 @@
         requires: ["seen:brody"],
         title: (en: "Pops has a rumor", fr: "Pops a une rumeur"),
         body: (
-            en: "Pops lowers his voice. Dutch used to run errands for the Notary's people, years ago. He thinks Dutch hid something under the laundromat floor. Something with handwriting on it.",
-            fr: "Pops baisse la voix. Dutch faisait des courses pour les gens du Notaire, il y a des années. Il pense que Dutch a caché quelque chose sous le plancher de la laverie. Quelque chose d'écrit à la main.",
+            en: "Pops lowers his voice. Dutch once ran errands for the Notary's people, and he hid something under the laundromat floor. Something with handwriting on it.",
+            fr: "Pops baisse la voix. Dutch faisait des courses pour les gens du Notaire. Il a caché quelque chose sous le plancher de la laverie. Quelque chose d'écrit à la main.",
         ),
         choices: [
             (
                 label: (en: "Dig at night", fr: "Creuser de nuit"),
-                hint: (en: "Could be nothing. Could be a page of the Book.", fr: "Peut-être rien. Peut-être une page du Carnet."),
+                hint: (en: "Maybe nothing. Maybe a page of the Book.", fr: "Peut-être rien. Peut-être une page du Carnet."),
                 result: (en: "You pry up the boards behind dryer #4 after closing. Dust, mouse droppings, and a tin box you'll open somewhere safe.", fr: "Après la fermeture, tu soulèves les planches derrière le sèche-linge n°4. Poussière, crottes de souris, et une boîte en fer que tu ouvriras en lieu sûr."),
                 effects: [Heat(4)],
                 flags: ["book_page"],
                 later: [(in_ticks: 12, effects: [Respect(15), Page], tone: Good,
-                    note: (en: "Inside the tin: a page in a dead man's handwriting. Names, dates, a judge. You hold a page of the Black Book.", fr: "Dans la boîte : une page écrite de la main d'un mort. Des noms, des dates, un juge. Tu tiens une page du Carnet noir."))],
+                    note: (en: "In the tin, a dead man's handwriting: names, dates, a judge. You hold a page of the Black Book.", fr: "Dans la boîte, l'écriture d'un mort : des noms, des dates, un juge. Tu tiens une page du Carnet noir."))],
             ),
             (
                 label: (en: "Leave it alone", fr: "Laisser tomber"),
@@ -332,7 +332,7 @@
         choices: [
             (
                 label: (en: "Throw the party", fr: "Organiser la fête"),
-                hint: (en: "$200, a sound system and a lot of goodwill.", fr: "200 $, une sono et beaucoup de bienveillance."),
+                hint: (en: "$200, a sound system, a lot of goodwill.", fr: "200 $, une sono et beaucoup de bienveillance."),
                 result: (en: "Grills, a borrowed sound system, kids in the hydrant spray until midnight. Even the beat cops ate.", fr: "Des barbecues, une sono empruntée, des enfants sous les jets d'eau jusqu'à minuit. Même les flics de patrouille ont mangé."),
                 effects: [Cash(-200), Standing(12), Heat(-5)],
             ),
@@ -353,13 +353,13 @@
         requires: ["seen:book"],
         title: (en: "A pawn ticket", fr: "Un ticket de prêteur sur gages"),
         body: (
-            en: "Deacon found a pawn ticket sewn into the lining of Dutch's old jacket. Ticket 1147, Gold Star Loans, dated December 1979. Whatever Dutch pawned, the old man at Gold Star still has it.",
-            fr: "Deacon a trouvé un ticket de prêteur sur gages cousu dans la doublure de la vieille veste de Dutch. Ticket 1147, Gold Star Loans, daté de décembre 1979. Ce que Dutch a mis en gage, le vieux de Gold Star l'a toujours.",
+            en: "Deacon found a pawn ticket sewn into Dutch's old jacket. Number 1147, Gold Star Loans, December 1979. Whatever Dutch pawned, the old man still has it.",
+            fr: "Deacon a trouvé un ticket de prêteur sur gages cousu dans la vieille veste de Dutch. Numéro 1147, Gold Star Loans, décembre 1979. Le vieux a toujours l'objet.",
         ),
         choices: [
             (
                 label: (en: "Redeem it", fr: "Le récupérer"),
-                hint: (en: "$120 with interest. Could be a watch. Could be paper.", fr: "120 $ avec les intérêts. Peut-être une montre. Peut-être du papier."),
+                hint: (en: "$120. Could be a watch. Could be paper.", fr: "120 $. Peut-être une montre. Peut-être du papier."),
                 result: (en: "The old man brings out a cigar box. Under a cheap watch: a folded page, the handwriting small and careful.", fr: "Le vieux sort une boîte à cigares. Sous une montre bon marché : une page pliée, d'une écriture fine et soignée."),
                 effects: [Cash(-120), Page],
                 faces: ["deacon"],
@@ -386,8 +386,8 @@
         min_corners: 1,
         title: (en: "The Lincoln's glovebox", fr: "La boîte à gants de la Lincoln"),
         body: (
-            en: "Lulu bought a '72 Lincoln at an estate sale in Jersey. Behind the glovebox, taped up out of sight: an envelope with a wax seal nobody has used since the Notary died.",
-            fr: "Lulu a acheté une Lincoln de 72 à une vente de succession dans le New Jersey. Derrière la boîte à gants, scotchée à l'abri des regards : une enveloppe avec un cachet de cire que plus personne n'utilise depuis la mort du Notaire.",
+            en: "Lulu bought a '72 Lincoln at an estate sale. Taped behind the glovebox: an envelope with a wax seal nobody has used since the Notary died.",
+            fr: "Lulu a acheté une Lincoln de 72 à une succession. Scotchée derrière la boîte à gants : une enveloppe, avec un cachet de cire que personne n'utilise depuis la mort du Notaire.",
         ),
         choices: [
             (
@@ -414,19 +414,19 @@
         min_corners: 2,
         title: (en: "Margaret Hale stops by", fr: "Margaret Hale passe te voir"),
         body: (
-            en: "Assistant U.S. Attorney Margaret Hale sits down at Pops's counter like she owns it. She has heard a page of the Notary's book turned up on your block. She'd like a copy. She'd like it a lot.",
-            fr: "Margaret Hale, procureure fédérale adjointe, s'installe au comptoir de Pops comme si c'était chez elle. Elle a entendu dire qu'une page du carnet du Notaire avait refait surface dans ton quartier. Elle aimerait une copie. Elle y tient beaucoup.",
+            en: "Margaret Hale, Assistant U.S. Attorney, sits down at Pops's counter like she owns it. She's heard you have a page of the Notary's book. She'd like a copy.",
+            fr: "Margaret Hale, procureure fédérale adjointe, s'installe au comptoir de Pops comme chez elle. On lui a dit que tu avais une page du carnet du Notaire. Elle aimerait une copie.",
         ),
         choices: [
             (
                 label: (en: "Play dumb", fr: "Faire l'idiot[|e]"),
-                hint: (en: "She won't believe you. She can't prove anything either.", fr: "Elle ne te croira pas. Elle ne peut rien prouver non plus."),
+                hint: (en: "She won't believe you. She can't prove it.", fr: "Elle ne te croira pas. Mais aucune preuve."),
                 result: (en: "Hale smiles, pays for her coffee and leaves her card under the cup.", fr: "Hale sourit, paie son café et laisse sa carte sous la tasse."),
                 effects: [Heat(8), Respect(4)],
             ),
             (
                 label: (en: "Give her a copy", fr: "Lui donner une copie"),
-                hint: (en: "The Bureau looks elsewhere for a while. The street may find out.", fr: "Le Bureau regarde ailleurs un moment. La rue pourrait l'apprendre."),
+                hint: (en: "The Bureau looks elsewhere. The street may hear.", fr: "Le Bureau regarde ailleurs. La rue l'apprendra peut-être."),
                 result: (en: "One photocopy, no names attached. Hale folds it into her coat like a love letter.", fr: "Une photocopie, sans nom. Hale la glisse dans son manteau comme une lettre d'amour."),
                 effects: [Heat(-25)],
                 flags: ["hale_copy"],
@@ -434,7 +434,7 @@
                     note: (en: "A judge from your page resigned \"for health reasons\". On the street, people are asking who talked.", fr: "Un juge de ta page a démissionné « pour raisons de santé ». Dans la rue, on se demande qui a parlé."))],
             ),
             (
-                label: (en: "Ask what it's worth to her", fr: "Lui demander ce que ça vaut pour elle"),
+                label: (en: "Ask what it's worth to her", fr: "Demander ce que ça vaut"),
                 hint: (en: "Everyone has a price. Even the Bureau.", fr: "Tout le monde a un prix. Même le Bureau."),
                 result: (en: "Hale laughs, then doesn't. \"Your name stays off my desk this year.\" She means it, for now.", fr: "Hale rit, puis s'arrête. « Ton nom ne passera pas sur mon bureau cette année. » Elle est sincère, pour l'instant."),
                 effects: [Heat(-10), Standing(-2)],
@@ -481,26 +481,26 @@
         weight: 0,
         title: (en: "The gang unit is at the door", fr: "La brigade est à la porte"),
         body: (
-            en: "Brody calls from a pay phone. The warrant is signed and the van is parked two streets from the stash house. They go in at dawn unless something changes tonight.",
-            fr: "Brody appelle d'une cabine. Le mandat est signé et le fourgon est garé à deux rues de la planque. Ils entrent à l'aube, sauf si quelque chose change cette nuit.",
+            en: "Brody calls from a pay phone. The warrant is signed. The van is two streets from the stash house. They go in at dawn, unless something changes tonight.",
+            fr: "Brody appelle d'une cabine. Le mandat est signé. Le fourgon est à deux rues de la planque. Ils entrent à l'aube, sauf si quelque chose change cette nuit.",
         ),
         choices: [
             (
                 label: (en: "Pay Brody to lose the warrant", fr: "Payer Brody pour égarer le mandat"),
-                hint: (en: "$150. The heat drops, and Brody owns a piece of you.", fr: "150 $. La pression retombe, et Brody te tient un peu plus."),
+                hint: (en: "$150. Less heat. Brody owns more of you.", fr: "150 $. Moins de pression. Brody te tient mieux."),
                 result: (en: "Brody counts it twice. By morning the warrant is in the wrong filing cabinet.", fr: "Brody compte deux fois. Au matin, le mandat dort dans le mauvais classeur."),
                 effects: [Cash(-150), Heat(-15)],
                 cost: 150,
             ),
             (
                 label: (en: "Clear out the stash house", fr: "Vider la planque"),
-                hint: (en: "Lose a quarter of your cash in the rush. Keep your corners.", fr: "Tu perds un quart de ton argent dans la précipitation. Tu gardes tes coins."),
+                hint: (en: "Lose a quarter of your cash. Keep corners.", fr: "Tu perds un quart de l'argent, aucun coin."),
                 result: (en: "Bags out the back window at 3 a.m. Some of it never makes it to the new place.", fr: "Des sacs par la fenêtre de derrière à 3 heures du matin. Une partie n'arrive jamais à la nouvelle planque."),
                 effects: [CashShare(-25), Heat(-10)],
             ),
             (
                 label: (en: "Ride it out", fr: "Laisser venir"),
-                hint: (en: "If the heat is still high, they take cash and a corner.", fr: "Si la pression est encore haute, ils prennent de l'argent et un coin."),
+                hint: (en: "Too much heat: they take cash, a corner.", fr: "Trop de pression : ils prennent argent et coin."),
                 result: (en: "You leave everything where it is and wait for the sun.", fr: "Tu laisses tout en place et tu attends le soleil."),
                 effects: [Raid],
             ),
@@ -518,7 +518,7 @@
         choices: [
             (
                 label: (en: "Stand on it with your crew", fr: "Le tenir avec ton équipe"),
-                hint: (en: "You'll get hurt. Respect, if you have enough people.", fr: "Tu prendras des coups. Du respect, si tu as assez de monde."),
+                hint: (en: "You'll get hurt. With enough people, respect.", fr: "Tu prendras des coups. En nombre, du respect."),
                 result: (en: "Your crew walks out and takes the corner, shoulder to shoulder.", fr: "Ton équipe sort et prend position, épaule contre épaule."),
                 effects: [Heat(4), Health(-12), RivalMove],
             ),
@@ -545,8 +545,8 @@
         holds: Some("kim"),
         title: (en: "Customers cross the street", fr: "Les clients changent de trottoir"),
         body: (
-            en: "Since your crew took the corner by force, people walk past Mr. Kim's store on the other side of the street. He asks you, very politely, what this is going to cost him.",
-            fr: "Depuis que ton équipe a pris le coin par la force, les gens passent devant l'épicerie de M. Kim sur l'autre trottoir. Il te demande, très poliment, ce que ça va lui coûter.",
+            en: "Since your crew took the corner by force, people cross the street to avoid Mr. Kim's store. Very politely, he asks what this is going to cost him.",
+            fr: "Depuis que ton équipe a pris le coin par la force, les gens évitent l'épicerie de M. Kim. Très poliment, il te demande ce que ça va lui coûter.",
         ),
         choices: [
             (
@@ -557,7 +557,7 @@
                 cost: 60,
             ),
             (
-                label: (en: "Tell him fear is good for business", fr: "Lui dire que la peur, c'est bon pour les affaires"),
+                label: (en: "Tell him fear is good business", fr: "Lui dire que la peur fait vendre"),
                 hint: (en: "Respect from the street. The block remembers.", fr: "Du respect dans la rue. Le quartier s'en souviendra."),
                 result: (en: "Mr. Kim nods and says nothing. His daughter, behind the counter, writes something down.", fr: "M. Kim hoche la tête sans rien dire. Sa fille, derrière le comptoir, note quelque chose."),
                 effects: [Respect(3), Standing(-3)],
@@ -573,8 +573,8 @@
         holds: Some("goldstar"),
         title: (en: "The pawnbroker's other ledger", fr: "L'autre registre du prêteur"),
         body: (
-            en: "Pops lowers his voice. The old man at Gold Star kept a second book for {power}: every fence, every cop on the take, every debt. He'll sell it to whoever holds the shop now.",
-            fr: "Pops baisse la voix. Le vieux du Gold Star tenait un deuxième registre pour {power} : chaque receleur, chaque flic acheté, chaque dette. Il le vendra à celui qui tient la boutique maintenant.",
+            en: "Pops lowers his voice. The old man at Gold Star kept a second book for {power}: every fence, every bought cop, every debt. It's for sale.",
+            fr: "Pops baisse la voix. Le vieux du Gold Star tenait un deuxième registre pour {power} : chaque receleur, chaque flic acheté, chaque dette. Il est à vendre.",
         ),
         choices: [
             (

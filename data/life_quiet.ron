@@ -8,20 +8,20 @@
         stages: [CornerKid, Crew, Boss, Kingpin],
         title: (en: "The Bench by the Barbershop", fr: "Le banc du barbier"),
         body: (
-            en: "Two old men on the bench have been arguing since lunch about who dropped the ball in the '61 final. They've agreed on one thing: whoever walks by next will settle it. You walk by next.",
-            fr: "Sur le banc, deux vieux se disputent depuis midi : qui a lâché la balle, en finale, en 61 ? Ils ne sont d'accord que sur un point : la prochaine personne qui passe tranchera. C'est toi qui passes.",
+            en: "Two old men have been arguing since lunch: who dropped the ball in the '61 final? Whoever walks by next will settle it. You walk by next.",
+            fr: "Deux vieux se disputent depuis midi : qui a lâché la balle, en finale, en 61 ? La prochaine personne qui passe tranchera. C'est toi qui passes.",
         ),
         choices: [
             (
                 label: (en: "Pick a side", fr: "Choisir un camp"),
                 hint: (en: "One friend, one sulk.", fr: "Un ami, et un boudeur."),
-                result: (en: "The winner shakes your hand with both of his. The loser says you're too young to know anything. By evening they've swapped sides and started again.", fr: "Le gagnant te serre la main à deux mains. Le perdant dit que tu n'y connais rien, à ton âge. Le soir, ils ont échangé leurs camps et recommencent."),
+                result: (en: "The winner shakes your hand with both of his. The loser says you're too young. By evening they've swapped sides and started again.", fr: "Le gagnant te serre la main à deux mains. Le perdant dit que tu n'y connais rien. Le soir, ils ont échangé leurs camps et recommencent."),
                 effects: [Respect(2), Standing(1)],
             ),
             (
                 label: (en: "Sit down and hear both stories", fr: "T'asseoir et écouter les deux versions"),
                 hint: (en: "It costs you an afternoon.", fr: "Ça te coûte un après-midi."),
-                result: (en: "It takes two hours, and neither story is about baseball. When you get up, they shift along without a word, so that next time there'll be room.", fr: "Ça prend deux heures, et aucune des deux histoires ne parle de base-ball. Quand tu te lèves, ils se poussent sans un mot. La prochaine fois, il y aura de la place."),
+                result: (en: "It takes two hours, and neither story is about baseball. When you get up, they shift along, so that next time there's room.", fr: "Ça prend deux heures, et aucune histoire ne parle de base-ball. Quand tu te lèves, ils se poussent, pour que tu aies ta place la prochaine fois."),
                 effects: [Heart(3), Nerve(3), Standing(1)],
             ),
         ],
@@ -33,8 +33,8 @@
         stages: [CornerKid, Crew, Boss, Kingpin],
         title: (en: "The Streetlight", fr: "Le lampadaire"),
         body: (
-            en: "The light outside the laundromat has been out for nine days. The city says Thursday. The city didn't say which one. People have started walking home on the other side.",
-            fr: "Le lampadaire devant la laverie est éteint depuis neuf jours. La ville dit : jeudi. Elle n'a pas dit lequel. Les gens rentrent par l'autre trottoir.",
+            en: "The light outside the laundromat has been out for nine days. The city said Thursday. It didn't say which one.",
+            fr: "Le lampadaire devant la laverie est éteint depuis neuf jours. La ville a dit : jeudi. Elle n'a pas dit lequel.",
         ),
         choices: [
             (
@@ -47,13 +47,13 @@
             (
                 label: (en: "Climb up there yourself", fr: "Y grimper toi-même"),
                 hint: (en: "Free. A little dangerous.", fr: "Gratuit. Un peu dangereux."),
-                result: (en: "You get a shock, a round of applause and a burnt thumb. The light flickers like an old film, but it holds, and it's yours.", fr: "Tu prends une décharge, des applaudissements et une brûlure au pouce. La lumière tremble comme un vieux film, mais elle tient. C'est la tienne."),
+                result: (en: "A shock, a round of applause and a burnt thumb. The light flickers like an old film, but it holds, and it's yours.", fr: "Une décharge, des applaudissements, une brûlure au pouce. La lumière tremble comme un vieux film, mais elle tient. C'est la tienne."),
                 effects: [Health(-4), Respect(2), Standing(3)],
             ),
             (
                 label: (en: "Leave it dark", fr: "Laisser le noir"),
                 hint: (en: "Dark suits some of your business.", fr: "Le noir arrange certaines de tes affaires."),
-                result: (en: "It's a good fortnight for anyone who doesn't care to be seen. Mrs. Ortiz buys a flashlight, and shines it at your shoes when she passes.", fr: "Deux bonnes semaines pour qui n'aime pas être vu. Mme Ortiz s'achète une lampe de poche, et la braque sur tes chaussures quand elle passe."),
+                result: (en: "A good fortnight for anyone who'd rather not be seen. Mrs. Ortiz buys a flashlight, and shines it at your shoes.", fr: "Deux bonnes semaines pour qui n'aime pas être vu. Mme Ortiz s'achète une lampe de poche, et la braque sur tes chaussures."),
                 effects: [Cash(120), Heat(-3), Heart(-3)],
             ),
         ],
@@ -65,19 +65,19 @@
         stages: [CornerKid, Crew, Boss, Kingpin],
         title: (en: "How Much Do You Make?", fr: "Tu gagnes combien ?"),
         body: (
-            en: "A kid with a school bag stops in front of you and looks up. \"How much do you make?\" There's no cheek in it. It's a sum the kid is trying to finish.",
-            fr: "Un enfant avec un cartable s'arrête devant toi et lève la tête. « Tu gagnes combien ? » Ce n'est pas de l'insolence. C'est un calcul qu'il essaie de finir.",
+            en: "A kid with a school bag looks up at you. \"How much do you make?\" It isn't cheek. It's a sum the kid is trying to finish.",
+            fr: "Un enfant avec un cartable lève la tête vers toi. « Tu gagnes combien ? » Ce n'est pas de l'insolence. C'est un calcul qu'il essaie de finir.",
         ),
         choices: [
             (
                 label: (en: "\"Less than it costs.\"", fr: "« Moins que ce que ça coûte. »"),
                 hint: (en: "The truth, more or less.", fr: "La vérité, à peu près."),
-                result: (en: "The kid thinks it over and writes something on the back of a hand. \"That's what my mother said you'd say,\" says the kid, and goes to school.", fr: "L'enfant réfléchit, puis note quelque chose sur le dos de sa main. « Ma mère avait dit que tu dirais ça », répond-il, et il part à l'école."),
+                result: (en: "The kid writes something on the back of a hand. \"That's what my mother said you'd say.\" Then it's time for school.", fr: "L'enfant note quelque chose sur le dos de sa main. « Ma mère avait dit que tu dirais ça. » Puis c'est l'heure de l'école."),
                 effects: [Heart(4), Respect(-1)],
             ),
             (
                 label: (en: "\"More than your teacher.\"", fr: "« Plus que ta maîtresse. »"),
-                hint: (en: "Also the truth. It'll go round the yard.", fr: "La vérité aussi. Ça fera le tour de la cour."),
+                hint: (en: "Also the truth. The whole yard will know.", fr: "La vérité aussi. Toute la cour le saura."),
                 result: (en: "By Friday three more kids are standing where that one stood, all of them looking up. You find another way home for a while.", fr: "Vendredi, ils sont trois de plus au même endroit, la tête levée. Pendant un temps, tu rentres par un autre chemin."),
                 effects: [Respect(3), Heart(-3)],
             ),
@@ -90,27 +90,27 @@
         stages: [CornerKid, Crew, Boss, Kingpin],
         title: (en: "A Card with Gold Edges", fr: "Un carton doré sur tranche"),
         body: (
-            en: "A wedding invitation, gold edges, your name spelled right. You don't know the bride. You don't know the groom. On the back, in ballpoint: \"You helped my father once. Please come.\"",
-            fr: "Une invitation à un mariage, dorée sur tranche, ton nom sans faute. Tu ne connais ni la mariée ni le marié. Au dos, au stylo : « Tu as aidé mon père, une fois. Viens, s'il te plaît. »",
+            en: "A wedding invitation, gold edges. You know neither the bride nor the groom. On the back, in ballpoint: \"You helped my father once. Please come.\"",
+            fr: "Une invitation à un mariage, dorée sur tranche. Tu ne connais ni la mariée ni le marié. Au dos, au stylo : « Tu as aidé mon père, une fois. Viens. »",
         ),
         choices: [
             (
                 label: (en: "Go, with an envelope", fr: "Y aller, avec une enveloppe"),
                 hint: (en: "$150, and a table near the band.", fr: "150 $, et une table près de l'orchestre."),
-                result: (en: "They put you with the uncles. All evening people bring you food and tell you what you did, each one a little differently. You recognise none of it, and wish it were all true.", fr: "On t'assoit avec les oncles. Toute la soirée, on t'apporte à manger et on te raconte ce que tu as fait, chacun à sa façon. Tu ne reconnais rien. Tu voudrais que tout soit vrai."),
+                result: (en: "All evening people bring you food and tell you what you did, each a little differently. You recognise none of it. You wish it were true.", fr: "Toute la soirée, on te sert et on te raconte ce que tu as fait, chacun à sa façon. Tu ne reconnais rien. Tu voudrais que ce soit vrai."),
                 cost: 150,
                 effects: [Cash(-150), Heart(4), Standing(3)],
             ),
             (
-                label: (en: "Stand at the back of the church", fr: "Rester au fond de l'église"),
+                label: (en: "Stand at the back", fr: "Rester au fond de l'église"),
                 hint: (en: "Free. Nobody has to know.", fr: "Gratuit. Personne n'a besoin de le savoir."),
-                result: (en: "You leave before the end. On the steps there's an old man, smoking, in a good suit. He nods at you as if you'd both kept an appointment. You still can't place him.", fr: "Tu pars avant la fin. Sur les marches, un vieil homme fume, en beau costume. Il te salue comme si vous aviez rendez-vous. Tu ne le remets toujours pas."),
+                result: (en: "On the church steps an old man in a good suit is smoking. He nods as if you had an appointment. You can't place him.", fr: "Sur les marches de l'église, un vieil homme fume, en beau costume. Il te salue comme si vous aviez rendez-vous. Tu ne le remets pas."),
                 effects: [Heart(2), Nerve(2)],
             ),
             (
                 label: (en: "Put it in the drawer", fr: "La mettre dans le tiroir"),
                 hint: (en: "You have a business to run.", fr: "Tu as des affaires à mener."),
-                result: (en: "You spend that Saturday counting. Around four you stop, for no reason, and look at the clock, and then you have to start the pile again.", fr: "Ce samedi-là, tu comptes. Vers quatre heures, tu t'arrêtes sans raison, tu regardes l'heure, et tu dois recommencer la pile."),
+                result: (en: "You spend that Saturday counting. Around four you look at the clock, for no reason, and have to start the pile again.", fr: "Ce samedi-là, tu comptes. Vers quatre heures, tu regardes l'heure, sans raison, et tu dois recommencer la pile."),
                 effects: [Cash(200), Heart(-2)],
             ),
         ],
@@ -122,27 +122,27 @@
         stages: [CornerKid, Crew, Boss, Kingpin],
         title: (en: "Water in the Basement", fr: "De l'eau dans la cave"),
         body: (
-            en: "Three days of rain, and the drain on the Row gives up. There's a foot of water in the basement of number nine, and nine families keep their boxes down there: photographs, winter coats, somebody's accordion.",
-            fr: "Trois jours de pluie, et l'égout de la rue des Laveries abandonne. Trente centimètres d'eau dans la cave du numéro neuf, où neuf familles gardent leurs cartons : des photos, des manteaux, l'accordéon de quelqu'un.",
+            en: "Three days of rain, and a foot of water in the basement of number nine. Nine families keep their boxes there: photographs, winter coats, somebody's accordion.",
+            fr: "Trois jours de pluie, et trente centimètres d'eau dans la cave du numéro neuf. Neuf familles y gardent leurs cartons : des photos, des manteaux, l'accordéon de quelqu'un.",
         ),
         choices: [
             (
                 label: (en: "Take your shoes off and carry", fr: "Enlever tes chaussures et porter"),
                 hint: (en: "Hard on the back, good for the block.", fr: "Dur pour le dos, bon pour la rue."),
-                result: (en: "You make a chain on the stairs, thirty people, hand to hand. The accordion comes up last. Somebody shakes the water out of it and it plays one long note, and everyone claps.", fr: "Vous faites la chaîne dans l'escalier, trente personnes, de main en main. L'accordéon sort en dernier. On le secoue, il joue une seule longue note, et tout le monde applaudit."),
+                result: (en: "Thirty people on the stairs, hand to hand. The accordion comes up last. Shaken dry, it plays one long note, and everyone claps.", fr: "Trente personnes dans l'escalier, de main en main. L'accordéon sort en dernier. On le secoue, il joue une longue note, et tout le monde applaudit."),
                 effects: [Health(-3), Standing(4), Heart(3)],
             ),
             (
                 label: (en: "Wake up a plumber", fr: "Réveiller un plombier"),
                 hint: (en: "$120. Dry by morning.", fr: "120 $. Au sec demain matin."),
-                result: (en: "He comes in a raincoat over his pajamas, because it's you. By morning there's a line on the wall where the water stopped, and somebody has written the date beside it.", fr: "Il vient en imperméable sur son pyjama, parce que c'est toi. Au matin, il reste un trait sur le mur, là où l'eau s'est arrêtée. Quelqu'un a noté la date à côté."),
+                result: (en: "He comes in a raincoat over his pajamas, because it's you. Next day somebody has marked the water line on the wall, and dated it.", fr: "Il vient en imperméable sur son pyjama, parce que c'est toi. Le lendemain, quelqu'un a marqué le niveau de l'eau sur le mur, avec la date."),
                 cost: 120,
                 effects: [Cash(-120), Respect(2), Standing(3)],
             ),
             (
                 label: (en: "It isn't your building", fr: "Ce n'est pas ton immeuble"),
                 hint: (en: "Nothing lost. Nothing of yours.", fr: "Rien de perdu. Rien à toi."),
-                result: (en: "On Sunday the photographs are pegged out on the washing lines to dry, hundreds of them, faces out. You walk underneath with your collar up.", fr: "Le dimanche, les photos sèchent sur les cordes à linge, par centaines, tournées vers la rue. Tu passes dessous, le col relevé."),
+                result: (en: "On Sunday the photographs hang on the washing lines to dry, hundreds of them, faces out. You walk underneath with your collar up.", fr: "Le dimanche, les photos sèchent sur les cordes à linge, par centaines, tournées vers la rue. Tu passes dessous, le col relevé."),
                 effects: [Standing(-2), Heart(-3)],
             ),
         ],
@@ -154,26 +154,26 @@
         stages: [CornerKid, Crew, Boss, Kingpin],
         title: (en: "A Letter for Someone Else", fr: "Une lettre pour quelqu'un d'autre"),
         body: (
-            en: "There's a letter in your box for a name you've never heard, at your address, with a stamp from very far away. It has been folded and unfolded a good many times by somebody who wasn't sure about sending it.",
-            fr: "Dans ta boîte, une lettre pour un nom que tu n'as jamais entendu, à ton adresse, avec un timbre de très loin. On l'a pliée et dépliée bien des fois avant de se décider à l'envoyer.",
+            en: "A letter in your box, your address, a name you've never heard, a stamp from very far away. Somebody folded it many times before daring to send it.",
+            fr: "Dans ta boîte, une lettre : ton adresse, un nom inconnu, un timbre de très loin. On l'a pliée et dépliée bien des fois avant d'oser l'envoyer.",
         ),
         choices: [
             (
                 label: (en: "Ask until you find them", fr: "Chercher jusqu'à trouver"),
                 hint: (en: "A week of doors and staircases.", fr: "Une semaine de portes et d'escaliers."),
-                result: (en: "You find her on the other side of town, over a bakery. She reads it standing up. Then she gives you a warm roll and closes the door very gently, and you never learn what it said.", fr: "Tu la trouves à l'autre bout de la ville, au-dessus d'une boulangerie. Elle lit debout. Puis elle te donne un petit pain chaud et ferme la porte tout doucement. Tu ne sauras jamais ce qu'il y avait dedans."),
+                result: (en: "You find her across town, over a bakery. She reads it standing, gives you a warm roll, and closes the door. You never learn more.", fr: "Tu la trouves à l'autre bout de la ville, au-dessus d'une boulangerie. Elle lit debout, te donne un petit pain chaud et referme. Tu n'en sauras jamais plus."),
                 effects: [Heart(4), Nerve(2)],
             ),
             (
                 label: (en: "Open it", fr: "L'ouvrir"),
                 hint: (en: "Nobody will ever know.", fr: "Personne ne le saura jamais."),
-                result: (en: "Four lines. \"I was wrong about the money. I was wrong about you. I'm still here. I'm still here.\" You put it back in the envelope, and you can't get it to lie flat.", fr: "Quatre lignes. « J'ai eu tort pour l'argent. J'ai eu tort pour toi. Je suis toujours là. Je suis toujours là. » Tu la remets dans l'enveloppe, qui ne veut plus rester plate."),
+                result: (en: "\"I was wrong about the money. I was wrong about you. I'm still here.\" You put it back, and the envelope won't lie flat.", fr: "« J'ai eu tort pour l'argent. J'ai eu tort pour toi. Je suis toujours là. » Tu la remets dans l'enveloppe, qui ne veut plus rester plate."),
                 effects: [Heart(-2), Nerve(-3)],
             ),
             (
                 label: (en: "Give it back to the mailman", fr: "La rendre au facteur"),
                 hint: (en: "The proper thing. The easy one, too.", fr: "Ce qu'il faut faire. Et le plus facile."),
-                result: (en: "He looks at the name, then at the stamp, then at you. \"Third one this year,\" he says, and puts it in a different pocket from the others.", fr: "Il regarde le nom, puis le timbre, puis toi. « La troisième cette année », dit-il, et il la range dans une autre poche que les autres."),
+                result: (en: "He looks at the name, the stamp, and you. \"Third one this year,\" he says, and puts it in a different pocket from the rest.", fr: "Il regarde le nom, le timbre, puis toi. « La troisième cette année », dit-il, et il la range dans une autre poche que les autres."),
                 effects: [Standing(1)],
             ),
         ],
