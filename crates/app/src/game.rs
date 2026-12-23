@@ -6,6 +6,7 @@ use engine::{
 };
 use leptos::{prelude::*, task::spawn_local};
 
+use crate::act;
 use crate::auth::{Account, SignIn, SignOut, auth_status};
 use crate::cast;
 use crate::cutin::{Callout, Intro, LangPick, SituationStage};
@@ -646,6 +647,21 @@ pub fn GameScreen() -> impl IntoView {
         });
     });
 
+    // The scene of an energy action: it opens on the tap, and closes on what came back.
+    let act_start = move |act: Act, corner: Option<(&str, engine::Approach)>| {
+        me.with_untracked(|m| {
+            if let Some(m) = m {
+                act::start(act, corner, &m.player, lang.get_untracked());
+            }
+        });
+    };
+    let act_end = move |act: Act, answer: Option<&PlayerView>| {
+        me.with_untracked(|m| {
+            let players = m.as_ref().zip(answer).map(|(m, v)| (&m.player, &v.player));
+            act::end(act, players, lang.get_untracked());
+        });
+    };
+
     let on_act = Callback::new(move |act: Act| {
         if act == Act::TakeCorner {
             sheet.set(Some(String::new()));
@@ -661,9 +677,11 @@ pub fn GameScreen() -> impl IntoView {
             Act::Collect | Act::TakeCorner => crew.unwrap_or("you"),
             Act::Recruit | Act::LayLow => "pops",
         });
+        act_start(act, None);
         spawn_local(async move {
             let answer = hustle(id, format!("{act:?}")).await;
             busy.set(false);
+            act_end(act, answer.as_ref().ok());
             match answer {
                 Ok(v) => apply(v),
                 Err(e) => fail(e),
@@ -681,9 +699,11 @@ pub fn GameScreen() -> impl IntoView {
             engine::Approach::Force => crew.unwrap_or("you"),
             _ => "you",
         });
+        act_start(Act::TakeCorner, Some((&corner, approach)));
         spawn_local(async move {
             let answer = take_corner(id, corner, format!("{approach:?}")).await;
             busy.set(false);
+            act_end(Act::TakeCorner, answer.as_ref().ok());
             match answer {
                 Ok(v) => apply(v),
                 Err(e) => fail(e),
