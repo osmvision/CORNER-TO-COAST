@@ -187,6 +187,40 @@ void main() {
  * world lines up with America. Returns {group, mesh, fog, countries, names, pick(uv), select(id),
  * centre(id), name(c), setLang(lang), tick(seconds), dispose}.
  */
+/**
+ * Paints with soft edges. Safari has no canvas blur: there the paint goes on a small canvas that is
+ * stretched back in doubling steps, which blurs it just as well.
+ */
+function softly(g, px, paint) {
+  if ('filter' in g) {
+    g.filter = `blur(${px}px)`;
+    paint(g);
+    g.filter = 'none';
+    return;
+  }
+  const { width: w, height: h } = g.canvas;
+  let k = Math.max(1, px * 1.5);
+  const sheet = (scale) => {
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(w / scale);
+    c.height = Math.ceil(h / scale);
+    return c;
+  };
+  let c = sheet(k);
+  const s = c.getContext('2d');
+  s.scale(c.width / w, c.height / h);
+  paint(s);
+  while (k > 2) {
+    k /= 2;
+    const up = sheet(k);
+    const u = up.getContext('2d');
+    u.imageSmoothingQuality = 'high';
+    u.drawImage(c, 0, 0, up.width, up.height);
+    c = up;
+  }
+  g.drawImage(c, 0, 0, w, h);
+}
+
 export async function buildAtlas(opts) {
   const { lon0, lat0, k, kx } = opts.proj;
   const lonX = (lon) => (lon - lon0) * kx;
@@ -347,15 +381,11 @@ export async function buildAtlas(opts) {
     const fy = (lat) => ((90 - lat) / 180) * (F / 2);
     const usPath = pathOf(us, fx, fy);
     mg.globalCompositeOperation = 'destination-out';
-    mg.filter = `blur(${F / 90}px)`;
     mg.globalAlpha = 0.55;
-    mg.lineWidth = F / 70;
-    mg.stroke(usPath);
-    mg.fill(usPath, 'evenodd');
-    mg.filter = `blur(${F / 600}px)`;
+    softly(mg, F / 90, (g) => { g.lineWidth = F / 70; g.stroke(usPath); });
+    softly(mg, F / 90, (g) => g.fill(usPath, 'evenodd'));
     mg.globalAlpha = 1;
-    mg.fill(usPath, 'evenodd');
-    mg.filter = 'none';
+    softly(mg, F / 600, (g) => g.fill(usPath, 'evenodd'));
     // The Aleutians reach the edge of the sheet: close the fog again before it, or the edge shows as a cut.
     mg.globalCompositeOperation = 'source-over';
     for (const [edge, inner] of [[0, F * 0.045], [F, F * 0.955]]) {
@@ -376,13 +406,11 @@ export async function buildAtlas(opts) {
   lg.fillStyle = '#000';
   lg.fillRect(0, 0, F, F / 2);
   lg.fillStyle = '#fff';
-  lg.filter = `blur(${F / 1400}px)`;
   {
     const fx = (lon) => ((lon + 180) / 360) * F;
     const fy = (lat) => ((90 - lat) / 180) * (F / 2);
-    for (const c of countries) lg.fill(pathOf(c, fx, fy), 'evenodd');
+    softly(lg, F / 1400, (g) => { g.fillStyle = '#fff'; for (const c of countries) g.fill(pathOf(c, fx, fy), 'evenodd'); });
   }
-  lg.filter = 'none';
   const landTex = new THREE.CanvasTexture(landCanvas);
   const noise = cloudTexture();
   const fogUniforms = {

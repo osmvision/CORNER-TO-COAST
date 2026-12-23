@@ -372,11 +372,16 @@ select {
 
   .pick {
     display: grid;
+    align-content: center;
     gap: 3px;
     text-align: left;
     text-transform: none;
     letter-spacing: 0;
     padding: 0.55em 0.7em;
+
+    &:has(small) {
+      align-content: start;
+    }
 
     b {
       font: 800 0.85rem/1.15 var(--label);
