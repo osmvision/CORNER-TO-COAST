@@ -10,9 +10,7 @@ import sys
 
 import numpy as np
 from PIL import Image, ImageFilter
-from psd_tools import PSDImage
 
-SRC, OUT = sys.argv[1], sys.argv[2]
 W, H = 1100, 594
 LIMIT = 68_000
 INK, PAPER = np.array([18, 17, 16], np.float32), np.array([240, 226, 192], np.float32)
@@ -59,8 +57,10 @@ def tone(im):
     return Image.fromarray(np.clip(out + grain[..., None], 0, 255).astype(np.uint8))
 
 
-def build(name, file, left, top, width):
-    im = PSDImage.open(os.path.join(SRC, file + ".psd")).topil().convert("RGB")
+def build(src, out, name, file, left, top, width):
+    from psd_tools import PSDImage
+
+    im = PSDImage.open(os.path.join(src, file + ".psd")).topil().convert("RGB")
     w = im.width * width
     h = w * H / W
     if h > im.height:
@@ -76,12 +76,13 @@ def build(name, file, left, top, width):
         im.save(b, "WEBP", quality=q, method=6)
         if b.tell() < LIMIT:
             break
-    with open(os.path.join(OUT, name + ".webp"), "wb") as f:
+    with open(os.path.join(out, name + ".webp"), "wb") as f:
         f.write(b.getvalue())
     print(name, q, b.tell())
 
 
-for name, spec in SCENES.items():
-    if len(sys.argv) < 4 or name in sys.argv[3:]:
-        build(name, *spec)
-        gc.collect()
+if __name__ == "__main__":
+    for name, spec in SCENES.items():
+        if len(sys.argv) < 4 or name in sys.argv[3:]:
+            build(sys.argv[1], sys.argv[2], name, *spec)
+            gc.collect()
