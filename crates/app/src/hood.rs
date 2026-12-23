@@ -35,8 +35,8 @@ fn approach_hint(l: Lang, a: Approach) -> &'static str {
     }
 }
 
-fn blocker_text(l: Lang, b: Blocker) -> &'static str {
-    match b {
+fn blocker_text(l: Lang, b: Blocker) -> String {
+    let text = match b {
         Blocker::Yours => l.of("Already yours.", "Déjà à toi."),
         Blocker::NoCrew => l.of(
             "You need a crew for this.",
@@ -48,7 +48,18 @@ fn blocker_text(l: Lang, b: Blocker) -> &'static str {
             "Finish the First Night first.",
             "Termine d'abord la première nuit.",
         ),
-    }
+        Blocker::Settling(1) => l.of(
+            "Your crew is settling into the last corner. One week to go.",
+            "Ton équipe s'installe au dernier coin. Encore une semaine.",
+        ),
+        Blocker::Settling(n) => {
+            return match l {
+                Lang::En => format!("Your crew is settling into the last corner. {n} weeks to go."),
+                Lang::Fr => format!("Ton équipe s'installe au dernier coin. Encore {n} semaines."),
+            };
+        }
+    };
+    text.to_owned()
 }
 
 /// The colour and name of whoever holds a corner, as the player's city sees it.
@@ -201,7 +212,7 @@ pub fn CornerSheet(
                                             (true, None) => Some(l.of(
                                                 "Answer the scene on screen first.",
                                                 "Réponds d'abord à la scène en cours.",
-                                            )),
+                                            ).to_owned()),
                                             _ => None,
                                         };
                                         let cost = if odds.cash > 0 {

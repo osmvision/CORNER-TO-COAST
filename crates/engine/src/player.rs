@@ -95,6 +95,8 @@ pub enum PEffect {
     Promote,
     /// The campaign ends with this ending id from data/endings.ron.
     End(String),
+    /// An answer to the rival's card (see nemesis.rs).
+    Foe(crate::nemesis::FoeEffect),
 }
 
 /// Where a life stands; see docs/life-campaign.md §3.
@@ -217,6 +219,9 @@ pub struct Due {
     pub effects: Vec<PEffect>,
     pub note: Text,
     pub tone: Tone,
+    /// What a crew member hides: nothing comes of it if they have already left.
+    #[serde(default)]
+    pub who: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -279,6 +284,9 @@ pub struct Player {
     /// The corner a gang wants back, if any.
     #[serde(default)]
     pub contested: Option<String>,
+    /// Weeks before the crew has the last corner in hand and can go after another.
+    #[serde(default)]
+    pub settling: u8,
     #[serde(default)]
     pub week_mark: Option<WeekMark>,
     /// The last few weeks, as the paper printed them.
@@ -295,6 +303,9 @@ pub struct Player {
     /// The life campaign: age, stage, body, family, heirs and ending. See campaign.rs.
     #[serde(default)]
     pub life: crate::campaign::Life,
+    /// The boss who is after them. See nemesis.rs.
+    #[serde(default)]
+    pub nemesis: Option<crate::nemesis::Nemesis>,
 }
 
 /// A threat is announced a full week ahead, so there is always a turn to answer it in.
@@ -387,6 +398,8 @@ pub enum GameError {
     NotLastChapter,
     /// A raid or the rivals are at the door: answer that scene first.
     AnswerFirst,
+    /// The game that was played is not the one on the table any more (another tab, another week).
+    StaleGame,
 }
 
 /// Player ids come from the browser: 8 to 64 letters, digits or dashes.
@@ -422,6 +435,7 @@ pub fn situation(id: &str) -> Option<&'static Situation> {
     situations()
         .iter()
         .chain(crate::life::life_events())
+        .chain(crate::nemesis::foe_cards())
         .find(|s| s.id == id)
 }
 
@@ -444,7 +458,7 @@ const FIRST: [&str; 16] = [
     "Ray", "Nico", "Dee", "Marcus", "Benny", "Toni", "Sal", "Rico", "Jojo", "Vera", "Earl",
     "Manny", "Tasha", "Lenny", "Kiki", "Wes",
 ];
-const LAST: [&str; 16] = [
+pub(crate) const LAST: [&str; 16] = [
     "Coles", "Duarte", "Pike", "Okafor", "Brandt", "Russo", "Kim", "Harlan", "Vega", "Moss",
     "Quinn", "Abara", "Lyle", "Novak", "Price", "Santos",
 ];
@@ -588,6 +602,7 @@ impl Player {
                 PEffect::Page => {
                     self.roll_page(tick, 1000);
                 }
+                PEffect::Foe(e) => self.foe_effect(tick, *e),
                 PEffect::Raid => self.raid(tick),
                 PEffect::RivalMove => self.rival_move(tick),
                 PEffect::Cede => {
@@ -654,6 +669,7 @@ impl Player {
                 effects: l.effects.clone(),
                 note: l.note.clone(),
                 tone: l.tone,
+                who: None,
             });
         }
         // Two flags move the bloodline's name instead of being kept.
@@ -870,10 +886,16 @@ impl Player {
             .partition(|d| d.due <= tick);
         self.scheduled = later;
         for d in due {
+            if let Some(who) = &d.who
+                && !self.crew.iter().any(|m| &m.name == who)
+            {
+                continue;
+            }
             self.apply(tick, &d.effects);
             self.note(tick, d.note, d.tone);
         }
         self.echo_tick(tick);
+        self.foe_tick(tick);
 
         if self.situation.is_none()
             && tick >= self.last_situation + 4
@@ -893,6 +915,7 @@ impl Player {
 
     /// The raid lands, unless the heat has cooled. A player who already took a loss is spared.
     fn raid(&mut self, tick: u64) {
+        self.foe_remembers(tick, crate::Deed::Raid);
         if self.heat + 10 < self.raid_floor() || self.losses > 0 {
             self.note(
                 tick,
@@ -1031,6 +1054,7 @@ impl Player {
                 );
             }
             None if self.outnumbered()
+                && !self.foe_quiet(tick)
                 && rng.range(1, 100_000) <= 2 * self.difficulty.trouble() =>
             {
                 self.threat = Some(Threat {

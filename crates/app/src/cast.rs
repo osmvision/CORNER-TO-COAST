@@ -1,3 +1,5 @@
+use std::sync::RwLock;
+
 use crate::i18n::Lang;
 
 pub struct Member {
@@ -191,7 +193,38 @@ const AGED: [(&str, i32); 12] = [
 ];
 
 pub fn find(id: &str) -> Option<&'static Member> {
+    if id.starts_with("foe:") {
+        return foe(id);
+    }
     CAST.iter().find(|c| c.id == id)
+}
+
+/// The rival, whose id spells out the gang they run and the face they wear: `foe:harbor:p-larin`.
+/// Made once and kept: there are only so many bosses and faces.
+fn foe(id: &str) -> Option<&'static Member> {
+    static FOES: RwLock<Vec<&'static Member>> = RwLock::new(Vec::new());
+    let known = |all: &[&'static Member]| all.iter().find(|m| m.id == id).copied();
+    if let Some(m) = known(&FOES.read().ok()?) {
+        return Some(m);
+    }
+    let mut parts = id.split(':').skip(1);
+    let boss = engine::foe_boss(parts.next()?)?;
+    let face = parts.next()?;
+    if !engine::PORTRAITS.contains(&face) {
+        return None;
+    }
+    let mut all = FOES.write().ok()?;
+    if let Some(m) = known(&all) {
+        return Some(m);
+    }
+    let made: &'static Member = Box::leak(Box::new(m(
+        Box::leak(id.to_owned().into_boxed_str()),
+        (&boss.name, &boss.name),
+        ("Runs {rival}", "À la tête de {rival}"),
+        true,
+    )));
+    all.push(made);
+    Some(made)
 }
 
 impl Member {
@@ -204,7 +237,12 @@ impl Member {
     }
 
     pub fn src(&self) -> Option<String> {
-        self.face.then(|| format!("/cast/{}.webp", self.id))
+        self.face.then(|| format!("/cast/{}.webp", self.file()))
+    }
+
+    /// The file name of the portrait: the rival's is the last part of their id.
+    fn file(&self) -> &'static str {
+        self.id.rsplit(':').next().unwrap_or(self.id)
     }
 
     /// The portrait for that year: Robin starts as a child, and those who last grow old.
@@ -216,7 +254,8 @@ impl Member {
         } else {
             ""
         };
-        self.face.then(|| format!("/cast/{}{age}.webp", self.id))
+        self.face
+            .then(|| format!("/cast/{}{age}.webp", self.file()))
     }
 }
 

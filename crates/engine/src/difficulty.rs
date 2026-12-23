@@ -81,6 +81,16 @@ impl Difficulty {
         self.of(60, 100, 200)
     }
 
+    /// How long the crew needs to settle into a new corner, in percent.
+    pub(crate) fn settling(self) -> i64 {
+        self.of(70, 100, 130)
+    }
+
+    /// What a blow costs in health, in percent.
+    pub(crate) fn harm(self) -> i64 {
+        self.of(60, 100, 125)
+    }
+
     /// Respect it takes, per corner held, for the rivals to leave you alone.
     pub(crate) fn respect_per_corner(self) -> i32 {
         self.of(8, 10, 14)

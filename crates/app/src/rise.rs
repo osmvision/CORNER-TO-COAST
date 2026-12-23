@@ -194,6 +194,16 @@ pub fn Celebration(
                 }
                 .into_any()
             }
+            EventKind::Rival { beat, who, name, text } => view! {
+                <crate::nemesis::RivalSays beat who name text lang fill on_next=Callback::new(move |()| next())/>
+            }
+            .into_any(),
+            EventKind::GoalDone { name, reward, rep } => big(
+                (move || lang.get().of("Finished", "C'est fait")).into_any(),
+                pick(name).into_any(),
+                view! { <p>{pick(reward)}" "{move || format!("+{rep} {}", lang.get().of("rep", "rép."))}</p> }.into_any(),
+                "goal-done",
+            ),
             EventKind::Shift { streak, cash, rep, grace } => small(
                 view! {
                     <div class="punch big-punch">

@@ -85,6 +85,7 @@ dependencies = [
  "sha2 0.11.3",
  "tokio",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 

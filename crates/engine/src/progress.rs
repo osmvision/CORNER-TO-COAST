@@ -82,6 +82,20 @@ pub enum EventKind {
         text: Text,
         tone: Tone,
     },
+    /// The rival speaks, or strikes.
+    Rival {
+        beat: crate::nemesis::RivalBeat,
+        /// Their cast id: `foe`, the gang and the face.
+        who: String,
+        name: String,
+        text: Text,
+    },
+    /// Something almost finished just was.
+    GoalDone {
+        name: Text,
+        reward: Text,
+        rep: u32,
+    },
 }
 
 /// What claiming today's shift gives, or gave.
@@ -294,6 +308,7 @@ impl Player {
     pub(crate) fn progress_tick(&mut self, tick: u64) {
         self.cool_tick();
         self.settle_jobs(tick);
+        self.close_goals(tick, false);
     }
 
     pub fn shift_preview(&self, day: u32) -> ShiftPreview {
@@ -361,6 +376,8 @@ impl Player {
     }
 
     pub(crate) fn mark_seen(&mut self, tick: u64) {
+        self.foe_sees(tick);
+        self.close_goals(tick, false);
         self.losses = 0;
         self.seen = Some(Snapshot {
             tick,

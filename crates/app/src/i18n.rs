@@ -482,6 +482,11 @@ pub fn error(lang: Lang, message: &str) -> &'static str {
             "Tu tiens à peine debout. Fais-toi oublier et soigne-toi d'abord.",
         ),
         (
+            "StaleGame",
+            "Things moved while you were playing. Your energy is still there: try again.",
+            "Les choses ont bougé pendant que tu jouais. Ton énergie est toujours là : recommence.",
+        ),
+        (
             "AnswerFirst",
             "They're at your door. Answer them first.",
             "Ils sont à ta porte. Réponds-leur d'abord.",

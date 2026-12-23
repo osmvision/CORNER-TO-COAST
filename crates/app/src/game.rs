@@ -7,6 +7,7 @@ use engine::{
 use leptos::{prelude::*, task::spawn_local};
 
 use crate::act;
+use crate::almost::AlmostBar;
 use crate::auth::{Account, SignIn, SignOut, auth_status};
 use crate::cast;
 use crate::cutin::{Callout, Intro, LangPick, SituationStage};
@@ -17,15 +18,17 @@ use crate::life::{LifeCards, LifePanel, Move, TimeButtons, WeekButton};
 use crate::lives::LivesMenu;
 use crate::map3d::{self, Hover, Map3D, MapMode, fx};
 use crate::modes::MapModes;
+use crate::nemesis::WantedPoster;
 use crate::paper::Paper;
 use crate::place::PlaceScene;
+use crate::play;
 use crate::resbar::ResourceBar;
 use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar};
 use crate::sound::{self, SoundControl};
 use crate::{
     JoinForm, Lives, Logo, PlayerView, WorldView, decide, end_week, fast_forward, get_me,
-    get_world, hustle, join_game, list_lives, meet_heir, promotion, recap, retire, spend_money,
-    take_corner,
+    get_world, hustle, join_game, list_lives, meet_heir, move_on_rival, play_act, play_open,
+    promotion, recap, retire, spend_money, take_corner,
 };
 
 /// Fills {city}, {power}, {boss} and {rival} from the player's city.
@@ -662,6 +665,65 @@ pub fn GameScreen() -> impl IntoView {
         });
     };
 
+    // An action is played, or runs on Auto: the player's choice, remembered on the device.
+    let auto = RwSignal::new(false);
+    on_cleanup(play::close);
+    // Plays the action's game. `true` when that settled it, `false` when Auto has to do it: the
+    // player asked for it, there is nothing to play, or the game could not be shown.
+    let play_game = move |id: String, act: Act, corner: Option<(String, engine::Approach)>| async move {
+        if auto.get_untracked() || matches!(corner, Some((_, engine::Approach::Pay))) {
+            return false;
+        }
+        play::warm(act);
+        let (place, how) = corner
+            .clone()
+            .unwrap_or((String::new(), engine::Approach::Force));
+        let (name, how_name) = (format!("{act:?}"), format!("{how:?}"));
+        let dealt = play_open(id.clone(), name.clone(), place.clone(), how_name.clone()).await;
+        let opening = match dealt {
+            Ok(Some(o)) => o,
+            Ok(None) => return false,
+            Err(e) => {
+                busy.set(false);
+                fail(e);
+                return true;
+            }
+        };
+        let lang_now = lang.get_untracked();
+        let options = me.with_untracked(|m| {
+            m.as_ref().map(|m| {
+                world_now.with_value(|w| {
+                    let names = |s: &str| fill(s, lang_now, w.as_ref(), &m.player.city);
+                    play::options(&opening, act, &m.player, w.as_ref(), lang_now, names)
+                })
+            })
+        });
+        let Some(options) = options else { return false };
+        let result = match play::open(options).await {
+            play::End::Auto => return false,
+            play::End::Closed => {
+                busy.set(false);
+                return true;
+            }
+            play::End::Played(result) => result,
+        };
+        let answer = play_act(id, name, place.clone(), how_name, result).await;
+        busy.set(false);
+        match answer {
+            Ok(v) => {
+                me.with_untracked(|m| {
+                    if let Some(m) = m {
+                        let corner = corner.as_ref().map(|(id, how)| (id.as_str(), *how));
+                        act::result(act, corner, &m.player, &v.player, lang_now);
+                    }
+                });
+                apply(v);
+            }
+            Err(e) => fail(e),
+        }
+        true
+    };
+
     let on_act = Callback::new(move |act: Act| {
         if act == Act::TakeCorner {
             sheet.set(Some(String::new()));
@@ -677,8 +739,11 @@ pub fn GameScreen() -> impl IntoView {
             Act::Collect | Act::TakeCorner => crew.unwrap_or("you"),
             Act::Recruit | Act::LayLow => "pops",
         });
-        act_start(act, None);
         spawn_local(async move {
+            if play_game(id.clone(), act, None).await {
+                return;
+            }
+            act_start(act, None);
             let answer = hustle(id, format!("{act:?}")).await;
             busy.set(false);
             act_end(act, answer.as_ref().ok());
@@ -699,8 +764,12 @@ pub fn GameScreen() -> impl IntoView {
             engine::Approach::Force => crew.unwrap_or("you"),
             _ => "you",
         });
-        act_start(Act::TakeCorner, Some((&corner, approach)));
         spawn_local(async move {
+            let target = Some((corner.clone(), approach));
+            if play_game(id.clone(), Act::TakeCorner, target).await {
+                return;
+            }
+            act_start(Act::TakeCorner, Some((&corner, approach)));
             let answer = take_corner(id, corner, format!("{approach:?}")).await;
             busy.set(false);
             act_end(Act::TakeCorner, answer.as_ref().ok());
@@ -723,6 +792,22 @@ pub fn GameScreen() -> impl IntoView {
         });
         spawn_local(async move {
             let answer = spend_money(id, format!("{what:?}"), corner).await;
+            busy.set(false);
+            match answer {
+                Ok(v) => apply(v),
+                Err(e) => fail(e),
+            }
+        });
+    });
+
+    let on_rival = Callback::new(move |what: engine::FoeMove| {
+        let Some(id) = pid.get_untracked().filter(|_| !busy.get_untracked()) else {
+            return;
+        };
+        busy.set(true);
+        voice.set_value("you");
+        spawn_local(async move {
+            let answer = move_on_rival(id, format!("{what:?}")).await;
             busy.set(false);
             match answer {
                 Ok(v) => apply(v),
@@ -864,14 +949,16 @@ pub fn GameScreen() -> impl IntoView {
             {move || ready.get().then(|| if joined.get() {
                 view! {
                     <div class="dossier" class:open=move || dossier.get()>
-                        <FilePanel me world lang fill=fill_here on_enter busy on_move show_end dossier sheet/>
+                        <FilePanel me world lang fill=fill_here on_enter busy on_move show_end dossier sheet auto/>
                         <div class="rightcol">
+                            <WantedPoster me lang fill=fill_here busy sheet on_move=on_rival/>
                             <JobsPanel me lang/>
                             <LedgerPanel me world lang/>
                             <SignOut auth lang/>
                         </div>
                     </div>
                     <ActionBar me lang on_act/>
+                    <AlmostBar me lang fill=fill_here sheet dossier/>
                     <WeekButton me lang busy on_move show_end/>
                     <MapModes mode me dive world on_pick lang before has_before/>
                     <PlaceInspector target=inspect world me lang on_enter/>
@@ -1271,6 +1358,7 @@ fn FilePanel(
     show_end: RwSignal<bool>,
     dossier: RwSignal<bool>,
     sheet: RwSignal<Option<String>>,
+    auto: RwSignal<bool>,
 ) -> impl IntoView {
     let tx = move |k: Key| move || t(lang.get(), k);
     let get = move |f: fn(&PlayerView) -> i64| {
@@ -1378,6 +1466,7 @@ fn FilePanel(
                     }}
                 </div>
             </div>
+            <play::ModeSwitch auto lang/>
             <TimeButtons me lang busy on_move show_end/>
             <h3>{tx(Key::Crew)}</h3>
             <Show when=move || crew.with(|c| !c.is_empty()) fallback=move || view! { <p class="empty">{tx(Key::NoCrew)}</p> }>

@@ -1,3 +1,4 @@
+mod almost;
 mod board;
 mod book;
 pub mod calendar;
@@ -9,7 +10,9 @@ mod identity;
 mod jobs;
 mod life;
 mod money;
+mod nemesis;
 mod night;
+mod play;
 mod player;
 mod progress;
 mod rng;
@@ -17,6 +20,7 @@ mod turf;
 mod week;
 mod world;
 
+pub use almost::{Almost, GoalKind};
 pub use board::{Board, Leaderboard, Rank};
 pub use book::{BookSet, Page, book_sets, page, pages};
 pub use calendar::{Era, GameDate, TICKS_PER_WEEK, date_at, era_at, real_day};
@@ -36,7 +40,11 @@ pub use identity::{Background, Gender, Identity, PORTRAITS, Temperament, gendere
 pub use jobs::{JOB_SLOTS, Job, JobKind};
 pub use life::{Ending, endings, life_events, scene};
 pub use money::{DOCTOR_COST, FRONT_COST, LAWYER_COST, SAFEHOUSE_COST, SCOUT_COST, Spend};
+pub use nemesis::{
+    Deed, FOE_WEAK, Feud, FoeEffect, FoeMove, FoeOption, Nemesis, RivalBeat, foe_boss, foe_cards,
+};
 pub use night::{NIGHT_EVERY, NIGHTS_MAX};
+pub use play::{Answers, Game, Mate, Opening, Outcome, Played, Someone};
 pub use player::{
     Act, Choice, CrewMember, Entry, FIRST_NIGHT, GameError, HUSTLE_MAX, Player, RAID_DOOR,
     RIVALS_DOOR, Rung, Situation, Stage, Stat, Threat, ThreatKind, Tone, Trait, situation,

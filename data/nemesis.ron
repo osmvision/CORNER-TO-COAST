@@ -1,0 +1,222 @@
+// The rival: one neighbouring boss who is after the player until one of them falls.
+// The engine fills {foe} (their name), {foe_corner}, {foe_year}, {foe_old} (the one the heir took
+// over from) and {foe_chance}. The page fills {rival} and {city}, as everywhere else.
+// French corner names start with a capital article, so they always come before a colon.
+(
+    // Who it can be, by gang, and the faces they can wear: the first one the player did not pick.
+    bosses: [
+        (gang: "table", name: "Augustine Lark", faces: ["p-glasses", "p-daniel"], hello: (
+            en: "\"We keep a chair for everyone at my table. Yours is the one by the door. Don't get comfortable.\"",
+            fr: "« À ma table, il y a une chaise pour chacun. La tienne est près de la porte. Ne t'installe pas. »")),
+        (gang: "harbor", name: "Big Moe", faces: ["p-larin", "p-glasses"], hello: (
+            en: "\"I weigh everything that comes off my docks. I weighed you, too. It didn't take long.\"",
+            fr: "« Je pèse tout ce qui sort de mes quais. Toi aussi, je t'ai pesé[|e]. Ça n'a pas pris longtemps. »")),
+        (gang: "common", name: "Nora Quill", faces: ["p-dana", "p-katrin"], hello: (
+            en: "\"I have a file on everyone who can hurt me. Yours is one page. I left room.\"",
+            fr: "« J'ai un dossier sur tous ceux qui peuvent me nuire. Le tien fait une page. J'ai laissé de la place. »")),
+        (gang: "saints", name: "Chrome Wheeler", faces: ["p-larin", "p-daniel"], hello: (
+            en: "\"Nice little street. I had one like it once. Then I wanted the next one.\"",
+            fr: "« Jolie petite rue. J'en avais une pareille, avant. Puis j'ai voulu la suivante. »")),
+        (gang: "lakeshore", name: "Frankie Morrow", faces: ["p-katrin", "p-helen"], hello: (
+            en: "\"Somebody you trust told me your name. I won't say who. Sleep well.\"",
+            fr: "« Quelqu'un en qui tu as confiance m'a donné ton nom. Je ne dirai pas qui. Dors bien. »")),
+        (gang: "coral", name: "Elena Varga", faces: ["p-katrin", "p-dana"], hello: (
+            en: "\"I came to see who everyone's talking about. I expected better shoes.\"",
+            fr: "« Je suis venue voir de qui tout le monde parle. J'attendais de plus belles chaussures. »")),
+        (gang: "second", name: "Mama Josette", faces: ["p-helen", "p-dana"], hello: (
+            en: "\"Child, I have buried people who were in more of a hurry than you. Take your time.\"",
+            fr: "« Mon enfant, j'ai enterré des gens plus pressés que toi. Prends ton temps. »")),
+        (gang: "crown", name: "J.T. Calloway", faces: ["p-daniel", "p-larin"], hello: (
+            en: "\"I like luck. I like taking it off people even more. You look lucky.\"",
+            fr: "« J'aime la chance. J'aime encore plus la prendre aux autres. Tu as l'air d'en avoir. »")),
+        (gang: "hollow", name: "Ezra Pruitt", faces: ["p-larin", "p-glasses"], hello: (
+            en: "\"Where I come from, a fence means something. You just leaned on mine.\"",
+            fr: "« Chez moi, une clôture veut dire quelque chose. Tu viens de t'appuyer sur la mienne. »")),
+        (gang: "lonestar", name: "Wade Haskell", faces: ["p-daniel", "p-larin"], hello: (
+            en: "\"Everything around here ends up mine. I thought it'd be polite to say it early.\"",
+            fr: "« Par ici, tout finit par être à moi. Je trouvais poli de te le dire tôt. »")),
+        (gang: "desert", name: "Dahlia Crane", faces: ["p-dana", "p-katrin"], hello: (
+            en: "\"I looked at your numbers. You're a small debt that hasn't noticed yet.\"",
+            fr: "« J'ai regardé tes chiffres. Tu es une petite dette qui ne le sait pas encore. »")),
+        (gang: "fog", name: "Nathan Sorensen", faces: ["p-glasses", "p-daniel"], hello: (
+            en: "\"I don't shout. People who shout have nothing in the warehouse. Look in mine sometime.\"",
+            fr: "« Je ne crie pas. Ceux qui crient n'ont rien dans l'entrepôt. Viens voir le mien, un jour. »")),
+        (gang: "timber", name: "Gus Lindqvist", faces: ["p-larin", "p-glasses"], hello: (
+            en: "\"I like quiet. You're noisy. I drove a long way to tell you once.\"",
+            fr: "« J'aime le calme. Tu fais du bruit. J'ai fait beaucoup de route pour te le dire une fois. »")),
+        (gang: "horse", name: "Preacher Hobbs", faces: ["p-larin", "p-daniel"], hello: (
+            en: "\"Every road has a toll, friend. You've been driving on mine for free.\"",
+            fr: "« Chaque route a son péage, l'ami[|e]. Tu roules sur la mienne sans payer. »")),
+        (gang: "gateway", name: "Lionel Grant", faces: ["p-glasses", "p-larin"], hello: (
+            en: "\"I waited to see if someone else would deal with you. Nobody did. So here I am.\"",
+            fr: "« J'ai attendu que quelqu'un d'autre s'occupe de toi. Personne ne l'a fait. Alors me voilà. »")),
+    ],
+    // What they say, by what they remember. Each line is said once in a life.
+    taunts: [
+        (on: Took, text: (en: "\"{foe_corner}, {foe_year}. You took it from me. I still drive past it every week, slowly.\"", fr: "« {foe_corner} : tu me l'as pris en {foe_year}. Je passe encore devant chaque semaine, au ralenti. »")),
+        (on: Took, text: (en: "\"You know what's still in the wall at {foe_corner}? My first dollar. You took that, too.\"", fr: "« {foe_corner} : mon premier dollar est encore dans le mur. Tu m'as pris ça aussi. »")),
+        (on: Took, text: (en: "\"People ask me about {foe_corner}. I tell them I lent it to you.\"", fr: "« {foe_corner} : on m'en parle souvent. Je réponds que je te l'ai prêté. »")),
+        (on: Took, text: (en: "\"I wrote it down. {foe_corner}, your name, the year. It's a short list and you're all of it.\"", fr: "« {foe_corner} : j'ai tout noté. L'endroit, l'année, ton nom. La liste est courte, il n'y a que toi. »")),
+        (on: Held, text: (en: "\"You stood your ground at {foe_corner}. My people came home and lied about it. That's how I know.\"", fr: "« {foe_corner} : tu as tenu bon. Mes gens sont rentrés et m'ont menti. C'est comme ça que je l'ai su. »")),
+        (on: Held, text: (en: "\"One good night at {foe_corner} and you walk like you own the city. Enjoy the walk.\"", fr: "« {foe_corner} : une bonne nuit, et tu marches comme si la ville était à toi. Profite de la promenade. »")),
+        (on: Lost, text: (en: "\"I had coffee at {foe_corner} this morning. My corner, my cup. They asked about you. I said, who?\"", fr: "« {foe_corner} : j'y ai pris mon café ce matin. Mon coin, ma tasse. On m'a demandé de tes nouvelles. J'ai dit : qui ? »")),
+        (on: Lost, text: (en: "\"You left a jacket at {foe_corner}. Come and get it. Bring everybody.\"", fr: "« {foe_corner} : tu y as oublié une veste. Viens la chercher. Amène tout le monde. »")),
+        (on: Lost, text: (en: "\"They already changed the lock at {foe_corner}. It took ten minutes. How long did it take you to earn it?\"", fr: "« {foe_corner} : la serrure est déjà changée. Dix minutes de travail. Et toi, combien de temps pour le gagner ? »")),
+        (on: Backed, text: (en: "\"You walked away from {foe_corner} with your hands in your pockets. I was in the car across the street.\"", fr: "« {foe_corner} : tu es reparti[|e] les mains dans les poches. J'étais dans la voiture d'en face. »")),
+        (on: Backed, text: (en: "\"Backing off is smart. I tell everyone how smart you are. Every night, in every bar.\"", fr: "« Reculer, c'est malin. Je raconte à tout le monde que tu es malin[|e]. Tous les soirs, dans tous les bars. »")),
+        (on: Paid, text: (en: "\"You paid me once. People who pay once have a price. I'm just working out the next one.\"", fr: "« Tu m'as déjà payé une fois. Qui paie une fois a un prix. Je calcule le prochain. »")),
+        (on: Cheated, text: (en: "\"I counted the envelope from our meeting. Then I counted the people who saw you take it. More people than money.\"", fr: "« J'ai recompté l'enveloppe de notre rendez-vous. Puis les gens qui t'ont vu[|e] la prendre. Plus de gens que de billets. »")),
+        (on: Refused, text: (en: "\"I offered you half. You laughed in my own car. I've stopped offering.\"", fr: "« Je t'ai offert la moitié. Tu as ri dans ma propre voiture. Je n'offre plus rien. »")),
+        (on: Robbed, text: (en: "\"You hit my counting room. You missed the good drawer. I moved it, and I moved closer.\"", fr: "« Tu as vidé ma salle des comptes. Tu as raté le bon tiroir. Je l'ai déplacé. Et je me suis rapproché de toi. »")),
+        (on: Robbed, text: (en: "\"Spend it fast. I marked the bills, and I know every shop on your row.\"", fr: "« Dépense-le vite. J'ai marqué les billets, et je connais chaque boutique de ta rue. »")),
+        (on: Mole, text: (en: "\"Somebody in my house talks to you. I've started telling each of them a different story. Which one did you hear?\"", fr: "« Quelqu'un chez moi te parle. Maintenant, je raconte à chacun une histoire différente. Laquelle as-tu entendue ? »")),
+        (on: Raid, text: (en: "\"I heard the gang unit paid you a visit. I didn't call them. I just didn't warn you.\"", fr: "« La brigade est passée chez toi, il paraît. Je ne l'ai pas appelée. J'ai juste oublié de te prévenir. »")),
+        (on: Raid, text: (en: "\"First the police, then me. You should print tickets.\"", fr: "« D'abord la police, puis moi. Tu devrais vendre des billets. »")),
+        (on: Funeral, text: (en: "\"I sent white flowers in {foe_year}. No card. We're not finished, but there are days you leave people alone.\"", fr: "« En {foe_year}, j'ai envoyé des fleurs blanches. Sans carte. On n'a pas fini, toi et moi, mais certains jours on laisse les gens tranquilles. »")),
+        (on: Beaten, text: (en: "\"I keep a chair from that night on the county line. Yours. You left it in a hurry.\"", fr: "« J'ai gardé une chaise de cette fameuse nuit, à la sortie de la ville. La tienne. Tu l'as quittée vite. »")),
+        (on: Beaten, text: (en: "\"You got up again. Good. I was getting bored of winning.\"", fr: "« Te revoilà debout. Tant mieux. Je commençais à m'ennuyer de gagner. »")),
+        (on: Heir, text: (en: "\"So you're the new one. {foe_old} took {foe_corner} from me in {foe_year}. Debts don't die. They change their name.\"", fr: "« Alors, la relève, c'est toi. {foe_corner} : {foe_old} me l'a pris en {foe_year}. Une dette ne meurt pas. Elle change de nom. »")),
+        (on: HeirPlain, text: (en: "\"So you're the new one. {foe_old} and I had something to finish. You'll do.\"", fr: "« Alors, la relève, c'est toi. {foe_old} et moi, on avait quelque chose à finir. Tu feras l'affaire. »")),
+        (on: Any, text: (en: "\"You still count your money on that bed? I'd get thicker curtains.\"", fr: "« Tu comptes toujours ton argent sur ton lit ? Prends des rideaux plus épais. »")),
+        (on: Any, text: (en: "\"I drove down your street today. Everybody waved. They wave at everybody, don't they?\"", fr: "« J'ai traversé ta rue aujourd'hui. Tout le monde m'a fait signe. Ils font signe à tout le monde, non ? »")),
+        (on: Any, text: (en: "\"Good week? I hope so. I like my things kept in good condition.\"", fr: "« Bonne semaine ? J'espère. J'aime qu'on garde mes affaires en bon état. »")),
+        (on: Any, text: (en: "\"I don't hate you. I've just already picked the paint for your stoop.\"", fr: "« Je ne te déteste pas. J'ai juste déjà choisi la peinture pour ton perron. »")),
+        (on: Any, text: (en: "\"Your crew eats at the diner on Tuesdays. The fat envelope sits on the left. See? I pay attention.\"", fr: "« Ton équipe mange au diner le mardi. La grosse enveloppe est posée à gauche. Tu vois ? Je fais attention à toi. »")),
+        (on: Any, text: (en: "\"Quiet lately. Are you resting or hiding? I bet a steak on hiding.\"", fr: "« C'est calme, ces temps-ci. Tu te reposes ou tu te caches ? J'ai parié un steak sur la deuxième. »")),
+        (on: Any, text: (en: "\"The day I come, you'll hear it from the dogs first.\"", fr: "« Le jour où je viendrai, les chiens te le diront en premier. »")),
+        (on: Any, text: (en: "\"I told my people your name. One of them had to ask me to spell it. Work on that.\"", fr: "« J'ai dit ton nom à mes gens. Quelqu'un m'a demandé comment ça s'écrit. Travaille là-dessus. »")),
+    ],
+    // One week's warning, always with the name of the corner.
+    warnings: [
+        (en: "\"{foe_corner}. Next week. I'm telling you because I want you there.\"", fr: "« {foe_corner} : la semaine prochaine. Je te préviens, parce que je veux que tu sois là. »"),
+        (en: "\"Tell whoever sleeps at {foe_corner} to pack. They have a week. I'm generous.\"", fr: "« {foe_corner} : dis à ceux qui y dorment de faire leurs valises. Ils ont une semaine. Je suis d'humeur généreuse. »"),
+        (en: "\"I like {foe_corner}. I'll like it even more next week.\"", fr: "« {foe_corner} : ça me plaît déjà. La semaine prochaine, ça me plaira encore plus. »"),
+        (en: "\"Take a picture of {foe_corner}. In a week it'll be all you have of it.\"", fr: "« {foe_corner} : prends une photo. Dans une semaine, c'est tout ce qu'il t'en restera. »"),
+    ],
+    // What they say when it is settled one way or the other.
+    held: [
+        (en: "\"Fine. Keep it warm for me.\" The cars at {foe_corner} back out one by one.", fr: "« Très bien. Garde-le au chaud pour moi. » {foe_corner} : les voitures reculent une par une."),
+        (en: "Nobody at {foe_corner} moves for an hour. Then {foe} looks at a watch, and leaves first.", fr: "{foe_corner} : personne ne bouge pendant une heure. Puis {foe} regarde sa montre et part en premier."),
+        (en: "\"You brought more people than I thought.\" {foe} sounds almost pleased. {foe_corner} stays yours.", fr: "« Tu as plus de monde que je pensais. » {foe} a presque l'air de s'amuser. {foe_corner} : c'est toujours à toi."),
+    ],
+    took: [
+        (en: "\"That's mine now.\" {foe} sits down at {foe_corner} and orders for everyone.", fr: "« C'est à moi, maintenant. » {foe_corner} : {foe} s'assoit et commande pour tout le monde."),
+        (en: "Your crew walks home without a word. {foe} is already changing the sign at {foe_corner}.", fr: "Ton équipe rentre sans un mot. {foe_corner} : {foe} change déjà l'enseigne."),
+        (en: "\"Don't take it badly. Take it as a lesson.\" {foe_corner} has new people on the door.", fr: "« Ne le prends pas mal. Prends ça comme une leçon. » {foe_corner} : il y a de nouvelles têtes à la porte."),
+    ],
+    // Your own moves against them.
+    robbed: (en: "\"Who?\" That's all {foe} says for a full minute. Then a lamp goes through a window. ${n} for you.", fr: "« Qui ? » {foe} ne dit rien d'autre pendant une minute. Puis une lampe traverse une fenêtre. {n} $ pour toi."),
+    robbed_not: (en: "\"You came to my house and forgot to knock.\" The counting room was empty, and lit.", fr: "« Tu viens chez moi et tu oublies de frapper. » La salle des comptes était vide, et bien éclairée."),
+    won: (en: "\"Well. That's that.\" {foe} puts the keys on the table and walks out into the rain, alone. Nobody holds the door.", fr: "« Bon. C'est fini. » {foe} pose les clés sur la table et sort sous la pluie, sans personne. On ne lui tient pas la porte."),
+    beaten: (en: "\"You had one good night in you, and it wasn't this one.\" {foe} leaves you the bill and takes the street.", fr: "« Tu avais une bonne nuit en toi, et ce n'était pas celle-ci. » {foe} te laisse l'addition et prend la rue."),
+    lost: (en: "\"I'm done with you. You're not worth the gasoline.\" {foe} keeps what was taken, and never says your name again.", fr: "« J'en ai fini avec toi. Tu ne vaux pas l'essence. » {foe} garde ce qui a été pris, et ne prononce plus jamais ton nom."),
+    settled: (en: "\"Your side, my side.\" {foe}'s hand is dry and cold. Two people leave the diner alive, which is a kind of win.", fr: "« Ton côté, mon côté. » La main de {foe} est sèche et froide. Deux personnes sortent du diner vivantes. C'est une sorte de victoire."),
+    reopened: (en: "\"You shook my hand. Then you took {foe_corner}. All right. Now I know what your hand is worth.\"", fr: "« Tu m'as serré la main. {foe_corner} : tu l'as pris quand même. D'accord. Maintenant, je sais ce que vaut ta main. »"),
+    // A year or so after it ended.
+    after_won: (en: "A postcard with no stamp: a small boat, a flat lake. On the back, in {foe}'s hand: \"Too quiet. You'd hate it.\"", fr: "Une carte postale sans timbre : une petite barque, un lac plat. Au dos, l'écriture de {foe} : « Trop calme. Tu détesterais. »"),
+    after_settled: (en: "A basket of oranges on the stoop, no note. Every year, the same week. {foe} keeps count of handshakes, too.", fr: "Un panier d'oranges sur le perron, sans un mot. Chaque année, la même semaine. {foe} compte aussi les poignées de main."),
+    after_lost: (en: "{foe}'s car stops at your light. The window stays up. Being ignored turns out to be the worst part.", fr: "La voiture de {foe} s'arrête au même feu que toi. La vitre reste fermée. Au fond, le pire, c'est l'indifférence."),
+    // Old age, once.
+    old_won: (en: "An old face at the counter of the diner: {foe}, stirring a cold coffee. You pay for it on your way out. Neither of you turns around.", fr: "Un vieux visage au comptoir du diner : {foe}, qui remue un café froid. Tu le paies en sortant. Personne ne se retourne."),
+    old_settled: (en: "The oranges didn't come this year. You buy some yourself and leave them on {foe}'s grave. It seems fair.", fr: "Cette année, les oranges ne sont pas venues. Tu en achètes et tu les poses sur la tombe de {foe}. Ça semble juste."),
+    old_lost: (en: "{foe} died in a big bed in a big house. You read it twice, looking for your own name. It isn't there.", fr: "{foe} : mort dans un grand lit, dans une grande maison. Tu lis l'article deux fois en cherchant ton nom. Il n'y est pas."),
+    old_open: (en: "{foe} sends word from a nursing home: \"We never finished.\" You laugh for the first time in weeks.", fr: "{foe} t'envoie un mot depuis une maison de retraite : « On n'a jamais fini. » Tu ris pour la première fois depuis des semaines."),
+    faded: (en: "The feud with {foe} just stops, like a radio in an empty house. You're both too old to stand in the rain.", fr: "La guerre avec {foe} s'arrête toute seule, comme une radio dans une maison vide. Vous avez passé l'âge de rester sous la pluie."),
+    cards: [
+        (
+            id: "foe_door", speaker: Some("foe"),
+            title: (en: "{foe} came in person", fr: "{foe} est là en personne"),
+            body: (en: "Three cars outside {foe_corner}, engines running. {foe} leans on the first one and waits for you.", fr: "{foe_corner} : trois voitures devant, moteurs allumés. {foe} s'appuie sur la première et t'attend."),
+            choices: [
+                (label: (en: "Stand your ground", fr: "Tenir bon"),
+                 hint: (en: "{foe_chance} chances in 100 to keep it.", fr: "{foe_chance} chances sur 100 de le garder."),
+                 result: (en: "You stood in the road at {foe_corner}. The whole block watched from behind its curtains.", fr: "{foe_corner} : tu es resté[|e] debout au milieu de la rue. Tout le quartier regardait derrière ses rideaux."),
+                 effects: [Foe(Stand)]),
+                (label: (en: "Pay them to turn around: $150", fr: "Payer pour qu'ils repartent : 150 $"),
+                 hint: (en: "You keep the corner. {foe} learns that you pay.", fr: "Tu gardes le coin. {foe} apprend que tu paies."),
+                 result: (en: "An envelope through a car window. They drove off slowly, laughing.", fr: "Une enveloppe par la vitre d'une voiture. Ils sont repartis lentement, en riant."),
+                 cost: 150, effects: [Cash(-150), Foe(Pay)]),
+                (label: (en: "Back off", fr: "Reculer"),
+                 hint: (en: "You lose the corner. Nobody gets hurt.", fr: "Tu perds le coin. Personne n'est blessé."),
+                 result: (en: "You walked your people home. Nobody bled for {foe_corner} tonight.", fr: "{foe_corner} : tu as ramené ton équipe à la maison. Personne n'a saigné ce soir."),
+                 effects: [Foe(Yield)]),
+            ],
+        ),
+        (
+            id: "foe_offer", speaker: Some("foe"),
+            title: (en: "A seat in the car", fr: "Une place dans la voiture"),
+            body: (en: "\"Get in. I'm offering, once.\" {foe} draws a line on a fogged window. \"Your side. My side. A few quiet months.\"", fr: "« Monte. Je te le propose une fois. » {foe} trace une ligne sur la vitre embuée. « Ton côté. Mon côté. Quelques mois de calme. »"),
+            choices: [
+                (label: (en: "Shake on it", fr: "Serrer la main"),
+                 hint: (en: "Quiet for a few months. {foe} uses the time, too.", fr: "Quelques mois de calme. {foe} en profite aussi."),
+                 result: (en: "You shook. The line on the window was gone before you got home.", fr: "Vous vous êtes serré la main. La ligne sur la vitre avait disparu avant ton retour."),
+                 effects: [Foe(Deal)]),
+                (label: (en: "Laugh and get out", fr: "Rire et descendre"),
+                 hint: (en: "The street hears about it. So does {foe}'s pride.", fr: "La rue en parlera. Et {foe} s'en souviendra."),
+                 result: (en: "You laughed all the way to the corner. By night the whole row had the story.", fr: "Tu as ri jusqu'au coin de la rue. Le soir, tout le quartier connaissait l'histoire."),
+                 effects: [Respect(3), Foe(Refuse)]),
+                (label: (en: "Take the envelope and lie", fr: "Prendre l'enveloppe et mentir"),
+                 hint: (en: "$100 now, and a grudge with your name on it.", fr: "100 $ tout de suite, et une rancune à ton nom."),
+                 result: (en: "You said yes, took the envelope, and changed nothing. {foe} will count it twice.", fr: "Tu as dit oui, pris l'enveloppe, et rien changé. {foe} va recompter."),
+                 effects: [Cash(100), Foe(Cheat)]),
+            ],
+        ),
+        (
+            id: "foe_betrayal", speaker: Some("foe"),
+            title: (en: "The line on the window", fr: "La ligne sur la vitre"),
+            body: (en: "So much for the handshake. {foe}'s people are walking up to {foe_corner}, and {foe} is smiling. \"I said a few months. I counted them.\"", fr: "La poignée de main n'aura pas duré. {foe_corner} : les gens de {foe} arrivent à pied. {foe} sourit. « J'avais dit quelques mois. Je les ai comptés. »"),
+            choices: [
+                (label: (en: "Stand your ground", fr: "Tenir bon"),
+                 hint: (en: "{foe_chance} chances in 100 to keep it.", fr: "{foe_chance} chances sur 100 de le garder."),
+                 result: (en: "You held your people together at {foe_corner}, handshake or not.", fr: "{foe_corner} : tu as gardé ton équipe soudée, poignée de main ou pas."),
+                 effects: [Foe(Stand)]),
+                (label: (en: "Let them have it, and burn their books", fr: "Leur laisser, et brûler leurs comptes"),
+                 hint: (en: "You lose the corner. {foe} loses much more.", fr: "Tu perds le coin. {foe} perd bien plus."),
+                 result: (en: "While they carried chairs into {foe_corner}, your people carried ledgers out of their back office. A fire, a quiet one.", fr: "{foe_corner} : pendant qu'ils y portaient des chaises, ton équipe sortait les registres de leur bureau. Un petit feu, sans bruit."),
+                 effects: [Heat(6), Foe(Burn)]),
+                (label: (en: "Back off", fr: "Reculer"),
+                 hint: (en: "You lose the corner. Nobody gets hurt.", fr: "Tu perds le coin. Personne n'est blessé."),
+                 result: (en: "You let {foe_corner} go. A handshake costs what it costs.", fr: "{foe_corner} : tu as laissé filer. Une poignée de main coûte ce qu'elle coûte."),
+                 effects: [Foe(Yield)]),
+            ],
+        ),
+        (
+            id: "foe_mole", speaker: Some("pops"),
+            title: (en: "The kid who sweeps", fr: "Le gosse qui balaie"),
+            body: (en: "\"The kid who sweeps out front? He counts your nights. Then he makes a phone call to {foe}.\" Pops slides you the number.", fr: "« Le gosse qui balaie devant ? Il compte tes nuits. Puis il téléphone à {foe}. » Pops te glisse le numéro."),
+            choices: [
+                (label: (en: "Feed him the wrong hours", fr: "Lui donner de fausses heures"),
+                 hint: (en: "{foe} makes plans on a lie.", fr: "{foe} fait des plans sur un mensonge."),
+                 result: (en: "He swept, he counted, he called. {foe}'s people spent three nights watching an empty lot.", fr: "Il a balayé, compté, téléphoné. Les gens de {foe} ont surveillé un terrain vide pendant trois nuits."),
+                 effects: [Foe(Fool)]),
+                (label: (en: "Give him a real job", fr: "Lui donner un vrai travail"),
+                 hint: (en: "The neighbourhood notices. {foe} loses an ear.", fr: "Le quartier le remarque. {foe} perd une oreille."),
+                 result: (en: "He cried, then he asked what time to start. {foe} called an empty booth for a week.", fr: "Il a pleuré, puis il a demandé à quelle heure commencer. {foe} a appelé une cabine vide pendant une semaine."),
+                 effects: [Heart(4), Standing(2), Foe(Mercy)]),
+                (label: (en: "Scare him off the block", fr: "Le chasser du quartier"),
+                 hint: (en: "People will know you meant it.", fr: "On saura que tu ne plaisantes pas."),
+                 result: (en: "He left the broom. It stood against the wall for a month, and nobody touched it.", fr: "Il a laissé le balai. Il est resté contre le mur pendant un mois, et personne n'y a touché."),
+                 effects: [Respect(4), Heart(-4), Foe(Mercy)]),
+            ],
+        ),
+        (
+            id: "foe_showdown", speaker: Some("foe"),
+            title: (en: "The diner on the county line", fr: "Le diner à la sortie de la ville"),
+            body: (en: "Two in the morning, one table, no crews. {foe} pushes a coffee toward you. \"One of us drives home tonight as the boss. How do you want to do this?\"", fr: "Deux heures du matin, une table, pas d'équipes. {foe} pousse un café vers toi. « Ce soir, il n'y a qu'une personne qui rentre en patron. Comment tu veux faire ? »"),
+            choices: [
+                (label: (en: "Finish it", fr: "En finir"),
+                 hint: (en: "{foe_chance} chances in 100. Win, and {foe} is gone for good.", fr: "{foe_chance} chances sur 100. Si tu gagnes, {foe} disparaît pour de bon."),
+                 result: (en: "By sunrise there was one car left outside the diner on the county line.", fr: "Au lever du soleil, il ne restait qu'une voiture devant le diner."),
+                 effects: [Foe(Fight)]),
+                (label: (en: "Make a real peace", fr: "Faire une vraie paix"),
+                 hint: (en: "Everyone keeps what they hold. No more soldiers on your corners.", fr: "Chacun garde ce qu'il tient. Plus de soldats sur tes coins."),
+                 result: (en: "You split the bill to the penny. It's the most honest thing either of you did all year.", fr: "Vous avez partagé l'addition au centime près. C'est ce que vous avez fait de plus honnête cette année."),
+                 effects: [Respect(-2), Foe(Settle)]),
+                (label: (en: "Not tonight", fr: "Pas ce soir"),
+                 hint: (en: "You get time. So does {foe}, who grows stronger.", fr: "Tu gagnes du temps. {foe} aussi, et prend des forces."),
+                 result: (en: "You left the coffee, and the engine was warm before you reached the car. Another night, then.", fr: "Tu as laissé le café. Une autre nuit, alors."),
+                 effects: [Foe(Later)]),
+            ],
+        ),
+    ],
+)

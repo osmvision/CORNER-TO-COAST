@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 use crate::identity::Temperament;
+use crate::play::Outcome;
 use crate::player::{Entry, GameError, Player, Tone, Trait, tx};
 use crate::rng::Rng;
 use crate::world::Text;
@@ -126,6 +127,8 @@ pub enum Blocker {
     NoCash,
     NoHustle,
     FirstNight,
+    /// The crew is still settling into the last corner: weeks to go.
+    Settling(u8),
 }
 
 /// What the player sees before committing: chance, cash up front, heat it adds.
@@ -136,6 +139,11 @@ pub struct Odds {
     pub heat: i16,
     pub blocker: Option<Blocker>,
 }
+
+/// Corners that take no time to settle into.
+const FREE_CORNERS: i64 = 3;
+/// Weeks added to the wait by every corner past those.
+const SETTLE_STEP: i64 = 7;
 
 /// Energy one attempt costs, whatever the approach.
 pub const TAKE_COST: u8 = 2;
@@ -196,7 +204,7 @@ impl Player {
         self.hood.iter().filter(|s| s.holder == Holder::You).count()
     }
 
-    fn sync_corners(&mut self) {
+    pub(crate) fn sync_corners(&mut self) {
         if !self.hood.is_empty() {
             self.corners = self.owned() as u32;
         }
@@ -259,6 +267,8 @@ impl Player {
             Some(Blocker::Yours)
         } else if self.in_first_night() {
             Some(Blocker::FirstNight)
+        } else if self.settling > 0 && !self.was_yours(id) {
+            Some(Blocker::Settling(self.settling))
         } else if approach == Approach::Force && crew == 0 {
             Some(Blocker::NoCrew)
         } else if self.cash < cash {
@@ -284,6 +294,29 @@ impl Player {
         id: &str,
         approach: Approach,
     ) -> Result<Entry, GameError> {
+        self.take_as(tick, rng, id, approach, None)
+    }
+
+    /// The same attempt after a standoff the player played: its outcome replaces the roll.
+    pub(crate) fn take_played(
+        &mut self,
+        tick: u64,
+        rng: &mut Rng,
+        id: &str,
+        approach: Approach,
+        fight: (Outcome, u8),
+    ) -> Result<Entry, GameError> {
+        self.take_as(tick, rng, id, approach, Some(fight))
+    }
+
+    fn take_as(
+        &mut self,
+        tick: u64,
+        rng: &mut Rng,
+        id: &str,
+        approach: Approach,
+        fight: Option<(Outcome, u8)>,
+    ) -> Result<Entry, GameError> {
         self.ensure_hood();
         let c = corner(id).ok_or(GameError::NoSuchCorner)?;
         let odds = self.odds(id, approach);
@@ -296,7 +329,12 @@ impl Player {
         self.hustle -= TAKE_COST;
         self.actions += 1;
         let held = self.holder(id);
-        let won = rng.range(1, 100) <= odds.chance as i64;
+        let back = self.was_yours(id);
+        let won = match fight {
+            Some((outcome, _)) => outcome == Outcome::Won,
+            None => rng.range(1, 100) <= odds.chance as i64,
+        };
+        let edge = fight.map_or(0, |(_, edge)| edge);
         if let Some(s) = self.hood.iter_mut().find(|s| s.id == id) {
             s.scouted = false;
         }
@@ -313,12 +351,16 @@ impl Player {
             s.since = tick;
             s.upgrade = None;
             self.sync_corners();
+            if !back {
+                self.settling = self.settle_weeks();
+            }
             // Even a fight you win leaves marks.
             let (respect, heat, standing, health) = match approach {
-                Approach::Force => (6, 8, -1, -5),
+                Approach::Force => (6, 8, -1, if edge >= 2 { 0 } else { -5 }),
                 Approach::Pay => (2, 2, 0, 0),
                 Approach::Talk => (4, 1, 2, 0),
             };
+            let respect = respect + if edge >= 3 { 3 } else { 0 };
             self.apply(
                 tick,
                 &[
@@ -380,6 +422,15 @@ impl Player {
                     .push_str(&format!(" Attends-toi à une réponse de {who}."));
             }
             (text, Tone::Good)
+        } else if matches!(fight, Some((Outcome::Backed, _))) {
+            self.apply(tick, &[crate::player::PEffect::Respect(-1)]);
+            (
+                tx(
+                    format!("You backed off at {en}. Everybody came home, and {en} can wait."),
+                    format!("{fr} : tu as reculé. Tout le monde est rentré, et le coin attendra."),
+                ),
+                Tone::Plain,
+            )
         } else {
             match approach {
                 Approach::Force => {
@@ -448,6 +499,12 @@ impl Player {
                 }
             }
         };
+        let how = match fight {
+            Some((Outcome::Backed, _)) => crate::nemesis::Standoff::Backed,
+            _ if won => crate::nemesis::Standoff::Won,
+            _ => crate::nemesis::Standoff::Lost,
+        };
+        self.foe_standoff(tick, id, how);
         self.after_act(tick, crate::player::Act::TakeCorner, won);
         self.note(tick, text, tone);
         Ok(self.ledger.last().cloned().expect("just written"))
@@ -466,9 +523,29 @@ impl Player {
                 tone: Tone::Plain,
             });
         }
+        let free = |c: &&Corner| self.settling == 0 || self.was_yours(&c.id);
+        let mut open = corners()
+            .iter()
+            .filter(|c| self.holder(&c.id) != Holder::You);
+        if self.settling > 0 && !open.any(|c| free(&c)) {
+            let n = self.settling;
+            return Ok(Entry {
+                tick,
+                text: tx(
+                    format!(
+                        "The crew still has its hands full with the last corner. Weeks to go: {n}."
+                    ),
+                    format!(
+                        "Ton équipe s'occupe encore du dernier coin. Semaines à attendre : {n}."
+                    ),
+                ),
+                tone: Tone::Plain,
+            });
+        }
         let best = corners()
             .iter()
             .filter(|c| self.holder(&c.id) != Holder::You)
+            .filter(free)
             .max_by_key(|c| self.odds(&c.id, Approach::Force).chance)
             .ok_or(GameError::CannotTake)?;
         self.take(tick, rng, &best.id, Approach::Force)
@@ -508,7 +585,21 @@ impl Player {
             self.settle();
         }
         self.sync_corners();
+        // With less ground to watch, the crew is free sooner.
+        self.settling = self.settling.min(self.settle_weeks());
         corner(&id)
+    }
+
+    /// A corner the player took once and lost. The crew knows it: taking it back needs no waiting.
+    fn was_yours(&self, id: &str) -> bool {
+        self.holder(id) != Holder::You && self.flags.contains(&format!("took:{id}"))
+    }
+
+    /// How long the crew is busy with a corner just taken, by how many are held now. The first three
+    /// cost no time; after that every corner takes longer to hold than the one before.
+    fn settle_weeks(&self) -> u8 {
+        let past = (self.corners as i64 - FREE_CORNERS + 1).max(0);
+        (past * SETTLE_STEP * self.difficulty.settling() / 100).min(250) as u8
     }
 
     /// Gains the first open corner, for story effects that hand the player one.
@@ -558,6 +649,7 @@ impl Player {
 
     /// Fills `{corner}` with the corner at stake: the contested one, else the weakest one held.
     pub fn name_corner(&self, text: Text) -> Text {
+        let text = self.name_foe(text);
         if !text.en.contains("{corner}") && !text.fr.contains("{corner}") {
             return text;
         }
@@ -685,6 +777,51 @@ mod tests {
         let odds = p.odds("dock9", Approach::Force);
         assert_eq!(odds.blocker, None);
         assert!(odds.chance > p.odds("goldstar", Approach::Force).chance);
+    }
+
+    #[test]
+    fn past_three_corners_the_crew_needs_time_to_settle() {
+        let mut p = street();
+        p.ensure_hood();
+        let free = |p: &Player| {
+            let id = corners()
+                .iter()
+                .find(|c| p.holder(&c.id) != Holder::You)
+                .unwrap();
+            p.odds(&id.id, Approach::Talk).blocker
+        };
+        let mut waits = Vec::new();
+        while p.owned() < corners().len() {
+            let id = corners()
+                .iter()
+                .find(|c| p.holder(&c.id) != Holder::You)
+                .unwrap();
+            p.hustle = 6;
+            p.life.health = 80;
+            let r = p.take_played(
+                1,
+                &mut Rng::for_tick(1, 1),
+                &id.id,
+                Approach::Talk,
+                (Outcome::Won, 1),
+            );
+            assert!(r.is_ok(), "{r:?} with {} corners", p.owned());
+            waits.push(p.settling);
+            p.hustle = 6;
+            if p.settling > 0 && p.owned() < corners().len() {
+                assert_eq!(free(&p), Some(Blocker::Settling(p.settling)));
+            }
+            p.settling = 0;
+        }
+        assert_eq!(waits[..3], [0, 0, 7]);
+        assert!(waits[2..].windows(2).all(|w| w[0] < w[1]), "{waits:?}");
+        // Losing ground frees the crew sooner.
+        p.settling = 200;
+        let gone = p.lose_corner(None).unwrap();
+        assert!(p.settling > 0 && p.settling < 200);
+        // And a corner that was yours can be taken back at once.
+        p.hustle = 6;
+        assert_eq!(p.odds(&gone.id, Approach::Talk).blocker, None);
     }
 
     #[test]

@@ -1,0 +1,528 @@
+/* The rival: the wanted poster in the file, their face when they act, and the line above the moves
+   that says what is almost finished. */
+
+/* ── Almost finished ────────────────────────────────────── */
+
+.almost {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(132px + var(--safe-bottom, 0px));
+  display: flex;
+  width: min(440px, calc(100% - 2 * var(--gap)));
+  translate: -50% 0;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.almost-main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 10px;
+  align-content: center;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 12px 7px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--ink);
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+
+.almost-name {
+  overflow: hidden;
+  font: 900 0.875rem/1.15 var(--label);
+  letter-spacing: 0.03em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.almost-count {
+  font: 900 0.9375rem/1.15 var(--label);
+}
+
+.almost-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  background: rgba(18, 17, 16, 0.18);
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+    transition: width 700ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  .close & i {
+    background: var(--red);
+  }
+}
+
+.almost-todo {
+  grid-column: 1 / -1;
+  font: 400 0.875rem/1.2 var(--body);
+}
+
+.almost-next {
+  flex: none;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-left: 1.5px solid var(--ink);
+  box-shadow: none;
+  color: var(--ink);
+  font: 900 1.6rem/1 var(--label);
+}
+
+button.almost-main:hover,
+.almost-next:hover {
+  background: rgba(18, 17, 16, 0.08);
+  color: var(--ink);
+}
+
+// Someone speaking, a scene or an open file has the floor.
+.game:has(.callout, .stage, .celebrate, .scene, .dossier.open) .almost {
+  visibility: hidden;
+}
+
+.diving .almost {
+  display: none;
+}
+
+@media (max-width: 760px), (max-height: 500px) {
+  .almost {
+    bottom: calc(150px + var(--safe-bottom, 0px));
+  }
+
+  .almost-main {
+    min-height: 48px;
+    padding: 5px 10px 6px;
+  }
+}
+
+@media (max-width: 359px) {
+  .almost {
+    bottom: calc(200px + var(--safe-bottom, 0px));
+  }
+}
+
+// On a computer the map's modes sit above the moves: this line goes above them.
+@media (min-width: 761px) and (min-height: 501px) {
+  .almost {
+    bottom: 204px;
+  }
+
+  .game:has(.mode-before) .almost {
+    bottom: 238px;
+  }
+}
+
+// Held sideways: beside the file, not over the map's middle.
+@media (max-height: 500px) and (min-width: 600px) {
+  .almost {
+    right: var(--gap);
+    left: auto;
+    width: min(330px, 40vw);
+    translate: none;
+  }
+}
+
+/* ── The poster ─────────────────────────────────────────── */
+
+.wanted {
+  position: relative;
+
+  header h3 {
+    margin: 0 0 8px;
+    padding-top: 0;
+    border: 0;
+  }
+
+  small {
+    display: block;
+    font: 400 0.875rem/1.25 var(--body);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+.wanted-top {
+  display: flex;
+  gap: 12px;
+}
+
+.wanted-face {
+  position: relative;
+  flex: none;
+  width: 96px;
+  height: 116px;
+  margin: 0;
+  overflow: hidden;
+  background: radial-gradient(circle, rgba(18, 17, 16, 0.32) 1px, transparent 1.5px) 0 0 / 6px 6px, var(--red);
+  border: 2px solid var(--ink);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  figcaption {
+    position: absolute;
+    left: -10px;
+    right: -10px;
+    bottom: 34px;
+    padding: 4px 0;
+    background: var(--ink);
+    color: var(--paper);
+    font: 900 0.8125rem/1.2 var(--label);
+    letter-spacing: 0.04em;
+    rotate: -9deg;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .over & img {
+    filter: grayscale(1);
+  }
+}
+
+.wanted-who {
+  flex: 1;
+  min-width: 0;
+
+  > b {
+    display: block;
+    font: italic 900 1.35rem/1.05 var(--display);
+  }
+}
+
+// What they said last, in a bubble that points at the face.
+.wanted-line {
+  position: relative;
+  margin: 9px 0 0;
+  padding: 7px 10px 8px;
+  background: #fff;
+  border: 2px solid var(--ink);
+  font: 400 0.9375rem/1.3 var(--body);
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 12px;
+    left: -8px;
+    width: 12px;
+    height: 12px;
+    background: #fff;
+    border: solid var(--ink);
+    border-width: 0 0 2px 2px;
+    rotate: 45deg;
+  }
+}
+
+.wanted-strength {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font: 900 0.875rem/1 var(--label);
+}
+
+.wanted-bar {
+  flex: 1;
+  height: 12px;
+  border: 2px solid var(--ink);
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--red);
+    transition: width 700ms;
+  }
+}
+
+.wanted-holds {
+  margin: 6px 0 0;
+  font: 400 0.9375rem/1.3 var(--body);
+}
+
+.wanted-coming {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  background: var(--red);
+  color: var(--paper);
+  font: 700 0.9375rem/1.3 var(--body);
+
+  b {
+    margin-right: 8px;
+    font-weight: 900;
+  }
+}
+
+.wanted-moves {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+
+  button {
+    position: relative;
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    min-height: 52px;
+    padding: 7px 34px 8px 11px;
+    letter-spacing: 0;
+    text-align: left;
+    text-transform: none;
+
+    b {
+      font: 900 0.9375rem/1.2 var(--label);
+    }
+  }
+
+  .retake {
+    background: var(--red);
+    color: var(--paper);
+  }
+
+  .cost {
+    position: absolute;
+    top: 9px;
+    right: 10px;
+    display: flex;
+    gap: 3px;
+
+    i {
+      width: 8px;
+      height: 8px;
+      background: currentcolor;
+      rotate: 45deg;
+    }
+  }
+}
+
+// On a computer it shares the right column: smaller, never squashed; the ledger gives the room.
+@media (min-width: 761px) and (min-height: 501px) {
+  .rightcol .wanted {
+    flex: none;
+    padding-bottom: 12px;
+  }
+
+  .rightcol:has(.wanted) {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .wanted-face {
+    width: 78px;
+    height: 94px;
+
+    figcaption {
+      bottom: 26px;
+    }
+  }
+
+  .wanted-who > b {
+    font-size: 1.2rem;
+  }
+
+  .wanted-line {
+    margin-top: 7px;
+    padding: 5px 8px 6px;
+    font-size: 0.875rem;
+  }
+
+  // The red box says which corner; the count can wait on a low screen.
+  .wanted:has(.wanted-coming) .wanted-holds {
+    display: none;
+  }
+
+  .wanted-strength {
+    margin-top: 10px;
+  }
+
+  .wanted-moves {
+    gap: 6px;
+    margin-top: 8px;
+
+    button {
+      min-height: 48px;
+      padding-block: 5px 6px;
+    }
+  }
+}
+
+/* ── Full face ──────────────────────────────────────────── */
+
+.celebrate.rival {
+  --tint: var(--red);
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 12px 12px calc(14px + var(--safe-bottom, 0px));
+  overflow: hidden;
+  background: #171310;
+  cursor: pointer;
+
+  &.good {
+    --tint: #c99a2e;
+  }
+
+  &.plain {
+    --tint: #8d8474;
+  }
+}
+
+.rival-burst {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(18, 17, 16, 0.42) 1.4px, transparent 2px) 0 0 / 9px 9px, var(--tint);
+  clip-path: polygon(0 16%, 100% 0, 100% 78%, 0 92%);
+  animation: rival-slash 320ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.rival-face {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: min(94%, 520px);
+  height: 62%;
+  margin-bottom: -10px;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(7px 7px 0 rgba(18, 17, 16, 0.85));
+  animation: rival-in 380ms cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+
+.rival-card {
+  position: relative;
+  flex: none;
+  width: min(560px, 100%);
+  padding: 14px 18px 16px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  box-shadow: 8px 8px 0 #000;
+  animation: rival-card 300ms 120ms ease-out both;
+
+  // The bubble points up at whoever is speaking.
+  &::before {
+    content: "";
+    position: absolute;
+    top: -13px;
+    left: 50%;
+    width: 22px;
+    height: 22px;
+    background: var(--paper);
+    border: solid var(--ink);
+    border-width: 3px 0 0 3px;
+    rotate: 45deg;
+  }
+
+  h2 {
+    margin: 2px 0 0;
+    font: italic 900 clamp(1.7rem, 7.5vw, 2.4rem) / 1 var(--display);
+  }
+
+  p {
+    margin: 9px 0 0;
+    font: 400 1.125rem/1.38 var(--body);
+  }
+
+  .spoken {
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+
+  .primary {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 13px;
+  }
+}
+
+.rival-kicker {
+  font: 900 0.8125rem/1.2 var(--label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--red-text, var(--red));
+}
+
+@media (max-height: 500px) {
+  .celebrate.rival {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .rival-face {
+    flex: none;
+    height: 96%;
+    max-width: 40%;
+  }
+
+  .rival-card {
+    flex: 1;
+    align-self: center;
+    max-width: 460px;
+
+    &::before {
+      top: 40%;
+      left: -14px;
+      border-width: 0 0 3px 3px;
+    }
+  }
+}
+
+// What came of it is already on the page: no second message over the face.
+.game:has(.celebrate.rival) .callout {
+  visibility: hidden;
+}
+
+@keyframes rival-slash {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
+@keyframes rival-in {
+  from {
+    opacity: 0;
+    transform: translateX(60px) scale(1.08);
+  }
+}
+
+@keyframes rival-card {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rival-burst,
+  .rival-face,
+  .rival-card {
+    animation: none;
+  }
+
+  .almost-bar i,
+  .wanted-bar i {
+    transition: none;
+  }
+}

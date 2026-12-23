@@ -1,4 +1,5 @@
 mod act;
+mod almost;
 pub mod auth;
 mod cast;
 mod cutin;
@@ -10,8 +11,10 @@ mod life;
 mod lives;
 mod map3d;
 mod modes;
+mod nemesis;
 mod paper;
 mod place;
+mod play;
 mod privacy;
 mod resbar;
 mod rise;
@@ -45,6 +48,9 @@ pub struct WorldView {
     pub news: Vec<WorldEvent>,
     /// City id → players working there.
     pub crowds: Vec<(String, u32)>,
+    /// The gang of the player's own rival, in the world of a life in play.
+    #[serde(default)]
+    pub foe: Option<String>,
 }
 
 impl WorldView {
@@ -189,6 +195,9 @@ pub fn view_of(w: &engine::World) -> WorldView {
             })
             .filter(|(_, n)| *n > 0)
             .collect(),
+        foe: (w.players.first())
+            .and_then(|p| p.nemesis.as_ref())
+            .map(|n| n.gang.clone()),
     }
 }
 
@@ -196,6 +205,8 @@ pub fn view_of(w: &engine::World) -> WorldView {
 fn player_view(w: &engine::World, p: &Player) -> PlayerView {
     let mut player = p.clone();
     player.scheduled.clear();
+    // What a newcomer hides stays on the server until it comes out.
+    player.flags.retain(|f| !f.starts_with("met:"));
     let situation = p.situation.as_deref().and_then(engine::situation);
     let doors = situation.map_or_else(Vec::new, |s| {
         s.choices
@@ -236,6 +247,9 @@ fn view_for(w: &engine::World, id: &str) -> Result<PlayerView, engine::GameError
 #[cfg(feature = "ssr")]
 fn named(p: &Player, s: &Situation) -> Situation {
     let mut s = s.clone();
+    if s.speaker.as_deref() == Some("foe") {
+        s.speaker = p.nemesis.as_ref().map(|n| n.cast_id());
+    }
     s.title = p.name_corner(s.title);
     s.body = p.name_corner(s.body);
     for c in &mut s.choices {
@@ -428,6 +442,18 @@ pub struct JoinForm {
     pub difficulty: String,
 }
 
+/// The player's own move against their rival.
+#[server]
+pub async fn move_on_rival(id: String, what: String) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    let what = engine::FoeMove::parse(&what).ok_or_else(|| ServerFnError::new("unknown action"))?;
+    play(&id, |w| {
+        w.foe_move(&id, what)?;
+        view_for(w, &id)
+    })
+    .await
+}
+
 #[server]
 pub async fn hustle(id: String, act: String) -> Result<PlayerView, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
@@ -465,6 +491,45 @@ pub async fn take_corner(
         engine::Approach::parse(&approach).ok_or_else(|| ServerFnError::new("unknown approach"))?;
     play(&id, |w| {
         w.take_corner(&id, &corner, approach)?;
+        view_for(w, &id)
+    })
+    .await
+}
+
+/// Deals the short game of an action: `None` when there is nothing to play and the plain action
+/// has the answer. `corner` and `approach` matter for `TakeCorner` only.
+#[server]
+pub async fn play_open(
+    id: String,
+    act: String,
+    corner: String,
+    approach: String,
+) -> Result<Option<engine::Opening>, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    let act = engine::Act::parse(&act).ok_or_else(|| ServerFnError::new("unknown action"))?;
+    let approach =
+        engine::Approach::parse(&approach).ok_or_else(|| ServerFnError::new("unknown approach"))?;
+    play(&id, |w| w.play_open(&id, act, &corner, approach)).await
+}
+
+/// Pays out a game that was played: `result` is what the page says happened (`engine::Played`),
+/// checked and clamped by the engine.
+#[server]
+pub async fn play_act(
+    id: String,
+    act: String,
+    corner: String,
+    approach: String,
+    result: String,
+) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    let act = engine::Act::parse(&act).ok_or_else(|| ServerFnError::new("unknown action"))?;
+    let approach =
+        engine::Approach::parse(&approach).ok_or_else(|| ServerFnError::new("unknown approach"))?;
+    let played: engine::Played =
+        serde_json::from_str(&result).map_err(|_| ServerFnError::new("bad result"))?;
+    play(&id, |w| {
+        w.play_act(&id, act, &corner, approach, &played)?;
         view_for(w, &id)
     })
     .await

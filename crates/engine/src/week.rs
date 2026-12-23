@@ -89,6 +89,7 @@ impl Player {
         for c in self.crew.iter_mut() {
             c.hurt = false;
         }
+        self.settling = self.settling.saturating_sub(1);
         let changes: Vec<Change> = m
             .hood
             .iter()
@@ -171,18 +172,21 @@ impl Player {
         if self.situation.is_some() || self.threat.is_some() {
             return None;
         }
+        if let Some(c) = self.nemesis.as_ref().and_then(|n| n.coming.as_ref()) {
+            return corner(&c.corner);
+        }
         self.contested
             .as_deref()
             .and_then(corner)
             .or_else(|| {
                 corners()
                     .iter()
-                    .find(|c| self.holder(&c.id) == Holder::Open)
+                    .find(|c| self.settling == 0 && self.holder(&c.id) == Holder::Open)
             })
             .or_else(|| {
                 corners()
                     .iter()
-                    .filter(|c| self.holder(&c.id) != Holder::You)
+                    .filter(|c| self.settling == 0 && self.holder(&c.id) != Holder::You)
                     .min_by_key(|c| c.guard)
             })
     }
@@ -208,6 +212,12 @@ impl Player {
                 ),
             };
         }
+        if self.foe_warned() {
+            return self.name_foe(tx(
+                "{foe} is coming for {foe_corner} within the week.",
+                "{foe_corner} : {foe} arrive dans la semaine.",
+            ));
+        }
         if let Some(c) = self.goal_corner() {
             let (en, fr) = (&c.name.en, &c.name.fr);
             let who = match self.holder(&c.id) {
@@ -229,6 +239,15 @@ impl Player {
             return tx(
                 format!("Take {en} from {who}."),
                 format!("{fr} : prends-le à {who}."),
+            );
+        }
+        if self.settling > 0 {
+            let n = self.settling;
+            return tx(
+                format!("Your crew is settling in. Weeks to go: {n}. Collect, or cool off."),
+                format!(
+                    "Ton équipe s'installe. Semaines à attendre : {n}. Encaisse, ou fais-toi oublier."
+                ),
             );
         }
         tx(

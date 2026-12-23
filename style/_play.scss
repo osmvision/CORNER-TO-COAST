@@ -1,0 +1,125 @@
+/* The screen an energy action is played on (js/play.js): the game fills it, and the two buttons of
+   the frame stay in the top right corner. */
+.play {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--paper);
+  overscroll-behavior: none;
+  animation: play-in 200ms var(--ease-out);
+}
+
+.play-stage {
+  position: absolute;
+  inset: 0;
+  outline: none;
+
+  /* The frame has the one close button. */
+  [class^="pl-"][class$="-x"] {
+    display: none !important;
+  }
+}
+
+.play-top {
+  position: absolute;
+  z-index: 5;
+  top: calc(6px + env(safe-area-inset-top, 0px));
+  right: calc(6px + env(safe-area-inset-right, 0px));
+  display: flex;
+  gap: 6px;
+
+  button {
+    min-width: 48px;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 2px solid var(--paper);
+    background: var(--ink);
+    color: var(--paper);
+    font: 800 0.9375rem/1 var(--label);
+    letter-spacing: 0;
+    text-transform: none;
+    box-shadow: none;
+    touch-action: manipulation;
+
+    &[hidden] {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--gold);
+      outline-offset: 2px;
+    }
+  }
+
+  .play-x {
+    padding: 0 10px;
+
+    span {
+      font-size: 1.6rem;
+      line-height: 1;
+    }
+
+    &.sure {
+      border-color: var(--red);
+      background: var(--red);
+
+      span {
+        font-size: 0.9375rem;
+      }
+    }
+  }
+}
+
+/* Play or Auto, remembered on this device: a row under the energy, in the player's file. */
+.play-mode {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 3px 3px 3px 10px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: none;
+  font: 800 0.8125rem/1 var(--label);
+  letter-spacing: 0;
+  text-transform: none;
+
+  &:hover:not(:disabled) {
+    background: var(--paper-shade);
+    color: var(--ink);
+  }
+
+  b {
+    margin-right: auto;
+    font: inherit;
+  }
+
+  span {
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    min-width: 58px;
+    padding: 0 8px;
+  }
+
+  span.on {
+    background: var(--ink);
+    color: var(--paper);
+  }
+}
+
+@keyframes play-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play {
+    animation: none;
+  }
+}

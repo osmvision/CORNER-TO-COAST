@@ -772,8 +772,19 @@ impl Player {
     }
 
     fn change_health(&mut self, tick: u64, n: i16) {
+        let n = if n < 0 {
+            (n as i64 * self.difficulty.harm() / 100).min(-1) as i16
+        } else {
+            n
+        };
         self.life.health = clamp_stat(self.life.health, n);
-        if self.life.health == 0 {
+        if self.life.health > 0 {
+            return;
+        }
+        // On Easy, the first blow that should kill is a hospital stay.
+        if self.difficulty == crate::Difficulty::Easy && !self.has_flag("close_call") {
+            self.hospital(tick);
+        } else {
             self.die(tick, "health");
         }
     }
@@ -1401,6 +1412,7 @@ impl Player {
             .retain(|f| f != "heir" && f != "married" && !PERSONAL.contains(&f.as_str()));
         self.flags.push("heir".into());
         self.drop_echoes();
+        self.foe_inherits(tick, &forebear.name);
         if inside {
             self.flags.push("forebear_inside".into());
         }
@@ -1471,6 +1483,7 @@ impl Player {
 
 /// What a fast-forward watches to know when to stop.
 struct Watch {
+    warned: bool,
     year: i32,
     heat: u8,
     health: u8,
@@ -1634,6 +1647,7 @@ impl World {
         while turns < max_weeks {
             let p = self.player_mut(id)?;
             let w = Watch {
+                warned: p.foe_warned(),
                 year: p.life.year,
                 heat: p.heat,
                 health: p.life.health,
@@ -1660,6 +1674,7 @@ impl World {
                 || p.campaign_over()
                 || (!old && p.life.year != w.year)
                 || (p.threat.is_some() && !w.threat)
+                || (p.foe_warned() && !w.warned)
                 || crossed(w.heat, p.heat, 50)
                 || crossed(w.heat, p.heat, 80)
                 || (w.health >= 40 && p.life.health < 40)
@@ -2340,6 +2355,15 @@ mod tests {
         peak: i64,
         /// The longest wait between two cards in weekly turns, in weeks, and the year it ended.
         quiet: (u64, i32),
+        /// The rival: beats, how each feud ended and after how many years, and the longest wait
+        /// between two beats while one was on, in weeks.
+        foe_beats: u32,
+        feuds: Vec<(crate::Feud, i32)>,
+        foe_wait: u64,
+        /// Corners the rival took in person.
+        foe_took: u32,
+        /// Goals finished: districts and crews.
+        goals: usize,
     }
 
     /// What a sensible player buys with the week's money: a lawyer against a raid, a doctor for the
@@ -2371,7 +2395,30 @@ mod tests {
         let mut rng = Rng::for_tick(seed, 99);
         let mut t = Tally::default();
         let mut last_card = w.tick;
+        let mut last_beat = (0, w.tick);
+        let mut heirs = 1;
+        let mut feud = (crate::Feud::Ahead, 0);
         while !p(&w).campaign_over() {
+            if let Some(n) = &p(&w).nemesis {
+                let open = n.feud == crate::Feud::On && !p(&w).in_prison() && n.truce.is_none();
+                let same = heirs == p(&w).life.generation && n.beats == last_beat.0;
+                if !open || !same {
+                    heirs = p(&w).life.generation;
+                    let fresh = n.beats.checked_sub(last_beat.0).unwrap_or(n.beats);
+                    t.foe_beats += fresh;
+                    last_beat = (n.beats, w.tick);
+                }
+                let wait = (w.tick - last_beat.1) / TICKS_PER_WEEK;
+                assert!(wait <= 60, "seed {seed}: the rival forgot, {n:?}");
+                t.foe_wait = t.foe_wait.max(wait);
+                let year = date_at(w.tick).year;
+                if n.feud != feud.0 {
+                    if feud.0 == crate::Feud::On {
+                        t.feuds.push((n.feud, year - feud.1));
+                    }
+                    feud = (n.feud, year);
+                }
+            }
             t.turns += 1;
             assert!(t.turns < 3_000, "seed {seed} never ends");
             let mut chain = 0;
@@ -2407,7 +2454,11 @@ mod tests {
                     continue;
                 }
                 let i = can[rng.range(0, can.len() as i64 - 1) as usize];
+                let held = p(&w).corners;
                 w.choose(ID, &id, i).unwrap();
+                if id.starts_with("foe_") {
+                    t.foe_took += held.saturating_sub(p(&w).corners);
+                }
             }
             if p(&w).campaign_over() {
                 break;
@@ -2432,6 +2483,10 @@ mod tests {
             };
             if seed % STYLES == 2 {
                 spend_sensibly(&mut w);
+                if p(&w).cash > 1_000 {
+                    let _ = w.foe_move(ID, crate::FoeMove::TurnMan);
+                }
+                let _ = w.foe_move(ID, crate::FoeMove::HitMoney);
             }
             let before = mine(&w);
             // A quarter of the lives are reckless, a quarter random, a quarter play to win, and the
@@ -2469,6 +2524,9 @@ mod tests {
         t.ending = pl.life.ending.clone().unwrap();
         t.echoed.extend(pl.life.echoed.iter().cloned());
         t.afterword = pl.life.afterword.len();
+        t.goals = (pl.flags.iter())
+            .filter(|f| f.starts_with("whole:") || *f == "crew_whole")
+            .count();
         assert!(ending(&t.ending).is_some(), "unknown ending {}", t.ending);
         // However it is played, the story never goes silent.
         assert!(
@@ -2610,6 +2668,27 @@ mod tests {
             );
         }
         for style in 0..STYLES as usize {
+            let mine = || lives.iter().skip(style).step_by(STYLES as usize);
+            let mid = |mut v: Vec<i64>| {
+                v.sort_unstable();
+                v.get(v.len() / 2).copied().unwrap_or_default()
+            };
+            let mut ends = std::collections::BTreeMap::<String, u32>::new();
+            for (f, _) in mine().flat_map(|t| &t.feuds) {
+                *ends.entry(format!("{f:?}")).or_default() += 1;
+            }
+            println!(
+                "lives with a rival, play style {style}: beats {} (most {}), corners they took {} (most {}), a feud lasts {} years, longest wait {} weeks, ended {ends:?}, goals closed {:.1}",
+                mid(mine().map(|t| t.foe_beats as i64).collect()),
+                mine().map(|t| t.foe_beats).max().unwrap_or_default(),
+                mid(mine().map(|t| t.foe_took as i64).collect()),
+                mine().map(|t| t.foe_took).max().unwrap_or_default(),
+                mid(mine().flat_map(|t| &t.feuds).map(|f| f.1 as i64).collect()),
+                mine().map(|t| t.foe_wait).max().unwrap_or_default(),
+                mine().map(|t| t.goals).sum::<usize>() as f64 / mine().count().max(1) as f64
+            );
+        }
+        for style in 0..STYLES as usize {
             let mut heat: Vec<u8> = (lives.iter().skip(style).step_by(STYLES as usize))
                 .flat_map(|t| t.heat.iter().copied())
                 .collect();
@@ -2665,6 +2744,30 @@ mod tests {
                 "seed {seed}: {seen:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_blow_hurts_less_on_easy_and_the_first_fatal_one_is_a_hospital_stay() {
+        let left = |mode, blows: usize| {
+            let mut w = world();
+            jump_to(&mut w, 1983);
+            let t = w.tick;
+            let pl = pm(&mut w);
+            pl.start_life(t);
+            pl.difficulty = mode;
+            pl.life.health = 50;
+            for _ in 0..blows {
+                pl.apply(t, &[PEffect::Health(-40)]);
+            }
+            (pl.life.health, pl.life.fallen.is_some())
+        };
+        use crate::Difficulty::{Easy, Hard, Medium};
+        assert_eq!(left(Medium, 1), (10, false));
+        assert_eq!(left(Easy, 1), (26, false));
+        assert_eq!(left(Hard, 1), (0, true));
+        assert_eq!(left(Medium, 2), (0, true));
+        assert_eq!(left(Easy, 3), (15, false));
+        assert_eq!(left(Easy, 4), (0, true));
     }
 
     #[test]

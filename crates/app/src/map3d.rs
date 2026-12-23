@@ -128,7 +128,11 @@ pub fn rivals<'a>(w: &'a WorldView, city: &str) -> Vec<&'a Power> {
         .iter()
         .filter(|i| i.city == city)
         .map(|i| &i.power);
-    for id in pressing.chain(near.into_iter().map(|(_, o)| o)) {
+    // The player's own rival stays the one next door, whoever else moves.
+    for id in (w.foe.iter())
+        .chain(pressing)
+        .chain(near.into_iter().map(|(_, o)| o))
+    {
         if *id != c.owner
             && !out.iter().any(|p| p.id == *id)
             && let Some(p) = w.power(id)

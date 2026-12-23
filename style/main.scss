@@ -1,6 +1,8 @@
 $bolt: polygon(62% 0%, 8% 56%, 44% 56%, 30% 100%, 92% 40%, 56% 40%, 78% 0%);
 
 @use "fonts";
+@use "play";
+@use "sass:meta";
 
 :root {
   --paper: #f6f1e3;
@@ -5796,3 +5798,5 @@ button.goal {
     margin-left: calc(min(320px, 78vw) / -2);
   }
 }
+
+@include meta.load-css("nemesis");

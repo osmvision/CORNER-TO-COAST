@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::Difficulty;
 use crate::hood::Approach;
 use crate::identity::Identity;
+use crate::play::{Opening, Played};
 use crate::player::{Act, Entry, GameError, Player};
 use crate::progress::{Recap, ShiftPreview};
 use crate::rng::{Rng, fnv};
@@ -205,6 +206,7 @@ impl World {
         let news = self.resolve_moves(now, &mut rng);
         self.plan_moves(now, &mut rng);
 
+        self.meet_foes();
         for p in &mut self.players {
             p.tick(now, &mut rng);
         }
@@ -304,6 +306,9 @@ impl World {
         // The first week and year count from here, not from the first turn's end.
         p.open_week(self.tick);
         p.start_life(self.tick);
+        if let Some(gang) = self.neighbour(city, "") {
+            p.meet_foe(&gang);
+        }
         p.mark_seen(self.tick);
         self.players.push(p);
         Ok(self.players.last().expect("just pushed"))
@@ -311,7 +316,7 @@ impl World {
 
     /// What stops this player acting now: the campaign is over, they are inside, or (for
     /// anything but resting) their Health is under 25.
-    fn can_act(&self, id: &str, resting: bool) -> Result<(), GameError> {
+    pub(crate) fn can_act(&self, id: &str, resting: bool) -> Result<(), GameError> {
         let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
         if let Some(e) = p.blocked() {
             return Err(e);
@@ -344,6 +349,38 @@ impl World {
         let p = self.player_mut(id)?;
         let mut rng = Rng::for_tick(seed ^ fnv(id), tick.wrapping_mul(1_000) + p.actions);
         let entry = p.take(tick, &mut rng, corner, approach)?;
+        p.mark_seen(tick);
+        Ok(entry)
+    }
+
+    /// Deals the short game of an action. Nothing changes and nothing is spent until it is played;
+    /// `None` means there is nothing to play and `act` or `take_corner` has the answer.
+    pub fn play_open(
+        &self,
+        id: &str,
+        act: Act,
+        corner: &str,
+        approach: Approach,
+    ) -> Result<Option<Opening>, GameError> {
+        self.can_act(id, act == Act::LayLow)?;
+        let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
+        p.play_open(self.seed ^ fnv(id), self.tick, act, corner, approach)
+    }
+
+    /// Pays out a game dealt by `play_open`.
+    pub fn play_act(
+        &mut self,
+        id: &str,
+        act: Act,
+        corner: &str,
+        approach: Approach,
+        played: &Played,
+    ) -> Result<Entry, GameError> {
+        self.can_act(id, act == Act::LayLow)?;
+        let (luck, tick) = (self.seed ^ fnv(id), self.tick);
+        let p = self.player_mut(id)?;
+        let mut rng = Rng::for_tick(luck, tick.wrapping_mul(1_000) + p.actions);
+        let entry = p.play_act(luck, tick, &mut rng, act, corner, approach, played)?;
         p.mark_seen(tick);
         Ok(entry)
     }
@@ -412,8 +449,11 @@ impl World {
     /// Brings older saves up to date: every player gets their named corners, and a scene that has
     /// left the story since is let go, or the save would wait for its answer for good.
     pub fn upgrade(&mut self) {
+        self.meet_foes();
+        let tick = self.tick;
         for p in &mut self.players {
             p.ensure_hood();
+            p.close_goals(tick, true);
             if p.situation
                 .as_deref()
                 .is_some_and(|s| crate::situation(s).is_none())
