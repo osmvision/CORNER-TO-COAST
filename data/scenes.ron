@@ -142,4 +142,10 @@
     (card: "qy_rain", scene: "stairwell"),
     (card: "qy_letter", scene: "stairwell"),
     (card: "bo_pension", scene: "office"),
+    // nemesis.ron
+    (card: "foe_door", scene: "street"),
+    (card: "foe_offer", scene: "car"),
+    (card: "foe_betrayal", scene: "street"),
+    (card: "foe_mole", scene: "backstreet"),
+    (card: "foe_showdown", scene: "diner"),
 ]

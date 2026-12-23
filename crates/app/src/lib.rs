@@ -95,7 +95,7 @@ impl WorldView {
 
     /// One line of turf news, as the paper prints it.
     pub fn headline(&self, lang: Lang, news: &News) -> String {
-        match news {
+        let line = match news {
             News::Takeover { city, from, to } => i18n::t(lang, i18n::Key::Took)
                 .replace("{to}", &self.power_name(lang, to))
                 .replace("{from}", &self.power_name(lang, from))
@@ -103,7 +103,8 @@ impl WorldView {
             News::Repelled { city, attacker, .. } => i18n::t(lang, i18n::Key::Held)
                 .replace("{attacker}", &self.power_name(lang, attacker))
                 .replace("{city}", self.city(city).map_or("", |c| &c.name)),
-        }
+        };
+        lang.contract(line)
     }
 }
 

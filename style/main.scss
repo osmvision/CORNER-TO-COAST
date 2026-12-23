@@ -5799,4 +5799,27 @@ button.goal {
   }
 }
 
+// One voice at a time: a moment being celebrated is not talked over.
+body:has(.celebrate) :is(.callout, .press) {
+  visibility: hidden;
+}
+
+@media (max-width: 760px) {
+  // The banner never lies over the buttons of the open file.
+  body:has(.dossier.open) .press {
+    display: none;
+  }
+
+  .press {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 12px;
+
+    p {
+      flex-basis: 100%;
+      order: 3;
+    }
+  }
+}
+
 @include meta.load-css("nemesis");

@@ -332,8 +332,8 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
             "Trois nuits d'avertissements, puis de nouveaux drapeaux à chaque coin. La carte bouge.",
         ),
         TurfWire => l.of("Turf war", "Guerre des territoires"),
-        Took => l.of("{to} take {city} from {from}", "{to} prennent {city} à {from}"),
-        Held => l.of("{city} holds, {attacker} thrown back", "{city} tient, {attacker} repoussés"),
+        Took => l.of("{to} take {city} from {from}", "{city} passe de {from} à {to}"),
+        Held => l.of("{city} holds, {attacker} thrown back", "{city} tient bon face à {attacker}"),
         QuietWire => l.of(
             "No city has changed hands. Yet.",
             "Aucune ville n'a changé de mains. Pas encore.",
