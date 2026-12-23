@@ -142,8 +142,8 @@ pub struct Odds {
 
 /// Corners that take no time to settle into.
 const FREE_CORNERS: i64 = 3;
-/// Weeks added to the wait by every corner past those.
-const SETTLE_STEP: i64 = 7;
+/// Weeks of the first wait. The next ones grow: three times that, then six, then ten.
+const SETTLE_STEP: i64 = 5;
 
 /// Energy one attempt costs, whatever the approach.
 pub const TAKE_COST: u8 = 2;
@@ -585,8 +585,11 @@ impl Player {
             self.settle();
         }
         self.sync_corners();
-        // With less ground to watch, the crew is free sooner.
-        self.settling = self.settling.min(self.settle_weeks());
+        // The wait stays, or losing a corner and taking it back would shorten it. Back to the first
+        // three, nobody has to wait.
+        if self.settle_weeks() == 0 {
+            self.settling = 0;
+        }
         corner(&id)
     }
 
@@ -599,7 +602,7 @@ impl Player {
     /// cost no time; after that every corner takes longer to hold than the one before.
     fn settle_weeks(&self) -> u8 {
         let past = (self.corners as i64 - FREE_CORNERS + 1).max(0);
-        (past * SETTLE_STEP * self.difficulty.settling() / 100).min(250) as u8
+        (past * (past + 1) / 2 * SETTLE_STEP * self.difficulty.settling() / 100).min(250) as u8
     }
 
     /// Gains the first open corner, for story effects that hand the player one.
@@ -813,15 +816,20 @@ mod tests {
             }
             p.settling = 0;
         }
-        assert_eq!(waits[..3], [0, 0, 7]);
+        assert_eq!(waits[..3], [0, 0, 5]);
         assert!(waits[2..].windows(2).all(|w| w[0] < w[1]), "{waits:?}");
-        // Losing ground frees the crew sooner.
-        p.settling = 200;
+        // Losing a corner does not shorten the wait.
+        p.settling = 20;
         let gone = p.lose_corner(None).unwrap();
-        assert!(p.settling > 0 && p.settling < 200);
+        assert_eq!(p.settling, 20);
         // And a corner that was yours can be taken back at once.
         p.hustle = 6;
         assert_eq!(p.odds(&gone.id, Approach::Talk).blocker, None);
+        // Back to the first three, nobody has to wait.
+        while p.owned() > 2 {
+            p.lose_corner(None);
+        }
+        assert_eq!(p.settling, 0);
     }
 
     #[test]
