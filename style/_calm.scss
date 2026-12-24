@@ -97,83 +97,101 @@
   --top: calc(104px + var(--safe-top));
 }
 
-/* ── The file: a face and the next step, until it is opened ── */
+/* ── The file: always open where there is room; elsewhere a face and the next step ── */
 
-.dossier:not(.open) {
-  position: absolute;
-  z-index: 4;
-  top: calc(var(--top) + 6px);
-  left: var(--gap);
-  display: block;
-  width: min(420px, calc(100% - 2 * var(--gap)));
+.file-toggle .when-roomy {
+  display: none;
+}
 
-  .rightcol,
-  .file > :not(header, .goal, .threat) {
+// With room, the button opens the other column: the rival, the cities, the jobs, the Ledger.
+@media (min-width: 1000px) and (min-height: 560px) {
+  .dossier:not(.open) .rightcol,
+  .file-toggle .when-tight {
     display: none;
   }
 
-  .file {
-    position: relative;
-    inset: auto;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: stretch;
-    width: auto;
-    max-height: none;
-    padding: 0;
-    overflow: visible;
-    background: none;
-    border: 0;
+  .file-toggle .when-roomy {
+    display: inline;
   }
+}
 
-  .file header {
-    position: relative;
-    display: grid;
-    grid-row: 1 / span 2;
-    width: 66px;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    background: var(--paper);
-    border: 2px solid var(--ink);
+@media (max-width: 999.98px), (max-height: 559.98px) {
+  .dossier:not(.open) {
+    position: absolute;
+    z-index: 4;
+    top: calc(var(--top) + 6px);
+    left: var(--gap);
+    display: block;
+    width: min(420px, calc(100% - 2 * var(--gap)));
 
-    > div {
+    .rightcol,
+    .file > :not(header, .goal, .threat) {
       display: none;
     }
-  }
 
-  .file .avatar {
-    justify-self: center;
-    align-self: end;
-    width: 40px;
-    margin: 2px 0 0;
-  }
+    .file {
+      position: relative;
+      inset: auto;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: stretch;
+      width: auto;
+      max-height: none;
+      padding: 0;
+      overflow: visible;
+      background: none;
+      border: 0;
+    }
 
-  .file-toggle {
-    position: static;
-    min-height: 0;
-    margin: 0;
-    padding: 3px 0 4px;
-    border: 0;
-    box-shadow: none;
-    font-size: 0.8125rem;
-    letter-spacing: 0;
-    text-transform: none;
-  }
+    .file header {
+      position: relative;
+      display: grid;
+      grid-row: 1 / span 2;
+      width: 66px;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: var(--paper);
+      border: 2px solid var(--ink);
 
-  .file .goal {
-    grid-column: 2;
-    align-self: stretch;
-    margin: 0;
-    padding: 8px 12px;
-    background: var(--paper);
-    border: 2px solid var(--ink);
-    border-left: 0;
-  }
+      > div {
+        display: none;
+      }
+    }
 
-  .file .threat {
-    grid-column: 2;
-    margin: 0;
+    .file .avatar {
+      justify-self: center;
+      align-self: end;
+      width: 40px;
+      margin: 2px 0 0;
+    }
+
+    .file-toggle {
+      position: static;
+      min-height: 0;
+      margin: 0;
+      padding: 3px 0 4px;
+      border: 0;
+      box-shadow: none;
+      font-size: 0.8125rem;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    .file .goal {
+      grid-column: 2;
+      align-self: stretch;
+      margin: 0;
+      padding: 8px 12px;
+      background: var(--paper);
+      border: 2px solid var(--ink);
+      border-left: 0;
+    }
+
+    .file .threat {
+      grid-column: 2;
+      margin: 0;
+    }
   }
 }
 
@@ -361,9 +379,16 @@
   position: absolute;
   inset: 0;
   z-index: 24;
-  background: rgba(18, 17, 16, 0.35);
   border: 0;
   box-shadow: none;
+
+  // It covers the screen: under a mouse it must not turn to ink like other buttons.
+  &,
+  &:hover:not(:disabled),
+  &:active:not(:disabled) {
+    background: rgba(18, 17, 16, 0.35);
+    transform: none;
+  }
 }
 
 @media (max-width: 760px), (max-height: 500px) {
@@ -487,5 +512,29 @@
     width: 1px;
     height: 1px;
     clip-path: inset(50%);
+  }
+}
+
+/* ── A short or narrow computer window ────────────────────── */
+
+// The button that starts a life stays reachable: the card scrolls, with the face inside it.
+@media (min-width: 761px) and (min-height: 501px) and (max-height: 860px) {
+  .join {
+    overflow: hidden auto;
+
+    .join-face {
+      right: 10px;
+      top: 8px;
+      width: 72px;
+    }
+  }
+}
+
+// The moves stand beside the open file, not on it.
+@media (min-width: 1000px) and (max-width: 1240px) and (min-height: 560px) {
+  .game:not(.diving) .deck {
+    left: calc(var(--gap) + 280px + 14px);
+    width: min(620px, calc(100% - 294px - 2 * var(--gap)));
+    translate: none;
   }
 }

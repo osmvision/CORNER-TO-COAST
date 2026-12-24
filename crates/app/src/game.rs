@@ -294,7 +294,8 @@ pub fn GameScreen() -> impl IntoView {
     let printed = Memo::new(move |_| year.with(Option::is_some));
     let show_end = RwSignal::new(false);
     let busy = RwSignal::new(false);
-    // On a phone the player's file is a strip that opens into the full dossier.
+    // On a phone the player's file is a strip that opens into the full dossier. On a wide
+    // screen the file is always open, and this opens the second column.
     let dossier = RwSignal::new(false);
 
     let my_city = move || me.with_untracked(|m| m.as_ref().map(|m| m.player.city.clone()));
@@ -1527,10 +1528,18 @@ fn FilePanel(
                 </div>
                 <button type="button" class="file-toggle" aria-expanded=move || dossier.get().to_string()
                     on:click=move |_| dossier.update(|d| *d = !*d)>
-                    {move || if dossier.get() {
-                        lang.get().of("Close", "Fermer")
-                    } else {
-                        lang.get().of("File", "Dossier")
+                    // With room the file never closes: the button opens the second column.
+                    {move || {
+                        let (l, open) = (lang.get(), dossier.get());
+                        let (tight, roomy) = if open {
+                            (l.of("Close", "Fermer"), l.of("Less", "Moins"))
+                        } else {
+                            (l.of("File", "Dossier"), l.of("More", "Plus"))
+                        };
+                        view! {
+                            <span class="when-tight">{tight}</span>
+                            <span class="when-roomy">{roomy}</span>
+                        }
                     }}
                 </button>
             </header>
