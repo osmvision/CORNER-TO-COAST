@@ -1,0 +1,889 @@
+/* The five numbers that drive the game, under the masthead: money, respect and rank, energy,
+   pressure, corners. Two rows on a phone, one row held sideways, one tall strip on a computer. */
+
+$bolt: polygon(62% 0%, 8% 56%, 44% 56%, 30% 100%, 92% 40%, 56% 40%, 78% 0%);
+$volt: #f2b01e;
+$ink: #121110;
+
+@mixin tile($inset: 11% 6%) {
+  position: relative;
+  display: block;
+  background: $volt;
+  transform: skewX(-9deg);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: $inset;
+    background: $ink;
+    clip-path: $bolt;
+  }
+}
+
+// For screen readers only.
+@mixin unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.game:has(.resbar) {
+  // The masthead's height, then the strip's: everything under them starts at --top.
+  --mast: 68px;
+  --hud: 82px;
+  --top: calc(var(--mast) + var(--hud) + 5px + var(--safe-top));
+}
+
+.resbar {
+  --cream: #f7f0e2;
+  --soft: #cfc6b4;
+  position: relative;
+  order: 10;
+  flex: none;
+  // Edge to edge on its own floor: a piece of its own, not one more line of the masthead.
+  width: calc(100% + 2 * var(--gap));
+  height: var(--hud);
+  margin: 0 calc(-1 * var(--gap)) -8px;
+  color: var(--cream);
+  background:
+    radial-gradient(circle, rgba(247, 240, 226, 0.08) 1px, transparent 1.4px) 0 0 / 6px 6px,
+    #1e1b18;
+  border-top: 2px solid var(--cream);
+  border-bottom: 3px solid var(--red);
+
+  dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 290px) auto minmax(0, 215px) auto;
+    justify-content: space-between;
+    align-items: stretch;
+    gap: 0 24px;
+    height: 100%;
+    margin: 0;
+    padding: 0 max(var(--gap), calc(50% - 600px));
+  }
+}
+
+/* ── A cell: a big number, its word under it ── */
+
+.res {
+  position: relative;
+  display: grid;
+  align-content: center;
+  align-items: center;
+  min-width: 0;
+
+  dt {
+    grid-row: 2;
+    grid-column: 1;
+    margin-top: 5px;
+    font: 800 0.8125rem/1 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--soft);
+  }
+
+  dd {
+    grid-row: 1;
+    grid-column: 1;
+    margin: 0;
+  }
+
+  svg {
+    flex: none;
+    width: 0.78em;
+    height: 0.78em;
+    fill: currentColor;
+  }
+
+  // The word of a cell with two sides: the rank, how hot it is.
+  b {
+    overflow: hidden;
+    // Room for the accents of the capitals, taken back outside.
+    margin: -4px 0;
+    padding: 4px 0;
+    font: 900 1rem/1.1 var(--label);
+    letter-spacing: 0.03em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+}
+
+.res-num {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 900 2.1rem/1 var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transform-origin: 0 60%;
+}
+
+.res-cash .res-num {
+  font-size: 2.35rem;
+}
+
+.res-ground .res-num svg {
+  color: #ff5a4d;
+}
+
+/* The whole cell answers a finger or a mouse. */
+.res .res-why {
+  position: absolute;
+  inset: 0 -8px;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  cursor: help;
+
+  &,
+  &:hover:not(:disabled),
+  &:active:not(:disabled) {
+    background: transparent;
+    transform: none;
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: rgba(247, 240, 226, 0.07);
+    }
+  }
+
+  &[aria-expanded="true"]:not(:disabled) {
+    background: rgba(247, 240, 226, 0.12);
+    box-shadow: inset 0 -4px 0 var(--cream);
+  }
+
+  &:focus-visible {
+    outline-offset: -4px;
+    box-shadow: none !important;
+  }
+}
+
+/* ── Energy: a row of lightning. The price of a move wears the same tile. ── */
+
+.res-energy {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+
+  .volts {
+    display: flex;
+    gap: var(--between);
+    // As wide as its cells; with many of them they give up width, never the row.
+    width: calc(var(--n) * (var(--w) + var(--between)) + 8px);
+    max-width: 100%;
+    --w: 29px;
+    --between: 5px;
+  }
+
+  .volt {
+    @include tile;
+    flex: 0 1 var(--w);
+    min-width: 0;
+    height: var(--h, 46px);
+
+    &.off {
+      background: #2b2722;
+      box-shadow: inset 0 0 0 2px #756d5f;
+
+      &::before {
+        background: #5b5447;
+      }
+    }
+
+    // Kept from last week: above the maximum, so in bright gold and set apart.
+    &.extra {
+      margin-left: 5px;
+      background: linear-gradient(155deg, #fffdf0 0 22%, #ffe98f 48%, #ffcf3d);
+      box-shadow: 0 0 0 2px #1e1b18, 0 0 0 4px #ffe27a;
+
+      + .extra {
+        margin-left: 3px;
+      }
+
+      &.off {
+        visibility: hidden;
+      }
+
+      &.spent {
+        visibility: visible;
+        background: none;
+        box-shadow: none;
+
+        &::before {
+          background: none;
+        }
+      }
+    }
+  }
+
+  // Back again: they light up one after the other.
+  .lit {
+    animation: volt-lit 420ms var(--ease-out) calc(var(--k) * 110ms) both;
+  }
+
+  // Spent: a flash, and the cell breaks in two.
+  .spent b {
+    position: absolute;
+    inset: 0;
+    background: $volt;
+    clip-path: polygon(0 0, 100% 0, 78% 34%, 52% 40%, 60% 58%, 0 74%);
+    animation: volt-top 760ms cubic-bezier(0.4, 0, 0.9, 0.6) both;
+
+    + b {
+      clip-path: polygon(100% 0, 100% 100%, 0 100%, 0 74%, 60% 58%, 52% 40%, 78% 34%);
+      animation-name: volt-bottom;
+    }
+  }
+
+  .res-dry {
+    display: none;
+  }
+
+  &.empty {
+    .volt.off:not(.extra) {
+      box-shadow: inset 0 0 0 2px #d8372e;
+
+      &::before {
+        background: #7c2520;
+      }
+    }
+
+    .res-dry {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      display: block;
+      padding: 6px 14px;
+      background: var(--red);
+      box-shadow: 0 0 0 2px #1e1b18;
+      color: var(--cream);
+      font: 900 1.05rem/1 var(--label);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      transform: translate(-50%, -50%) rotate(-4deg);
+      animation: dry-in 380ms var(--snap) 420ms both;
+    }
+
+    dt {
+      color: #ff8478;
+    }
+  }
+
+  dd {
+    position: relative;
+    max-width: 100%;
+  }
+
+  .res-why {
+    inset: -8px -10px -28px;
+  }
+}
+
+// Beside what the move brings, clear of its name.
+.actions .cost {
+  gap: 4px;
+  top: auto;
+  bottom: 9px;
+
+  i {
+    @include tile(8% 0%);
+    width: 13px;
+    height: 18px;
+    clip-path: none;
+    box-shadow: 0 0 0 1.5px $ink;
+
+    &.short {
+      background: #fff;
+      box-shadow: 0 0 0 1.5px var(--red);
+
+      &::before {
+        background: var(--red);
+        opacity: 0.45;
+      }
+    }
+  }
+}
+
+.time-bar .week-btn small i {
+  @include tile(8% 0%);
+  display: inline-block;
+  width: 12px;
+  height: 16px;
+  margin: 0 3px 0 2px;
+  vertical-align: -3px;
+  font-size: 0;
+}
+
+/* ── Respect, and the climb to the next rank ── */
+
+.res-respect,
+.res-heat {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 14px;
+}
+
+.res-respect .res-num svg {
+  color: $volt;
+}
+
+.res .res-rank,
+.res .res-steps {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  display: grid;
+  gap: 6px;
+}
+
+.res-rank {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+
+  small {
+    font: 800 0.8125rem/1.3 var(--label);
+    color: var(--soft);
+  }
+
+  &.top {
+    b {
+      color: #ffd75e;
+    }
+
+    small {
+      visibility: hidden;
+    }
+  }
+}
+
+// The name first: with little room the bar alone says how far.
+@container (max-width: 142px) {
+  .res-rank small {
+    display: none;
+  }
+}
+
+.res-climb {
+  grid-column: 1 / -1;
+  height: 10px;
+  background: #5a5348;
+  transform: skewX(-20deg);
+
+  i {
+    display: block;
+    height: 100%;
+    background: $volt;
+    transition: width 700ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+}
+
+/* ── Pressure: three steps, hotter and hotter ── */
+
+.res-heat {
+  --hot: #cfc6b4;
+
+  &.watched {
+    --hot: #ffa62b;
+  }
+
+  &.hunted {
+    --hot: #ff6052;
+
+    .res-num {
+      color: var(--hot);
+    }
+
+    svg {
+      animation: siren 1.1s steps(2, jump-none) infinite alternate;
+    }
+  }
+
+  svg,
+  b {
+    color: var(--hot);
+  }
+
+  .steps {
+    display: grid;
+    gap: 3px;
+    height: 10px;
+
+    i {
+      overflow: hidden;
+      background: #5a5348;
+      transform: skewX(-20deg);
+
+      &::before {
+        content: "";
+        display: block;
+        width: var(--fill);
+        height: 100%;
+        background: var(--hot);
+        transition: width 600ms cubic-bezier(0.2, 0.9, 0.3, 1);
+      }
+    }
+  }
+}
+
+/* ── Every change is seen, on its own cell ── */
+
+.res-pop {
+  position: absolute;
+  left: -2px;
+  bottom: 5px;
+  z-index: 1;
+  padding: 3px 9px 4px;
+  background: var(--cream);
+  color: $ink;
+  box-shadow: 0 0 0 2px $ink;
+  font: 900 1.125rem/1 var(--label);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: rotate(-3deg);
+  animation: res-pop 1700ms linear both;
+
+  &.good {
+    background: #7be08b;
+  }
+
+  &.bad {
+    background: #ff7469;
+  }
+
+  .res-energy & {
+    left: 50%;
+    bottom: -20px;
+    margin-left: -18px;
+  }
+
+  .res-ground & {
+    right: -6px;
+    left: auto;
+  }
+}
+
+.res.bump .res-num {
+  animation: res-bump 420ms var(--ease-out);
+}
+
+// The same movement under another name, so a second change in a row starts it again.
+.res.bump-2 .res-num {
+  animation: res-bump-2 420ms var(--ease-out);
+}
+
+/* ── What a cell is, in a line: a slip of paper under the strip ── */
+
+.res-tips {
+  position: absolute;
+  inset: calc(100% + 9px) max(var(--gap), calc(50% - 600px)) auto;
+  z-index: 3;
+  display: flex;
+  pointer-events: none;
+}
+
+.res-tip {
+  width: min(400px, 100%);
+  margin: 0;
+  padding: 11px 14px 12px;
+  background: var(--cream);
+  border: 2px solid $ink;
+  box-shadow: 4px 4px 0 $ink;
+  color: $ink;
+  font: 600 1rem/1.35 var(--body);
+  text-wrap: pretty;
+  animation: rise 220ms var(--ease-out) both;
+
+  &[data-cell="1"] {
+    margin-left: 17%;
+  }
+
+  &[data-cell="2"] {
+    margin: 0 auto;
+  }
+
+  &[data-cell="3"] {
+    margin: 0 10% 0 auto;
+  }
+
+  &[data-cell="4"] {
+    margin-left: auto;
+  }
+}
+
+/* ── Big screens ── */
+
+@media (min-width: 1500px) and (min-height: 800px) {
+  .game:has(.resbar) {
+    --hud: 92px;
+  }
+
+  .resbar dl {
+    grid-template-columns: auto minmax(0, 340px) auto minmax(0, 260px) auto;
+    padding: 0 max(var(--gap), calc(50% - 720px));
+  }
+
+  .res-num {
+    font-size: 2.5rem;
+  }
+
+  .res-cash .res-num {
+    font-size: 2.8rem;
+  }
+
+  .res b {
+    font-size: 1.125rem;
+  }
+
+  .res-energy .volts {
+    --w: 34px;
+    --h: 53px;
+    --between: 6px;
+  }
+
+  .res-tips {
+    inset-inline: max(var(--gap), calc(50% - 720px));
+  }
+}
+
+/* ── Narrower windows: the gauge goes under its number ── */
+
+@media (max-width: 1240px) {
+  .resbar dl {
+    grid-template-columns: auto minmax(0, 270px) minmax(0, auto) auto auto;
+    gap: 0 18px;
+  }
+
+  .res-energy .volts {
+    --w: 24px;
+    --between: 4px;
+  }
+
+  .res-heat {
+    grid-template-columns: auto;
+
+    dt {
+      @include unseen;
+    }
+
+    .res-steps {
+      grid-row: 2;
+      grid-column: 1;
+      gap: 4px;
+      min-width: 82px;
+      margin-top: 4px;
+    }
+
+    b {
+      font-size: 0.8125rem;
+      line-height: 1;
+    }
+
+    .steps {
+      height: 6px;
+    }
+  }
+}
+
+/* ── Phones: money and the climb, then the lightning, the pressure and the corners ── */
+
+@media (max-width: 760px), (max-height: 500px) {
+  .game:has(.resbar) {
+    --mast: 48px;
+    --hud: 96px;
+    --top: calc(var(--mast) + var(--hud) + var(--safe-top));
+  }
+
+  .topbar .resbar {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    margin-bottom: -5px;
+    border-bottom-width: 2px;
+
+    dl {
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0 13px;
+      padding: 0 12px;
+    }
+  }
+
+  .res dt {
+    margin-top: 3px;
+    letter-spacing: 0.02em;
+  }
+
+  .res-num {
+    gap: 5px;
+    font-size: 1.375rem;
+  }
+
+  .res-cash .res-num {
+    font-size: 1.5rem;
+  }
+
+  .res b {
+    font-size: 0.875rem;
+  }
+
+  .res-respect {
+    grid-column: 2 / -1;
+    column-gap: 13px;
+
+    .res-rank {
+      gap: 5px 6px;
+    }
+  }
+
+  .res-energy {
+    grid-column: 1 / 3;
+    justify-items: start;
+
+    dd {
+      width: 100%;
+    }
+
+    .volts {
+      padding-left: 3px;
+
+      --w: 22px;
+    }
+
+    .volt {
+      --h: 35px;
+    }
+
+    dt {
+      @include unseen;
+    }
+  }
+
+  .res-heat {
+    .res-num {
+      font-size: 1.25rem;
+    }
+
+    .res-steps {
+      gap: 3px;
+      min-width: 70px;
+      margin-top: 3px;
+
+      b {
+        font-size: 0.8125rem;
+        letter-spacing: 0;
+      }
+    }
+
+    .steps {
+      height: 5px;
+    }
+  }
+
+  .res-ground .res-num {
+    font-size: 1.25rem;
+  }
+
+  .res .res-why {
+    inset: 0 -6px;
+  }
+
+  .res-energy .res-why {
+    inset: -6px;
+  }
+
+  .res-pop {
+    bottom: -5px;
+    font-size: 1rem;
+
+    // After the last cell, not over it.
+    .res-energy & {
+      left: min(var(--n, 7) * 26px + 12px, 100% - 32px);
+      bottom: 6px;
+      margin: 0;
+    }
+  }
+
+  .res-tips {
+    inset: calc(100% + 7px) var(--gap) auto;
+  }
+
+  .res-tip {
+    width: 100%;
+    font-size: 0.9375rem;
+
+    &[data-cell] {
+      margin: 0;
+    }
+  }
+
+  .deck .actions button {
+    .cost {
+      top: 5px;
+      right: 7px;
+      bottom: auto;
+    }
+
+    .cost i {
+      width: 11px;
+      height: 15px;
+    }
+
+    // The name starts under the price.
+    b {
+      padding-top: 16px;
+    }
+  }
+}
+
+/* ── Held sideways: one row, and the pressure keeps its word ── */
+
+@media (max-height: 500px) and (min-width: 600px) {
+  .game:has(.resbar) {
+    --hud: 50px;
+  }
+
+  .topbar .resbar dl {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) auto auto;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0 16px;
+  }
+
+  .res-respect,
+  .res-energy {
+    grid-column: auto;
+  }
+
+  .res-energy .volts {
+    --w: 21px;
+  }
+
+  .res-tip {
+    width: min(420px, 100%);
+
+    &[data-cell="2"],
+    &[data-cell="3"],
+    &[data-cell="4"] {
+      margin-left: auto;
+    }
+  }
+}
+
+@keyframes res-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) rotate(-14deg) scale(0.4);
+  }
+
+  8% {
+    opacity: 1;
+    transform: translateY(-4px) rotate(3deg) scale(1.22);
+  }
+
+  16%,
+  88% {
+    opacity: 1;
+    transform: rotate(-3deg);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-8px) rotate(-3deg);
+  }
+}
+
+@keyframes res-bump {
+  35% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes res-bump-2 {
+  35% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes volt-lit {
+  from {
+    filter: brightness(0.25);
+    transform: skewX(-9deg) scale(0.86);
+  }
+
+  45% {
+    filter: brightness(1.5);
+    transform: skewX(-9deg) translateY(-4px) scale(1.16);
+  }
+}
+
+@keyframes volt-top {
+  0%,
+  14% {
+    background: #fff;
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-7px, 26px) rotate(-38deg);
+  }
+}
+
+@keyframes volt-bottom {
+  0%,
+  14% {
+    background: #fff;
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(9px, 40px) rotate(30deg);
+  }
+}
+
+@keyframes dry-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(8deg) scale(1.7);
+  }
+}
+
+@keyframes siren {
+  from {
+    opacity: 0.45;
+  }
+}
+
+/* Nothing moves; the tags and the light of a change still show. */
+@media (prefers-reduced-motion: reduce) {
+  .res-pop,
+  .res .res-num,
+  .res-tip,
+  .res-heat.hunted svg,
+  .res-energy .lit,
+  .res-energy.empty .res-dry {
+    animation: none;
+  }
+
+  .res-energy .lit {
+    filter: brightness(1.25);
+  }
+
+  .res-energy .spent b {
+    display: none;
+  }
+
+  .res-climb i,
+  .res-heat .steps i::before {
+    transition: none;
+  }
+}

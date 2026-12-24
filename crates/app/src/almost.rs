@@ -27,7 +27,8 @@ pub fn AlmostBar(
                 .map(|m| m.player.almost(m.tick))
                 .unwrap_or_default()
                 .into_iter()
-                .filter(|a| a.percent() >= NEAR)
+                // The next rank has its own bar at the top, always in sight.
+                .filter(|a| a.percent() >= NEAR && a.kind != GoalKind::Title)
                 .collect::<Vec<_>>()
         })
     });
@@ -49,7 +50,7 @@ pub fn AlmostBar(
         let say = |t: &engine::Text| fill.run(l.pick(t).to_string());
         let (name, todo) = (say(&a.name), say(&a.todo));
         let count = match kind {
-            GoalKind::Front | GoalKind::Title | GoalKind::Foe => {
+            GoalKind::Front | GoalKind::Foe => {
                 format!("{percent}\u{202f}%")
             }
             _ => format!("{}/{}", a.have.max(0), a.need),

@@ -50,7 +50,6 @@ impl Lang {
 #[derive(Clone, Copy)]
 pub enum Key {
     Rep,
-    NextTitle,
     TopTitle,
     Jobs,
     JobsLocked,
@@ -191,7 +190,6 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
     let l = lang;
     match key {
         Rep => l.of("Rep", "Réputation"),
-        NextTitle => l.of("{title} at {n}", "{title} à {n}"),
         TopTitle => l.of("The top of the ladder", "Le sommet de l'échelle"),
         Jobs => l.of("Jobs", "Les jobs"),
         JobsLocked => l.of("Jobs open once the First Night is over.", "Les jobs ouvrent une fois la Première Nuit passée."),
@@ -300,7 +298,7 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
         Heat => l.of("Heat", "Pression"),
         Respect => l.of("Respect", "Respect"),
         Standing => l.of("The block", "Le quartier"),
-        Hustle => l.of("Hustle", "Énergie"),
+        Hustle => l.of("Energy", "Énergie"),
         Corners => l.of("Corners", "Coins"),
         Crew => l.of("Crew", "Équipe"),
         NoCrew => l.of("Nobody yet.", "Personne pour l'instant."),

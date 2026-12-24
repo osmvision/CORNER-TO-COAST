@@ -93,10 +93,6 @@
   min-height: 44px;
 }
 
-.game:has(.resbar) {
-  --top: calc(104px + var(--safe-top));
-}
-
 /* ── The file: always open where there is room; elsewhere a face and the next step ── */
 
 .file-toggle .when-roomy {
@@ -392,10 +388,6 @@
 }
 
 @media (max-width: 760px), (max-height: 500px) {
-  .game:has(.resbar) {
-    --top: calc(84px + var(--safe-top));
-  }
-
   .topbar {
     grid-template-columns: minmax(0, 1fr) auto auto;
     padding-bottom: 5px;
@@ -413,24 +405,6 @@
     .topdate .era {
       display: none;
     }
-
-    .resbar {
-      grid-row: 3;
-    }
-  }
-
-  .res dt span {
-    position: static;
-    width: auto;
-    height: auto;
-    clip-path: none;
-    letter-spacing: 0;
-    text-transform: none;
-  }
-
-  .res-cash dt span,
-  .res-heat .res-bar {
-    display: none;
   }
 
   .dossier.open .file {
@@ -483,10 +457,6 @@
 
 // Held sideways: the moves keep to the right of the file.
 @media (max-height: 500px) and (min-width: 600px) {
-  .game:has(.resbar) {
-    --top: calc(78px + var(--safe-top));
-  }
-
   .topbar {
     grid-template-columns: minmax(0, 1fr) auto auto;
 
@@ -497,21 +467,6 @@
 
   .dossier:not(.open) {
     width: 320px;
-  }
-}
-
-/* The smallest phones: the four numbers stay on one line. The bolt says energy, as on the moves. */
-@media (max-width: 375px) {
-  .resbar {
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-
-  .res-energy dt span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
   }
 }
 

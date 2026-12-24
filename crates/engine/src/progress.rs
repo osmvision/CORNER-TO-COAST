@@ -223,7 +223,8 @@ impl Player {
         10 * self.perks(Perk::CornerIncome) as i64
     }
 
-    pub(crate) fn raid_floor(&self) -> u8 {
+    /// Pressure from which the police can knock any week.
+    pub fn raid_floor(&self) -> u8 {
         75 + 5 * self.perks(Perk::Shield) as u8
     }
 

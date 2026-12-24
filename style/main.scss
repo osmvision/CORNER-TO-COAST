@@ -110,10 +110,6 @@ select {
   overflow: clip;
   // Where the side panels start: under the masthead, and under the resource strip once joined.
   --top: 64px;
-
-  &:has(.resbar) {
-    --top: 100px;
-  }
 }
 
 /* ── The 3D map ─────────────────────────────────────────── */
@@ -704,12 +700,6 @@ button.primary {
 @keyframes pip-pop {
   from {
     transform: scale(0) rotate(-30deg);
-  }
-}
-
-@keyframes heat-grow {
-  from {
-    width: var(--from);
   }
 }
 
@@ -1364,111 +1354,7 @@ button.primary {
 
 /* ── Numbers that move ──────────────────────────────────── */
 
-.ticker {
-  position: relative;
-  display: inline-block;
-
-  .num {
-    display: inline-block;
-  }
-
-  .up {
-    animation: flash-up 700ms var(--snap);
-  }
-
-  .down {
-    animation: flash-down 500ms ease-out;
-  }
-
-  .delta {
-    position: absolute;
-    right: 0;
-    top: -0.4em;
-    font: normal 900 0.875rem/1 var(--label);
-    color: #7a5600;
-    white-space: nowrap;
-    pointer-events: none;
-    animation: float-up 1600ms var(--ease-out) both;
-
-    &.neg {
-      color: var(--red-text);
-    }
-  }
-}
-
-@keyframes flash-up {
-  30% {
-    transform: scale(1.22);
-    color: #9a6c00;
-  }
-}
-
-@keyframes flash-down {
-  20%,
-  60% {
-    transform: translateX(-3px);
-    color: var(--red);
-  }
-  40%,
-  80% {
-    transform: translateX(3px);
-  }
-}
-
-@keyframes float-up {
-  from {
-    transform: translateY(6px);
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  to {
-    transform: translateY(-26px);
-    opacity: 0;
-  }
-}
-
 /* ── Rank, jobs and the shift ───────────────────────────── */
-
-.rank {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 4px 10px;
-  margin: 2px 0 10px;
-
-  .title-badge {
-    padding: 3px 8px 4px;
-    background: var(--ink);
-    color: var(--paper);
-    font: 900 0.8125rem/1 var(--label);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    transform: skewX(-10deg);
-    animation: pop-in 520ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
-  }
-
-  .repbar {
-    height: 8px;
-    border: 1.5px solid var(--ink);
-    background: var(--paper-shade);
-
-    div {
-      height: 100%;
-      background: linear-gradient(90deg, var(--ink), #4a3f2c);
-      transition: width 900ms var(--snap);
-    }
-  }
-
-  small {
-    grid-column: 1 / -1;
-    font: 600 0.8125rem/1 var(--label);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ink-2);
-  }
-}
 
 .rightcol {
   position: absolute;
@@ -3947,114 +3833,9 @@ button.back-ink {
   letter-spacing: 0;
 }
 
-/* ── The resource strip under the masthead ─────────────────── */
-
 .topbar {
   flex-wrap: wrap;
 }
-
-.resbar {
-  order: 10;
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 22px;
-  margin: 0;
-  padding-top: 6px;
-  border-top: 1px solid rgba(246, 241, 227, 0.22);
-}
-
-.res {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-
-  dt {
-    display: flex;
-    align-items: baseline;
-    gap: 5px;
-    font: 700 0.8125rem/1 var(--label);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: rgba(246, 241, 227, 0.68);
-
-    i {
-      font-style: normal;
-      font-size: 0.875rem;
-      color: var(--paper);
-    }
-  }
-
-  dd {
-    margin: 0;
-    font: 900 1.02rem/1 var(--display);
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-.res-heat {
-  dd {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-
-  .res-bar {
-    width: 56px;
-    height: 7px;
-    border: 1px solid rgba(246, 241, 227, 0.6);
-
-    span {
-      display: block;
-      width: var(--to);
-      height: 100%;
-      background: var(--red);
-      animation: heat-grow 800ms var(--snap) both;
-    }
-  }
-
-  &.hot .num {
-    color: #ff6a5e;
-  }
-
-  .rising {
-    animation: shake 420ms ease-out;
-  }
-}
-
-.res-energy.empty dd {
-  color: #ff6a5e;
-}
-
-@media (max-width: 760px), (max-height: 500px) {
-  .resbar {
-    justify-content: space-between;
-    gap: 4px 8px;
-    padding-top: 5px;
-  }
-
-  .res {
-    gap: 4px;
-
-    dt span {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-
-    dd {
-      font-size: 0.92rem;
-    }
-  }
-
-  .res-heat .res-bar {
-    width: 26px;
-  }
-}
-
 
 /* One map: the world's names and tags belong to it, not to a city seen from the street. */
 .diving {
@@ -4499,10 +4280,6 @@ button.back-ink {
 /* ── The phone: a strip on top, the map in the middle, the moves under the thumb ── */
 
 @media (max-width: 760px), (max-height: 500px) {
-  .game:has(.resbar) {
-    --top: 132px;
-  }
-
   .topbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -4538,12 +4315,6 @@ button.back-ink {
         min-height: 44px;
         font-size: 0.8125rem;
       }
-    }
-
-    .resbar {
-      grid-row: 4;
-      grid-column: 1 / -1;
-      border: 0;
     }
   }
 
@@ -4737,15 +4508,6 @@ button.goal {
   }
 }
 
-/* The change floats over a black bar here, not over paper. */
-.resbar .delta {
-  font-size: 1rem;
-  color: #f0c75a;
-
-  &.neg {
-    color: #ff8d83;
-  }
-}
 
 .join .who .primary {
   position: sticky;
@@ -4842,10 +4604,6 @@ button.goal {
 
 .game {
   --top: calc(64px + var(--safe-top));
-
-  &:has(.resbar) {
-    --top: calc(100px + var(--safe-top));
-  }
 }
 
 .actions {
@@ -4853,10 +4611,6 @@ button.goal {
 }
 
 @media (max-width: 760px), (max-height: 500px) {
-  .game:has(.resbar) {
-    --top: calc(132px + var(--safe-top));
-  }
-
   .topbar {
     padding-top: calc(4px + var(--safe-top));
   }
@@ -4878,10 +4632,6 @@ button.goal {
 
 /* A phone held sideways: one bar on top, the file as a card on the left, the map beside it. */
 @media (max-height: 500px) and (min-width: 600px) {
-  .game:has(.resbar) {
-    --top: calc(84px + var(--safe-top));
-  }
-
   .topbar {
     grid-template-columns: auto minmax(0, 1fr) auto;
 
@@ -5371,3 +5121,4 @@ body:has(.celebrate) .callout {
 @include meta.load-css("runs");
 @include meta.load-css("hood");
 @include meta.load-css("time");
+@include meta.load-css("hud");
