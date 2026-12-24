@@ -3,6 +3,7 @@ mod board;
 mod book;
 pub mod calendar;
 mod campaign;
+mod crew;
 mod difficulty;
 mod echo;
 mod empire;
@@ -32,6 +33,7 @@ pub use campaign::{
     OLD_AGE_DEATH, OLD_AGE_YEAR, OLDEST, PANIC_NERVE, Regent, START_AGE, START_YEAR, Skip,
     Succession, YearMark, YearReport, ending, stage_goal, stage_name,
 };
+pub use crew::{Down, Level, TEAM, TEAM_GONE, TEAM_HURT, TEAM_JAIL};
 pub use difficulty::Difficulty;
 pub use echo::{Echo, Owed, echoes};
 pub use empire::{
@@ -62,6 +64,7 @@ pub use progress::{
 };
 pub use street::{
     BOSS_ROOM, Door, HIT_COST, Racket, StreetOdds, Trade, boss_room, parse_spot, spot_name, spots,
+    trade_of,
 };
 pub use turf::{Intent, News, WARNING_TICKS, WorldEvent};
 pub use week::{Change, WeekMark, WeekReport};

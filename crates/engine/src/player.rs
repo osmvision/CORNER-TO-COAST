@@ -32,6 +32,27 @@ pub struct CrewMember {
     /// Hurt in a fight: no use in a Force attempt until a doctor sees them or the week ends.
     #[serde(default)]
     pub hurt: bool,
+    /// A portrait id; empty for the people of the story and in older saves.
+    #[serde(default)]
+    pub face: String,
+    /// Weeks a hit went well with them there: what their level comes from (see `crew`).
+    #[serde(default)]
+    pub wins: u8,
+    /// Weeks left in a cell.
+    #[serde(default)]
+    pub away: u8,
+    /// Weeks they stay weak after a bad week.
+    #[serde(default)]
+    pub weak: u8,
+    /// Out on a hit this week: not free to fight for a city too.
+    #[serde(default)]
+    pub busy: bool,
+    /// Hits in a row that went without them.
+    #[serde(default)]
+    pub home: u8,
+    /// The last thing they did, with the year.
+    #[serde(default)]
+    pub last: Option<Text>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -449,12 +470,7 @@ fn first_night_member(name: &str) -> Option<CrewMember> {
         "Tommy" => ("Tommy Vance", Trait::Muscle),
         _ => return None,
     };
-    Some(CrewMember {
-        name: name.into(),
-        trait_,
-        loyalty: 70,
-        hurt: false,
-    })
+    Some(CrewMember::new(name, trait_, 70))
 }
 
 const FIRST: [&str; 16] = [
@@ -591,12 +607,11 @@ impl Player {
                         (self.hustle as i16 + *n as i16).clamp(0, self.hustle_max() as i16) as u8
                 }
                 PEffect::Recruit(name) => {
-                    let m = first_night_member(name).unwrap_or(CrewMember {
-                        name: name.clone(),
-                        trait_: Trait::Loyal,
-                        loyalty: 60,
-                        hurt: false,
-                    });
+                    let m = first_night_member(name).unwrap_or(CrewMember::new(
+                        name.clone(),
+                        Trait::Loyal,
+                        60,
+                    ));
                     if !self.crew.iter().any(|c| c.name == m.name) {
                         self.crew.push(m);
                     }
@@ -823,10 +838,8 @@ impl Player {
                 );
                 let trait_ = TRAITS[rng.range(0, 6) as usize];
                 self.crew.push(CrewMember {
-                    name: name.clone(),
-                    trait_,
-                    loyalty: 50,
-                    hurt: false,
+                    face: self.new_face(&name),
+                    ..CrewMember::new(name.clone(), trait_, 50)
                 });
                 (
                     tx(

@@ -1,0 +1,195 @@
+/* ── The people of the crew: who goes on a hit, and who they are in the file ── */
+
+.team {
+  display: grid;
+  gap: 6px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.team-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 800 1rem/1.2 var(--label);
+
+  b {
+    flex: 1;
+  }
+
+  span {
+    font: 900 1rem/1 var(--display);
+  }
+}
+
+/* A small phone: the button that says go stays in sight. */
+@media (max-height: 700px) {
+  .street-card:has(.team) .scene-line {
+    display: none;
+  }
+}
+
+.team-faces {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.team-face {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0 5px;
+  text-transform: none;
+  letter-spacing: 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid rgba(18, 17, 16, 0.35);
+  box-shadow: none;
+
+  &[hidden] {
+    display: none;
+  }
+
+  img,
+  .initial {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 48px;
+    object-fit: cover;
+    object-position: 50% 12%;
+    background: var(--paper-shade);
+    font: 900 1.4rem/1 var(--display);
+    filter: grayscale(1);
+  }
+
+  b {
+    max-width: 100%;
+    padding: 0 2px;
+    overflow: hidden;
+    font: 700 0.8125rem/1.2 var(--label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Somebody who knows this kind of place. */
+  &.knows::after {
+    content: "★";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 18px;
+    font: 700 0.8125rem/18px var(--label);
+    text-align: center;
+    color: var(--ink);
+    background: var(--gold);
+  }
+
+  &.weak::before {
+    content: "!";
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    width: 18px;
+    font: 900 0.8125rem/18px var(--label);
+    text-align: center;
+    color: var(--paper);
+    background: var(--red);
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--red);
+    outline: 2px solid var(--red);
+
+    img,
+    .initial {
+      filter: none;
+      color: var(--ink);
+    }
+  }
+}
+
+.team-level {
+  display: flex;
+  gap: 3px;
+
+  u {
+    width: 8px;
+    height: 5px;
+    border: 1px solid currentColor;
+    text-decoration: none;
+  }
+
+  &.l1 u:nth-child(-n + 1),
+  &.l2 u:nth-child(-n + 2),
+  &.l3 u {
+    background: var(--gold);
+  }
+}
+
+.team-more {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 6px;
+  font-size: 0.9375rem;
+  background: none;
+  color: var(--ink);
+  border: 1.5px dashed var(--ink);
+  box-shadow: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.team-why {
+  min-height: 1.3em;
+  font: 700 0.9375rem/1.3 var(--label);
+}
+
+.team-risk {
+  font: 400 0.875rem/1.3 var(--body);
+  color: var(--ink-2);
+}
+
+.team-warn {
+  font: 700 0.9375rem/1.3 var(--body);
+  color: var(--red-text);
+}
+
+/* The file: one more line per person, for what they did last. */
+.file .crew {
+  li img,
+  li .initial {
+    grid-row: 1 / span 2;
+  }
+
+  .crew-level {
+    font: 800 0.8125rem/1.2 var(--label);
+    text-align: right;
+
+    &.legend {
+      padding: 1px 5px;
+      background: var(--gold);
+    }
+  }
+
+  .crew-trait {
+    grid-column: 2 / -1;
+  }
+
+  .crew-last {
+    grid-column: 2 / -1;
+    font: italic 400 0.875rem/1.3 var(--body);
+    color: var(--ink-2);
+  }
+}

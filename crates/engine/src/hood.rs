@@ -219,8 +219,8 @@ impl Player {
                 blocker: Some(Blocker::Yours),
             };
         };
-        let crew = self.crew.iter().filter(|m| !m.hurt).count() as i64;
-        let has = |t: Trait| self.crew.iter().any(|m| m.trait_ == t && !m.hurt);
+        let crew = self.crew.iter().filter(|m| m.up()).count() as i64;
+        let has = |t: Trait| self.crew.iter().any(|m| m.trait_ == t && m.up());
         let temper = self.identity.temperament;
         let guard = if self.holder(id) == Holder::Open {
             0
@@ -450,9 +450,11 @@ impl Player {
                             "{fr} : on t'a repoussé·e. Tu as perdu {loss} $ et un peu la face."
                         ),
                     );
-                    let crew = self.crew.len() as i64;
-                    if crew > 0 && rng.range(1, 100) <= 25 {
-                        let i = rng.range(0, crew - 1) as usize;
+                    let there: Vec<usize> = (0..self.crew.len())
+                        .filter(|i| self.crew[*i].up())
+                        .collect();
+                    if !there.is_empty() && rng.range(1, 100) <= 25 {
+                        let i = there[rng.range(0, there.len() as i64 - 1) as usize];
                         let m = &mut self.crew[i];
                         m.loyalty = m.loyalty.saturating_sub(20);
                         m.hurt = true;
@@ -771,12 +773,7 @@ mod tests {
             p.odds("dock9", Approach::Force).blocker,
             Some(Blocker::NoCrew)
         );
-        p.crew.push(CrewMember {
-            name: "Tommy".into(),
-            trait_: Trait::Muscle,
-            loyalty: 60,
-            hurt: false,
-        });
+        p.crew.push(CrewMember::new("Tommy", Trait::Muscle, 60));
         let odds = p.odds("dock9", Approach::Force);
         assert_eq!(odds.blocker, None);
         assert!(odds.chance > p.odds("goldstar", Approach::Force).chance);

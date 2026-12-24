@@ -10,11 +10,11 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 use crate::calendar::TICKS_PER_WEEK;
-use crate::empire::{Hold, Table, War, YOU, next_door};
+use crate::empire::{Hold, Reason, Table, War, YOU, next_door};
 use crate::hood::{Approach, Holder};
 use crate::identity::Temperament;
 use crate::play::{Game, Mate, Opening, Outcome, Played};
-use crate::player::{Due, Entry, GameError, PEffect, Player, Stage, Tone, Trait, tx};
+use crate::player::{CrewMember, Due, Entry, GameError, PEffect, Player, Stage, Tone, tx};
 use crate::rng::{Rng, fnv};
 use crate::world::{Personality, Power, Text, World};
 
@@ -166,6 +166,12 @@ pub fn parse_spot(id: &str) -> Option<(&str, u8)> {
     (slot <= BOSS_ROOM && !spots(city).is_empty()).then_some((city, slot))
 }
 
+/// What `city#slot` deals in; `None` for the boss's room.
+pub fn trade_of(id: &str) -> Option<Trade> {
+    let (city, slot) = parse_spot(id)?;
+    spots(city).get(slot as usize).map(|s| s.0)
+}
+
 /// The room the boss of a gang sits in.
 pub fn boss_room(gang: &Power) -> Text {
     let last = gang.boss.split(' ').next_back().unwrap_or_default();
@@ -208,6 +214,8 @@ pub struct StreetOdds {
     pub heat: i16,
     /// The least and the most a robbery brings in.
     pub loot: (i64, i64),
+    /// What makes the chance: at most two things about the team, and what they are up against.
+    pub why: Vec<Reason>,
     /// Why not now.
     pub block: Option<Text>,
 }
@@ -276,7 +284,19 @@ impl Table<'_> {
     }
 
     /// The odds at `city#slot`, and what stands in the way.
+    /// With a sensible team, see `crew`.
     pub fn street_odds(&self, p: &Player, id: &str, approach: Approach) -> Option<StreetOdds> {
+        self.street_odds_with(p, id, approach, &p.team_for(approach, trade_of(id)))
+    }
+
+    /// The same, with the people the player picked.
+    pub fn street_odds_with(
+        &self,
+        p: &Player,
+        id: &str,
+        approach: Approach,
+        team: &[&CrewMember],
+    ) -> Option<StreetOdds> {
         let (city, slot) = parse_spot(id)?;
         let c = self.city(city)?;
         let foe = self.power(&c.owner)?;
@@ -288,8 +308,8 @@ impl Table<'_> {
         } else {
             Door::Rob
         };
-        let crew = p.crew.iter().filter(|m| !m.hurt).count() as i64;
-        let has = |t: Trait| p.crew.iter().any(|m| m.trait_ == t && !m.hurt);
+        let crew = p.crew.iter().filter(|m| m.up()).count() as i64;
+        let (part, mut why) = crate::crew::team_part(team, approach, trade_of(id));
         let bonus = |on: bool, n: i64| if on { n } else { 0 };
         let temper = p.identity.temperament;
         let guard = bonus(foe.home_states.contains(&c.state), 5)
@@ -298,9 +318,7 @@ impl Table<'_> {
             + c.income / 600;
         let (chance, cash, heat) = match approach {
             Approach::Force => (
-                44 + 6 * crew.min(5)
-                    + bonus(has(Trait::Muscle), 8)
-                    + bonus(has(Trait::Driver) && door == Door::Rob, 8)
+                44 + part
                     + bonus(temper == Temperament::Hothead, 6)
                     + 2 * p.trade(Trade::Gym).min(4)
                     - i64::from(p.heat) / 4
@@ -314,14 +332,38 @@ impl Table<'_> {
                 2,
             ),
             Approach::Talk => (
-                34 + bonus(temper == Temperament::Smooth, 10)
-                    + bonus(has(Trait::Smart), 12)
+                34 + part
+                    + bonus(temper == Temperament::Smooth, 10)
                     + i64::from(p.respect).clamp(0, 100) / 4
                     - guard,
                 0,
                 1,
             ),
         };
+        why.truncate(2);
+        let watched = match approach {
+            Approach::Force => i64::from(p.heat) / 4,
+            Approach::Pay => i64::from(p.heat) / 5,
+            Approach::Talk => 0,
+        };
+        let guard = if approach == Approach::Pay {
+            guard / 2
+        } else {
+            guard
+        };
+        let (name, n) = if watched > guard {
+            (
+                tx("The police watch you", "La police te surveille"),
+                watched,
+            )
+        } else if slot == BOSS_ROOM {
+            (tx("His guards", "Ses gardes"), guard)
+        } else {
+            (tx("They guard it", "C'est gardé"), guard)
+        };
+        if n > 0 {
+            why.push(Reason { name, n: -n });
+        }
         let chance = (chance + p.difficulty.odds()).clamp(8, 92) as u8;
         let loot = spots(city).get(slot as usize).map_or((0, 0), |s| {
             let base = c.income * s.0.loot() / 100 * (100 + 20 * p.trade(Trade::Pawn).min(5)) / 100;
@@ -329,6 +371,10 @@ impl Table<'_> {
         });
         let block = self.street_block(p, id, city, slot, &door, approach, crew);
         let block = block
+            .or_else(|| {
+                (approach == Approach::Force && team.is_empty())
+                    .then(|| tx("Pick who goes with you.", "Choisis qui vient avec toi."))
+            })
             .or_else(|| (p.cash < cash).then(|| tx("Not enough cash.", "Pas assez d'argent.")));
         Some(StreetOdds {
             door,
@@ -336,6 +382,7 @@ impl Table<'_> {
             cash,
             heat,
             loot,
+            why,
             block,
         })
     }
@@ -418,6 +465,12 @@ impl Table<'_> {
                 "Tu tiens à peine debout. Fais-toi oublier le temps de guérir.",
             ));
         }
+        if crew == 0 && !p.crew.is_empty() && approach == Approach::Force {
+            return Some(tx(
+                "Nobody is on their feet. Call the doctor, pay the bail, or wait.",
+                "Personne ne tient debout. Appelle le médecin, paie la caution, ou attends.",
+            ));
+        }
         if crew == 0 && approach == Approach::Force {
             return Some(tx(
                 "Not alone. Recruit somebody first.",
@@ -440,9 +493,12 @@ impl World {
         id: &str,
         spot: &str,
         approach: Approach,
+        crew: &str,
     ) -> Result<Option<Opening>, GameError> {
         let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
-        let odds = (self.table().street_odds(p, spot, approach)).ok_or(GameError::NoSuchCorner)?;
+        let team = p.read_team(crew, approach, trade_of(spot))?;
+        let odds = (self.table().street_odds_with(p, spot, approach, &team))
+            .ok_or(GameError::NoSuchCorner)?;
         if odds.block.is_some() {
             return Err(GameError::CannotTake);
         }
@@ -450,12 +506,7 @@ impl World {
             return Ok(None);
         }
         let (seed, _) = p.deal(self.seed ^ fnv(id), self.tick);
-        let crew = (p.crew.iter().filter(|m| !m.hurt))
-            .map(|m| Mate {
-                name: m.name.clone(),
-                trait_: m.trait_,
-            })
-            .collect();
+        let crew = team.into_iter().map(Mate::of).collect();
         Ok(Some(Opening {
             cost: HIT_COST,
             seed,
@@ -475,16 +526,24 @@ impl World {
         id: &str,
         spot: &str,
         approach: Approach,
+        crew: &str,
         played: Option<&Played>,
     ) -> Result<Entry, GameError> {
         let tick = self.tick;
         let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
-        let odds = (self.table().street_odds(p, spot, approach)).ok_or(GameError::NoSuchCorner)?;
+        let team = p.read_team(crew, approach, trade_of(spot))?;
+        let odds = (self.table().street_odds_with(p, spot, approach, &team))
+            .ok_or(GameError::NoSuchCorner)?;
         if odds.block.is_some() {
             return Err(GameError::CannotTake);
         }
+        // Money needs no company: nobody goes, nobody is left behind.
+        let team: Vec<String> = match approach {
+            Approach::Pay => Vec::new(),
+            _ => team.iter().map(|m| m.name.clone()).collect(),
+        };
         if let Some(played) = played {
-            let opening = self.street_open(id, spot, approach)?;
+            let opening = self.street_open(id, spot, approach, crew)?;
             if opening.is_none_or(|o| o.seed != played.seed) {
                 return Err(GameError::StaleGame);
             }
@@ -511,7 +570,11 @@ impl World {
         {
             w.hits += 1;
         }
+        if won && !team.is_empty() {
+            p.team_won(tick, &team, &odds.door, &name);
+        }
         if backed {
+            p.team_went(&team);
             p.apply(tick, &[PEffect::Respect(-1)]);
             let text = tx(
                 format!(
@@ -525,7 +588,7 @@ impl World {
             );
             p.note(tick, text, Tone::Plain);
         } else if !won {
-            p.hit_failed(tick, &mut rng, &name, approach, &odds);
+            p.hit_failed(tick, &mut rng, &name, approach, &odds, &team);
         } else if odds.door == Door::Rob {
             let loot = rng.range(odds.loot.0, odds.loot.1) * (100 + 10 * i64::from(edge)) / 100;
             p.rob(tick, &mut rng, spot, loot, &name, &who);
@@ -581,6 +644,7 @@ impl Player {
         name: &Text,
         approach: Approach,
         odds: &StreetOdds,
+        team: &[String],
     ) {
         if odds.door == Door::Take
             && let Some(w) = self.empire.war.as_mut()
@@ -634,13 +698,14 @@ impl Player {
                 )
             }
         };
-        if approach == Approach::Force && !self.crew.is_empty() && rng.range(1, 100) <= 25 {
-            let i = rng.range(0, self.crew.len() as i64 - 1) as usize;
-            let m = &mut self.crew[i];
-            m.hurt = true;
-            m.loyalty = m.loyalty.saturating_sub(10);
-            text.en.push_str(&format!(" {} is hurt.", m.name));
-            text.fr.push_str(&format!(" {} est à l'hôpital.", m.name));
+        match approach {
+            Approach::Force => {
+                let paid = self.team_lost(tick, rng, team, name);
+                text.en.push_str(&paid.en);
+                text.fr.push_str(&paid.fr);
+            }
+            Approach::Talk => self.team_went(team),
+            Approach::Pay => {}
         }
         self.note(tick, text, Tone::Bad);
     }
@@ -766,7 +831,7 @@ impl Player {
 mod tests {
     use super::*;
     use crate::empire::{Order, Plan};
-    use crate::player::CrewMember;
+    use crate::player::Trait;
 
     const ID: &str = "p-street-01";
 
@@ -779,12 +844,7 @@ mod tests {
         p.hustle = 6;
         p.cash = 500;
         p.crew = (["Ox", "Lulu"].iter().zip([Trait::Muscle, Trait::Driver]))
-            .map(|(n, t)| CrewMember {
-                name: (*n).into(),
-                trait_: t,
-                loyalty: 70,
-                hurt: false,
-            })
+            .map(|(n, t)| CrewMember::new(*n, t, 70))
             .collect();
         w
     }

@@ -233,12 +233,7 @@ mod tests {
     use crate::rng::Rng;
 
     fn hire(p: &mut Player, name: &str) {
-        p.crew.push(CrewMember {
-            name: name.into(),
-            trait_: Trait::Loyal,
-            loyalty: 60,
-            hurt: false,
-        });
+        p.crew.push(CrewMember::new(name, Trait::Loyal, 60));
     }
 
     fn job(kind: JobKind, target: u32) -> Job {

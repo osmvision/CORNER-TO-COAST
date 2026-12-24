@@ -137,8 +137,12 @@ pub fn options(
                 )
             });
             for mate in v["crew"].as_array_mut().into_iter().flatten() {
-                let face = mate["name"].as_str().and_then(cast::crew);
-                mate["face"] = json!(face.and_then(|m| m.src()));
+                let own = mate["face"].as_str().filter(|f| !f.is_empty());
+                let face = own.map(|f| format!("/cast/{f}.webp")).or_else(|| {
+                    let known = mate["name"].as_str().and_then(cast::crew);
+                    known.and_then(|m| m.src())
+                });
+                mate["face"] = json!(face);
             }
         }
     }
@@ -192,12 +196,11 @@ mod tests {
         p.situation = None;
         p.cash = 500;
         p.hustle = 6;
-        p.crew.push(engine::CrewMember {
-            name: "Tommy Vance".into(),
-            trait_: engine::Trait::Muscle,
-            loyalty: 60,
-            hurt: false,
-        });
+        p.crew.push(engine::CrewMember::new(
+            "Tommy Vance",
+            engine::Trait::Muscle,
+            60,
+        ));
         w
     }
 

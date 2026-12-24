@@ -377,7 +377,7 @@ impl<'a> Table<'a> {
                 });
             }
         };
-        let crew = (p.crew.iter().filter(|m| m.name != lead.name)).count() as i64;
+        let crew = (p.crew.iter().filter(|m| m.name != lead.name && m.fights())).count() as i64;
         add(3 + crew.min(10) / 2, "Your people", "Tes gens");
         add(plan.pace(), "The method", "La méthode");
         if plan.fits(lead.trait_) {
@@ -387,6 +387,11 @@ impl<'a> Table<'a> {
             (lead.loyalty as i64 - 50) / 10,
             "Their loyalty to you",
             "Sa loyauté envers toi",
+        );
+        add(
+            lead.level() as i64 - 1,
+            "How good they got",
+            "Son expérience",
         );
         add(
             plan.against(foe.personality),
@@ -638,7 +643,7 @@ impl<'a> Table<'a> {
                 city.clone(),
             ));
         }
-        let lead = p.crew.iter().find(|m| !m.hurt)?;
+        let lead = p.crew.iter().find(|m| m.up())?;
         let best = (self.targets(p).into_iter())
             .filter(|c| p.empire.pact(&c.owner, self.tick).is_none())
             .filter_map(|c| {
@@ -790,7 +795,7 @@ impl World {
                     None
                 } else {
                     let i = (p.crew.iter())
-                        .position(|m| m.name == name && !m.hurt)
+                        .position(|m| m.name == name && m.up())
                         .ok_or(GameError::CannotSpend)?;
                     Some(p.crew.remove(i))
                 };
@@ -864,7 +869,7 @@ impl World {
             return Err(GameError::NoHustle);
         }
         let at = (p.crew.iter())
-            .position(|m| m.name == lead && !m.hurt)
+            .position(|m| m.name == lead && m.up())
             .ok_or(GameError::CannotTake)?;
         let cost = t.war_cost(p, c, plan);
         if p.cash < cost {
@@ -1211,8 +1216,9 @@ impl World {
         }
     }
 
-    fn city_won(&mut self, id: &str, w: War, c: &City) {
+    fn city_won(&mut self, id: &str, mut w: War, c: &City) {
         let tick = self.tick;
+        w.lead.led(tick, &c.name);
         let who = w.lead.name.clone();
         self.raise_flag(id);
         self.annex(id, c, Some(w.lead));
@@ -1523,12 +1529,7 @@ mod tests {
     const ID: &str = "p-empire-01";
 
     fn mate(name: &str, t: Trait) -> CrewMember {
-        CrewMember {
-            name: name.into(),
-            trait_: t,
-            loyalty: 70,
-            hurt: false,
-        }
+        CrewMember::new(name, t, 70)
     }
 
     /// A boss in Cleveland with money, people and time.

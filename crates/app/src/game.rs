@@ -10,6 +10,7 @@ use crate::act;
 use crate::almost::AlmostBar;
 use crate::auth::{Account, SignIn, SignOut, auth_status};
 use crate::cast;
+use crate::crew;
 use crate::cutin::{Callout, Intro, LangPick, SituationStage};
 use crate::empire::{self, CityList, EmpireBar};
 use crate::hood::CornerSheet;
@@ -694,6 +695,8 @@ pub fn GameScreen() -> impl IntoView {
 
     // An action is played, or runs on Auto: the player's choice, remembered on the device.
     let auto = RwSignal::new(false);
+    // Who goes on a hit, picked behind the door of a gang's place.
+    let team = crew::Pick::new();
     on_cleanup(play::close);
     // Plays the action's game. `true` when that settled it, `false` when Auto has to do it: the
     // player asked for it, there is nothing to play, or the game could not be shown.
@@ -706,7 +709,15 @@ pub fn GameScreen() -> impl IntoView {
             .clone()
             .unwrap_or((String::new(), engine::Approach::Force));
         let (name, how_name) = (format!("{act:?}"), format!("{how:?}"));
-        let dealt = play_open(id.clone(), name.clone(), place.clone(), how_name.clone()).await;
+        let who = team.sent();
+        let dealt = play_open(
+            id.clone(),
+            name.clone(),
+            place.clone(),
+            how_name.clone(),
+            who.clone(),
+        )
+        .await;
         let opening = match dealt {
             Ok(Some(o)) => o,
             Ok(None) => return false,
@@ -734,7 +745,7 @@ pub fn GameScreen() -> impl IntoView {
             }
             play::End::Played(result) => result,
         };
-        let answer = play_act(id, name, place.clone(), how_name, result).await;
+        let answer = play_act(id, name, place.clone(), how_name, who, result).await;
         busy.set(false);
         match answer {
             Ok(v) => {
@@ -797,7 +808,7 @@ pub fn GameScreen() -> impl IntoView {
                 return;
             }
             act_start(Act::TakeCorner, Some((&corner, approach)));
-            let answer = take_corner(id, corner, format!("{approach:?}")).await;
+            let answer = take_corner(id, corner, format!("{approach:?}"), team.sent()).await;
             busy.set(false);
             act_end(Act::TakeCorner, answer.as_ref().ok());
             match answer {
@@ -813,7 +824,7 @@ pub fn GameScreen() -> impl IntoView {
         };
         busy.set(true);
         voice.set_value(match what {
-            engine::Spend::Lawyer => "brody",
+            engine::Spend::Lawyer | engine::Spend::Bail => "brody",
             engine::Spend::Doctor => "pops",
             _ => "you",
         });
@@ -1087,7 +1098,7 @@ pub fn GameScreen() -> impl IntoView {
             <HoverCard hover world me lang/>
             <DiveBar dive place world me lang/>
             <PlaceScene place city=dive world me lang on_act on_spend/>
-            <SpotScene place city=dive world me lang inspect on_take on_order/>
+            <SpotScene place city=dive world me lang inspect team on_take on_order/>
             {move || joined.get().then(|| view! { <CornerSheet open=sheet me world lang fill=fill_here on_take on_spend/> })}
             {move || toast.get().map(|(_, text, tone, who)| {
                 let life = read_time(&text);
@@ -1531,35 +1542,7 @@ fn FilePanel(
             <RetireButton me lang busy on_move/>
             <h3>{tx(Key::Crew)}</h3>
             <Show when=move || crew.with(|c| !c.is_empty()) fallback=move || view! { <p class="empty">{tx(Key::NoCrew)}</p> }>
-                <ul class="crew">
-                    <For each=move || crew.get() key=|c| c.name.clone() let:c>
-                        {
-                            let tr = c.trait_;
-                            let face = cast::crew(&c.name).and_then(|m| m.src());
-                            let key = c.name.clone();
-                            let hurt = {
-                                let key = key.clone();
-                                Memo::new(move |_| crew.with(|cr| cr.iter().any(|x| x.name == key && x.hurt)))
-                            };
-                            let loyalty = move || crew.with(|cr| cr.iter().find(|x| x.name == key).map_or(0, |x| x.loyalty));
-                            view! {
-                                <li class:hurt=hurt>
-                                    {match face {
-                                        Some(src) => view! { <img src=src alt=""/> }.into_any(),
-                                        None => view! { <span class="initial">{c.name.chars().next().unwrap_or('?').to_string()}</span> }.into_any(),
-                                    }}
-                                    <span class="crew-name">{c.name.clone()}</span>
-                                    <span class="crew-trait">{move || if hurt.get() {
-                                        lang.get().of("hurt", "blessé·e").to_string()
-                                    } else {
-                                        i18n::trait_name(lang.get(), tr).to_string()
-                                    }}</span>
-                                    <span class="loyalty" title="loyalty"><span style=move || format!("width: {}%", loyalty())></span></span>
-                                </li>
-                            }
-                        }
-                    </For>
-                </ul>
+                <crew::CrewList crew lang/>
             </Show>
         </section>
     }
