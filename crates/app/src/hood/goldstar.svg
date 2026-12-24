@@ -1,0 +1,14 @@
+<svg viewBox="0 0 200 160" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<path class="cut" d="M22 151V44H70L100 14L130 44H178V151ZM4 90V40H24V90Z"/>
+<g fill="none" stroke="#121110" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#4f5a6b" d="M24 150V46H176V150Z"/><path stroke-width="4" stroke-opacity=".32" stroke-dasharray="0 7" d="M170 54V146M163 57.500V146"/>
+<path fill="#3b4453" d="M20 40H70L100 12L130 40H180V50H20Z"/><path fill="#e3ac2e" d="M100 17l4.700 9.600 10.600 1.500-7.700 7.400 1.800 10.500-9.400-5-9.400 5 1.800-10.500-7.700-7.400 10.600-1.500Z"/>
+<rect x="34" y="56" width="132" height="25" fill="#e3ac2e"/><text x="100" y="76" class="ink" textLength="112" lengthAdjust="spacingAndGlyphs">LOANS</text>
+<path class="lit" d="M34 90H88V134H34ZM128 90H166V134H128Z"/>
+<path fill="#a3532a" stroke-width="2.200" d="M52 130q-11-2-8-11 2-5 6-4 0-4 3-6L68 94l4 3-13 17q3 2 1 6 1 9-8 10Z"/><circle cx="76" cy="124" r="6" stroke="#121110" stroke-width="6"/><circle cx="76" cy="124" r="6" stroke="#e3ac2e" stroke-width="3"/>
+<path fill="#d8d2c2" stroke-width="2.200" d="M138 104h18v16h-18Z"/><path stroke-width="2.200" d="M141 104l-3-8M153 104l4-8"/><circle cx="147" cy="112" r="4.500" stroke-width="2"/>
+<path stroke-width="2" d="M43 90V134M52 90V134M61 90V134M70 90V134M79 90V134M137 90V134M147 90V134M157 90V134"/>
+<path fill="#2a2f3a" d="M94 150V90H122V150Z"/><path class="lit" d="M99 96H117V116H99Z"/><path stroke-width="2" d="M105 96V116M111 96V116"/>
+<path fill="#8a8f98" d="M30 134H90V140H30ZM126 134H170V140H126Z"/>
+<path stroke-width="4" d="M24 40H4M14 40V46"/><g fill="#e3ac2e" stroke-width="3"><circle cx="8" cy="54" r="8"/><circle cx="21" cy="54" r="8"/><circle cx="14.500" cy="68" r="8"/></g>
+</g></svg>

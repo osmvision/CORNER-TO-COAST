@@ -1,0 +1,13 @@
+<svg viewBox="0 0 200 160" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<path class="cut" d="M44 151V28H182V151ZM12 151V50H38V151Z"/>
+<g fill="none" stroke="#121110" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#d9caa4" d="M46 150V34H180V150Z"/><path stroke-width="4" stroke-opacity=".28" stroke-dasharray="0 7" d="M174 42V146M167 45.500V146"/><path fill="#2e4d74" d="M41 26H185V37H41Z"/>
+<rect x="54" y="44" width="118" height="25" fill="#2e4d74"/><text x="113" y="64" textLength="104" lengthAdjust="spacingAndGlyphs" font-size="21">SHORTY'S</text>
+<path class="lit" d="M54 80H132V134H54Z"/>
+<path fill="#c8201a" stroke-width="2.800" d="M76 100q0-6 6-6h3l3 16h16q5 0 5 5v3H82q-3 0-4-4Z"/><path stroke-width="4" d="M94 118V129M84 131H104M106 108H94"/><path stroke-width="2.600" d="M108 118l8 8h6"/>
+<path stroke-width="2.600" d="M116 92l12 14M128 92l-12 14"/><circle cx="114" cy="109" r="3" stroke-width="2.400"/><circle cx="130" cy="109" r="3" stroke-width="2.400"/>
+<path fill="#f6f1e3" stroke-width="2.200" d="M54 80H132V87H54Z"/><path fill="#8f4a35" d="M54 134H132V150H54Z"/>
+<path fill="#2e4d74" d="M140 150V80H170V150Z"/><path class="lit" d="M146 87H164V120H146Z"/><circle cx="146" cy="129" r="1.500"/>
+<path fill="#f6f1e3" d="M15 66H35V130H15Z"/><path stroke="#c8201a" stroke-width="6.500" stroke-linecap="butt" d="M16 82L34 70M16 104L34 92M16 126L34 114"/><path stroke="#2e4d74" stroke-width="4.500" stroke-linecap="butt" d="M16 93L34 81M16 115L34 103"/><path d="M15 66H35V130H15Z"/>
+<path fill="#b8b2a4" d="M12 66V58q13-14 26 0V66ZM12 130H38V138H12ZM17 138H33V150H17Z"/><path stroke-width="4" d="M35 72H46M35 122H46"/>
+</g></svg>

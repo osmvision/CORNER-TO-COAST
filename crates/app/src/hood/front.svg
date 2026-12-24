@@ -1,0 +1,7 @@
+<svg viewBox="0 0 80 72" aria-hidden="true">
+<path class="cut" d="M10 66V34L6 28 14 8H66L74 28 70 34V66Z"/>
+<g fill="none" stroke="#121110" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#c9b88f" d="M11 66V26H69V66Z"/><path fill="#ffe0a0" d="M17 38H44V56H17Z"/><path fill="#2e4d74" d="M50 66V38H64V66Z"/><path fill="#ffe0a0" stroke-width="2.200" d="M53.500 42H60.500V51H53.500Z"/>
+<path fill="#f6f1e3" d="M14 8H66L74 28q-5 7-11.300 0-5.700 7-11.300 0-5.700 7-11.400 0-5.700 7-11.300 0-5.700 7-11.400 0-6.300 7-11.300 0Z"/><path fill="#c8201a" stroke-width="2.400" d="M23 8H32L28.700 28q-5.700 7-11.400 0ZM40 8H49L51.400 28q-5.700 7-11.400 0ZM57 8H66L74 28q-5 7-11.300 0Z"/>
+<path stroke-width="2.200" d="M22 56V47H28V56M34 56V44H39V56"/>
+</g></svg>

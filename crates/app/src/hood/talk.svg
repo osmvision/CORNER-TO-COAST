@@ -1,0 +1,6 @@
+<svg viewBox="0 0 80 72" aria-hidden="true">
+<path class="cut" d="M40 7Q74 7 74 32T46 56L26 68 28 55Q6 51 6 32T40 7Z"/>
+<g fill="none" stroke="#121110" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#f6f1e3" d="M40 7Q74 7 74 32T46 56L26 68 28 55Q6 51 6 32T40 7Z"/>
+<path fill="#c8201a" d="M16 31Q26 17 33 18q4 0 7 3 3-3 7-3 7-1 17 13-9 16-24 16T16 31Z"/><path fill="#3a0f0c" d="M22 31q10-6 18-5 8-1 18 5-6 9-18 9T22 31Z"/><path fill="#f6f1e3" stroke-width="2" d="M26 29q8-3 14-3t14 3q-4 4-14 4t-14-4Z"/><path fill="#e0726a" stroke="none" d="M32 38q8-5 16 0-8 3-16 0Z"/>
+</g></svg>
