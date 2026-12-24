@@ -9,6 +9,7 @@ mod heist;
 mod hood;
 pub mod i18n;
 mod inspect;
+mod law;
 mod life;
 mod lives;
 mod map3d;
@@ -227,6 +228,8 @@ pub fn view_of(w: &engine::World) -> WorldView {
 fn player_view(w: &engine::World, p: &Player) -> PlayerView {
     let mut player = p.clone();
     player.scheduled.clear();
+    // A paid witness does not say they will think again.
+    player.law.asleep.clear();
     // What a newcomer hides stays on the server until it comes out.
     player.flags.retain(|f| !f.starts_with("met:"));
     let situation = p.situation.as_deref().and_then(engine::situation);
@@ -569,6 +572,24 @@ pub async fn spend_money(
     let what = engine::Spend::parse(&what).ok_or_else(|| ServerFnError::new("unknown spend"))?;
     play(&id, |w| {
         w.spend(&id, what, &corner)?;
+        view_for(w, &id)
+    })
+    .await
+}
+
+/// Answers a card on the wall of the precinct; `who` is the one who takes the fall.
+#[server]
+pub async fn answer_case(
+    id: String,
+    card: u32,
+    answer: String,
+    who: String,
+) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    let answer =
+        engine::Answer::parse(&answer).ok_or_else(|| ServerFnError::new("unknown answer"))?;
+    play(&id, |w| {
+        w.answer_case(&id, card, answer, &who)?;
         view_for(w, &id)
     })
     .await

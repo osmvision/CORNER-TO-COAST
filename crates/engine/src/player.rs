@@ -95,6 +95,8 @@ pub enum PEffect {
     Promote,
     /// The campaign ends with this ending id from data/endings.ron.
     End(String),
+    /// That many of the oldest cards come off the Law's wall (see law.rs).
+    Law(u8),
     /// An answer to the rival's card (see nemesis.rs).
     Foe(crate::nemesis::FoeEffect),
 }
@@ -309,6 +311,9 @@ pub struct Player {
     /// The cities won, the war being fought, and the pacts.
     #[serde(default)]
     pub empire: crate::empire::Empire,
+    /// What the police can prove, and who is inside for it. See law.rs.
+    #[serde(default)]
+    pub law: crate::law::CaseFile,
 }
 
 /// A threat is announced a full week ahead, so there is always a turn to answer it in.
@@ -546,7 +551,10 @@ impl Player {
 
     /// A raid or the rivals are at the door: nothing else moves until the player answers.
     pub fn threat_at_door(&self) -> bool {
-        matches!(self.situation.as_deref(), Some(RAID_DOOR | RIVALS_DOOR))
+        matches!(
+            self.situation.as_deref(),
+            Some(RAID_DOOR | RIVALS_DOOR | crate::law::CASE_DOOR)
+        )
     }
 
     fn has(&self, t: Trait) -> bool {
@@ -601,7 +609,11 @@ impl Player {
                         self.crew.push(m);
                     }
                 }
-                PEffect::Lose(name) => self.crew.retain(|c| &c.name != name),
+                PEffect::Lose(name) => {
+                    self.crew.retain(|c| &c.name != name);
+                    self.law.inside.retain(|i| &i.member.name != name);
+                }
+                PEffect::Law(n) => self.law_drop(tick, *n as usize),
                 PEffect::Page => {
                     self.roll_page(tick, 1000);
                 }
@@ -660,7 +672,7 @@ impl Player {
         if self.cash < c.cost {
             return Err(GameError::CannotAfford);
         }
-        if s.id == RAID_DOOR || s.id == RIVALS_DOOR {
+        if self.threat_at_door() {
             self.threat = None;
         }
         // Name the corner now: the choice may settle the fight and forget which corner it was.
@@ -883,6 +895,7 @@ impl Player {
         }
 
         self.threats(tick, rng);
+        self.law_tick(tick);
 
         let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.scheduled)
             .into_iter()
@@ -919,7 +932,9 @@ impl Player {
     /// The raid lands, unless the heat has cooled. A player who already took a loss is spared.
     fn raid(&mut self, tick: u64) {
         self.foe_remembers(tick, crate::Deed::Raid);
-        if self.heat + 10 < self.raid_floor() || self.losses > 0 {
+        let bare = self.heat + 10 < self.raid_floor() && !self.case_ready();
+        if bare || self.losses > 0 {
+            self.law_drop(tick, 2);
             self.note(
                 tick,
                 tx(
@@ -930,6 +945,8 @@ impl Player {
             );
             return;
         }
+        // They used everything they had.
+        self.law_drop(tick, usize::MAX);
         if self.has_safehouse() {
             let seized = self.cash * self.difficulty.raid_takes().0 / 100;
             self.cash -= seized;
@@ -1009,14 +1026,14 @@ impl Player {
             // waits at the door as a scene for the player to answer, even if they are away.
             Some(t) if t.due <= tick => {
                 let standing = match t.kind {
-                    ThreatKind::Raid => self.heat + 10 >= floor,
+                    ThreatKind::Raid => self.case_ready(),
                     ThreatKind::Rivals => self.outnumbered(),
                 };
                 if standing {
                     if self.situation.is_none() {
                         self.situation = Some(
                             match t.kind {
-                                ThreatKind::Raid => RAID_DOOR,
+                                ThreatKind::Raid => self.raid_scene(tick),
                                 ThreatKind::Rivals => RIVALS_DOOR,
                             }
                             .into(),
@@ -1043,18 +1060,7 @@ impl Player {
                 && rng.range(1, 40_000)
                     <= (self.heat as i64 - floor as i64 + 5) * self.difficulty.trouble() =>
             {
-                self.threat = Some(Threat {
-                    kind: ThreatKind::Raid,
-                    due: tick + THREAT_NOTICE,
-                });
-                self.note(
-                    tick,
-                    tx(
-                        "Brody, quietly: the gang unit has your address. Lay low, now.",
-                        "Brody, à voix basse : la brigade a ton adresse. Fais-toi oublier, maintenant.",
-                    ),
-                    Tone::Bad,
-                );
+                self.stakeout(tick);
             }
             None if self.outnumbered()
                 && !self.foe_quiet(tick)
@@ -1096,6 +1102,7 @@ mod tests {
         p.cash = 1000;
         p.heat = 95;
         p.losses = 0;
+        p.law.fill(4);
         let corners = p.corners;
         p.threat = Some(Threat {
             kind: ThreatKind::Raid,

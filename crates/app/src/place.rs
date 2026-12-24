@@ -4,6 +4,7 @@ use engine::{Act, Spend, ThreatKind};
 use leptos::prelude::*;
 
 use crate::i18n::{self, Key, Lang, t};
+use crate::law::{CaseWall, Reply};
 use crate::{PlayerView, WorldView, cast};
 
 /// The room itself, drawn flat in ink; `accent` is the gang's colour where one owns the room.
@@ -138,6 +139,7 @@ pub fn PlaceScene(
     lang: RwSignal<Lang>,
     on_act: Callback<Act>,
     on_spend: Callback<(Spend, String)>,
+    on_case: Callback<Reply>,
 ) -> impl IntoView {
     move || {
         let id = place.get()?;
@@ -157,6 +159,13 @@ pub fn PlaceScene(
             .replace("{power}", l.pick(&owner.name));
         let mine = me.with(|m| m.as_ref().is_some_and(|m| m.player.city == city_id));
 
+        // The wall of the case, with the detective who runs it.
+        let wall = (id == "precinct" && mine)
+            .then(|| me.get())
+            .flatten()
+            .map(|m| view! { <CaseWall view=m year=w.date.year lang=l on_case/> });
+        let on_wall = wall.is_some();
+
         let precinct = (id == "precinct").then(|| {
             let (heat, threat) = me.with(|m| {
                 m.as_ref()
@@ -164,19 +173,22 @@ pub fn PlaceScene(
                     .map(|m| (m.player.heat, m.player.threat))
                     .unwrap_or((c.heat, None))
             });
-            let warning = threat.map(|th| {
-                t(
-                    l,
-                    match th.kind {
-                        ThreatKind::Raid => Key::ThreatRaid,
-                        ThreatKind::Rivals => Key::ThreatRivals,
-                    },
-                )
-                .replace("{n}", &th.due.saturating_sub(w.tick).max(1).to_string())
-                .replace("{power}", l.pick(&owner.name))
-                .replace("{boss}", &owner.boss)
-                .replace("{city}", &c.name)
-            });
+            // The wall says it itself when the judge has signed.
+            let warning = threat
+                .filter(|t| !on_wall || t.kind != ThreatKind::Raid)
+                .map(|th| {
+                    t(
+                        l,
+                        match th.kind {
+                            ThreatKind::Raid => Key::ThreatRaid,
+                            ThreatKind::Rivals => Key::ThreatRivals,
+                        },
+                    )
+                    .replace("{n}", &th.due.saturating_sub(w.tick).max(1).to_string())
+                    .replace("{power}", l.pick(&owner.name))
+                    .replace("{boss}", &owner.boss)
+                    .replace("{city}", &c.name)
+                });
             view! {
                 <div class="scene-heat">
                     <span>{t(l, Key::Heat)}</span>
@@ -192,7 +204,7 @@ pub fn PlaceScene(
             "precinct" => Some((
                 Spend::Lawyer,
                 l.of("Hire a lawyer", "Prendre un avocat"),
-                l.of("Sol Brenner makes the raid warrant go away.", "Sol Brenner fait disparaître le mandat de perquisition."),
+                l.of("No raid, and two cards gone.", "Pas de descente, deux cartes en moins."),
             )),
             "store" => Some((
                 Spend::Doctor,
@@ -242,15 +254,16 @@ pub fn PlaceScene(
         });
 
         Some(view! {
-            <div class="scene" >
+            <div class="scene" class:on-wall=on_wall>
                 {scenery(&id, "#c8201a")}
                 <div class="scene-slash"></div>
-                {cast::find(face).and_then(|m| m.src()).map(|src| view! { <img class="scene-face" src=src alt=""/> })}
+                {cast::find(face).filter(|_| !on_wall).and_then(|m| m.src()).map(|src| view! { <img class="scene-face" src=src alt=""/> })}
                 <section class="scene-card" aria-labelledby="scene-title" role="dialog" aria-modal="true">
                     <p class="scene-kicker">{c.name.clone()}</p>
                     <h2 id="scene-title">{t(l, title)}</h2>
-                    <p class="scene-line">{text}</p>
+                    {(!on_wall).then(|| view! { <p class="scene-line">{text}</p> })}
                     {precinct}
+                    {wall}
                     {spend}
                     {lay_low}
                     <button class="scene-out" on:click=move |_| place.set(None)>{t(l, Key::StepOutside)}</button>

@@ -339,7 +339,7 @@ impl Player {
             s.scouted = false;
         }
         let (en, fr) = (&c.name.en, &c.name.fr);
-        let (text, tone) = if won {
+        let (mut text, tone) = if won {
             self.cash -= odds.cash;
             let s = self
                 .hood
@@ -504,6 +504,11 @@ impl Player {
             _ if won => crate::nemesis::Standoff::Won,
             _ => crate::nemesis::Standoff::Lost,
         };
+        if approach == Approach::Force && how != crate::nemesis::Standoff::Backed {
+            use crate::law::Cause;
+            let cause = if won { Cause::Corner } else { Cause::Lost };
+            self.leave_clue(tick, cause, &c.name, &mut text);
+        }
         self.foe_standoff(tick, id, how);
         self.after_act(tick, crate::player::Act::TakeCorner, won);
         self.note(tick, text, tone);

@@ -28,9 +28,9 @@ use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar};
 use crate::sound::{self, SoundControl};
 use crate::street::{self, DiveBar, SpotScene};
 use crate::{
-    JoinForm, Lives, Logo, PlayerView, WorldView, decide, empire_order, end_week, fast_forward,
-    get_me, get_world, hustle, join_game, list_lives, meet_heir, move_on_rival, play_act,
-    play_open, promotion, recap, retire, spend_money, take_corner,
+    JoinForm, Lives, Logo, PlayerView, WorldView, answer_case, decide, empire_order, end_week,
+    fast_forward, get_me, get_world, hustle, join_game, list_lives, meet_heir, move_on_rival,
+    play_act, play_open, promotion, recap, retire, spend_money, take_corner,
 };
 
 /// Fills {city}, {power}, {boss} and {rival} from the player's city.
@@ -738,8 +738,9 @@ pub fn GameScreen() -> impl IntoView {
         busy.set(false);
         match answer {
             Ok(v) => {
+                // After a break-in the Ledger's line says it all.
                 me.with_untracked(|m| {
-                    if let Some(m) = m {
+                    if let Some(m) = m.as_ref().filter(|_| engine::parse_case(&place).is_none()) {
                         let corner = corner.as_ref().map(|(id, how)| (id.as_str(), *how));
                         act::result(act, corner, &m.player, &v.player, lang_now);
                     }
@@ -819,6 +820,27 @@ pub fn GameScreen() -> impl IntoView {
         });
         spawn_local(async move {
             let answer = spend_money(id, format!("{what:?}"), corner).await;
+            busy.set(false);
+            match answer {
+                Ok(v) => apply(v),
+                Err(e) => fail(e),
+            }
+        });
+    });
+
+    let on_case = Callback::new(move |(card, answer, who): crate::law::Reply| {
+        let Some(id) = pid.get_untracked().filter(|_| !busy.get_untracked()) else {
+            return;
+        };
+        busy.set(true);
+        voice.set_value("you");
+        spawn_local(async move {
+            // A break-in is played: the hiding game, in the precinct.
+            let target = Some((format!("case#{card}"), engine::Approach::Force));
+            if answer == engine::Answer::Steal && play_game(id.clone(), Act::LayLow, target).await {
+                return;
+            }
+            let answer = answer_case(id, card, format!("{answer:?}"), who).await;
             busy.set(false);
             match answer {
                 Ok(v) => apply(v),
@@ -1086,7 +1108,7 @@ pub fn GameScreen() -> impl IntoView {
             <Celebration queue=celebrations lang fill=fill_here/>
             <HoverCard hover world me lang/>
             <DiveBar dive place world me lang/>
-            <PlaceScene place city=dive world me lang on_act on_spend/>
+            <PlaceScene place city=dive world me lang on_act on_spend on_case/>
             <SpotScene place city=dive world me lang inspect on_take on_order/>
             {move || joined.get().then(|| view! { <CornerSheet open=sheet me world lang fill=fill_here on_take on_spend/> })}
             {move || toast.get().map(|(_, text, tone, who)| {

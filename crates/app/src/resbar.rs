@@ -27,6 +27,7 @@ pub fn ResourceBar(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> im
     });
     let hustle = get(|v| v.player.hustle.into());
     let hustle_max = get(|v| v.player.hustle_max().into());
+    let judge = Memo::new(move |_| me.with(|m| crate::law::judge(lang.get(), &m.as_ref()?.player)));
     let prev_heat = StoredValue::new(heat.get_untracked());
     let word = move |k: Key| t(lang.get(), k);
 
@@ -36,8 +37,13 @@ pub fn ResourceBar(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> im
                 <dt><span>{move || word(Key::Cash)}</span></dt>
                 <dd><Ticker value=cash money=lang/></dd>
             </div>
-            <div class="res res-heat" class:hot=move || { heat.get() >= 60 }>
-                <dt><i aria-hidden="true">"▲"</i><span>{move || word(Key::Heat)}</span></dt>
+            <div class="res res-heat" class:hot=move || { heat.get() >= 60 || judge.get().is_some() }>
+                <dt>
+                    // The scales instead of the arrow: a judge is one card away, or has signed.
+                    <i aria-hidden="true">{move || if judge.get().is_some() { "⚖\u{fe0e}" } else { "▲" }}</i>
+                    <span>{move || word(Key::Heat)}</span>
+                    {move || judge.get().map(|j| view! { <span class="sr-only">", "{j}</span> })}
+                </dt>
                 <dd>
                     <Ticker value=heat/>
                     {move || {

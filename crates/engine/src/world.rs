@@ -377,6 +377,9 @@ impl World {
         if crate::street::parse_spot(corner).is_some() {
             return self.street_open(id, corner, approach);
         }
+        if let Some(card) = crate::law::parse_case(corner) {
+            return self.break_in_open(id, card);
+        }
         let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
         p.play_open(self.seed ^ fnv(id), self.tick, act, corner, approach)
     }
@@ -393,6 +396,9 @@ impl World {
         self.can_act(id, act == Act::LayLow)?;
         if crate::street::parse_spot(corner).is_some() {
             return self.hit_spot(id, corner, approach, Some(played));
+        }
+        if let Some(card) = crate::law::parse_case(corner) {
+            return self.break_in(id, card, played);
         }
         let (luck, tick) = (self.seed ^ fnv(id), self.tick);
         let p = self.player_mut(id)?;

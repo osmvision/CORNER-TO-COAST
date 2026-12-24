@@ -10,6 +10,7 @@ mod heist;
 mod hood;
 mod identity;
 mod jobs;
+mod law;
 mod life;
 mod money;
 mod nemesis;
@@ -46,6 +47,10 @@ pub use hood::{
 };
 pub use identity::{Background, Gender, Identity, PORTRAITS, Temperament, gendered};
 pub use jobs::{JOB_SLOTS, Job, JobKind};
+pub use law::{
+    Answer, BREAK_IN, CASE_DOOR, COLD, CaseFile, Clue, Cop, Evidence, Inside, TOO_HOT, Way,
+    parse_case,
+};
 pub use life::{Ending, endings, life_events, scene};
 pub use money::{DOCTOR_COST, FRONT_COST, LAWYER_COST, SAFEHOUSE_COST, SCOUT_COST, Spend};
 pub use nemesis::{

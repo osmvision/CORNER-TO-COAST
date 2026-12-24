@@ -1019,6 +1019,10 @@ impl Player {
                         t.fr.replace("{n}", &loot.to_string()),
                     );
                     self.foe_says(tick, RivalBeat::Hit, &text, Tone::Good);
+                    let place = tx("Their money room", "La caisse du rival");
+                    if let Some(said) = self.clue(tick, crate::law::Cause::Foe, &place) {
+                        self.note(tick, said, Tone::Bad);
+                    }
                 } else {
                     self.apply(tick, &[PEffect::Heat(5), PEffect::Respect(-1)]);
                     self.foe_says(tick, RivalBeat::Taunt, &script().robbed_not, Tone::Bad);

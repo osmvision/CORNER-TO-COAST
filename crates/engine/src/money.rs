@@ -137,7 +137,7 @@ impl Player {
             }
             Spend::Lawyer => {
                 self.threat = None;
-                self.apply(tick, &[PEffect::Heat(-10)]);
+                self.apply(tick, &[PEffect::Heat(-10), PEffect::Law(2)]);
                 tx(
                     format!(
                         "${cost} for Sol Brenner, attorney at law. By lunch the warrant has a typo and a judge who hates typos."
