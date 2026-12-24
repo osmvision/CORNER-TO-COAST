@@ -869,7 +869,8 @@ pub fn Map3D(
     view! {
         <div class="map3d">
             <div class="map3d-canvas" node_ref=node></div>
-            {move || (!mounted.get() && !failed.get()).then(|| view! { <p class="map-status">{move || t(lang.get(), Key::Loading)}</p> })}
+            // The style hides it when the script opens the curtain (`.up` on the canvas).
+            {move || (!failed.get()).then(|| view! { <p class="map-status">{move || t(lang.get(), Key::Loading)}</p> })}
             {move || failed.get().then(|| view! { <p class="map-status failed">{move || t(lang.get(), Key::MapFailed)}</p> })}
         </div>
     }

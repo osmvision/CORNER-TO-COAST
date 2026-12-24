@@ -33,16 +33,26 @@ fn drawing(corner: &str) -> &'static str {
 fn keeper(p: &Player, corner: &str) -> String {
     let face = match corner {
         _ if p.holder(corner) == Holder::You => &p.identity.portrait,
-        "stoop" => "junie",
-        "kim" => "kim",
-        "shelter" => "earl",
-        "goldstar" => "shaw",
-        "rialto" => "marsh",
-        "cabstand" => "sol",
-        "barber" => "marcus",
-        _ => "soldier",
+        _ => guard(corner),
     };
     format!("/cast/{face}.webp")
+}
+
+/// Who stands on a corner that is not yours: people of the street, never someone from the story.
+/// The same person is in the street, on the place's card and in the game you play there.
+pub fn guard(corner: &str) -> &'static str {
+    match corner {
+        "kim" => "kim",
+        "stoop" => "g-7",
+        "shelter" => "g-2",
+        "cabstand" => "g-3",
+        "dock9" => "g-4",
+        "goldstar" => "g-8",
+        "rialto" => "g-6",
+        "overpass" => "g-1",
+        "barber" => "g-5",
+        _ => "soldier",
+    }
 }
 
 /// A corner's name standing alone: "the Rialto marquee" starts with a capital there.

@@ -131,6 +131,17 @@ select {
 .map3d-canvas {
   cursor: grab;
   touch-action: none;
+  // Behind the curtain until the whole map is ready, see `raise` in map3d.js.
+  opacity: 0;
+
+  &.up {
+    opacity: 1;
+    transition: opacity 0.7s ease-out;
+  }
+
+  &.up ~ .map-status {
+    display: none;
+  }
 
   canvas {
     display: block;

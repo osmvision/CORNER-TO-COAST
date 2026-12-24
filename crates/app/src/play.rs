@@ -6,7 +6,7 @@ use leptos::prelude::*;
 use serde_json::{Value, json};
 
 use crate::i18n::{self, Lang};
-use crate::{WorldView, cast, heist, map3d};
+use crate::{WorldView, cast, heist, hood, map3d, street};
 
 #[cfg(feature = "hydrate")]
 mod js {
@@ -166,7 +166,14 @@ fn at_place(
     v["name"] = json!(name.unwrap_or_default());
     v["who"] = match corner {
         "kim" => json!({ "name": lang.of("Mr. Kim", "M. Kim"), "face": "/cast/kim.webp" }),
-        _ => json!({ "name": null, "face": null }),
+        _ => match engine::parse_spot(corner) {
+            Some((city, slot)) if slot < engine::BOSS_ROOM => {
+                let (face, name) = street::keeper(city, slot);
+                json!({ "name": name, "face": format!("/cast/{face}.webp") })
+            }
+            Some(_) => json!({ "name": null, "face": null }),
+            None => json!({ "name": null, "face": format!("/cast/{}.webp", hood::guard(corner)) }),
+        },
     };
     v["holder"] = w.map_or(Value::Null, |w| {
         let gang = match held {

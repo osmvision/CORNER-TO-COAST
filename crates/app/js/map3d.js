@@ -283,7 +283,17 @@ function money(n) {
   return n >= 1000 ? `$${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : `$${n}`;
 }
 
+// Before any page was opened: a flash that starts at 0 would still be playing on a page that loads fast.
+const LONG_AGO = -1e9;
+
 function fly(target, pos, ms = 1100) {
+  if (!m.open) {
+    // Nobody sees the trip: be there when the curtain opens.
+    m.camera.position.copy(pos);
+    m.controls.target.copy(target);
+    wake();
+    return;
+  }
   m.flight = {
     from: { pos: m.camera.position.clone(), target: m.controls.target.clone() },
     to: { pos, target },
@@ -557,7 +567,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       size: new THREE.Vector2(1, 1), emblems: new Map(),
       states: new Map(), cities: new Map(), stateOrder: states.map((s) => s.abbr), cityOrder: cities.map((c) => c.id),
       pickables: [], labels: [], pulses: [], moves: [], flight: null, ready: false,
-      hovered: null, player: null, onPick, onHover, born: performance.now(), focus: null, dive: null,
+      hovered: null, player: null, onPick, onHover, born: performance.now(), box: container, world: false, open: false, rehearsed: 0, focus: null, dive: null,
       slips: [], routes: null, crowdGeo: null, mode: 'control', extras: {},
       awake: performance.now() + 4000, drawn: 0, veil: '', veilAt: 0,
       poses: { value: Array.from({ length: POSES }, () => new THREE.Vector2(0.05, 0)) },
@@ -644,7 +654,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       const center = new THREE.Vector3((bb.min.x + bb.max.x) / 2, 0, (bb.min.z + bb.max.z) / 2);
       const size = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
       const riseAt = still ? 0 : m.born + 250 + (center.x + 500) * 1.3 + (center.z + 300) * 0.4;
-      m.states.set(abbr, { k, mesh, border: borders[k], hot: null, ink: '', center, size, height: FLAT, lift: 0, key: '', flash, hit: 0, riseAt });
+      m.states.set(abbr, { k, mesh, border: borders[k], hot: null, ink: '', center, size, height: FLAT, lift: 0, key: '', flash, hit: LONG_AGO, riseAt });
       m.pickables.push(mesh);
     }
     mergeBoard(geos);
@@ -848,9 +858,9 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       for (const c of far ? [] : m.cities.values()) {
         const st = m.states.get(c.state);
         const ground = st ? st.mesh.scale.y + st.mesh.position.y : 6;
-        const since = (now - (c.hit ?? 0)) / 900;
+        const since = (now - (c.hit ?? LONG_AGO)) / 900;
         const pop = since < 1 ? 1 + Math.sin(since * Math.PI) * 1.6 : 1;
-        const flip = (now - (c.flip ?? 0)) / 800;
+        const flip = (now - (c.flip ?? LONG_AGO)) / 800;
         if (c.next && flip >= 0.5) {
           c.emblem.material.map = c.next;
           c.next = null;
@@ -953,19 +963,27 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       // Names and counters look for their places only while something moves.
       if (now < m.awake || moving || m.flight || m.slips.length) layout(now);
       renderer.render(scene, camera);
+      raise();
     });
 
-    // The world around America, in the same scene: loaded after the board so the board comes first.
+    // The world around America, in the same scene.
     m.globe = { labels: null, names: [], tags: [], out: false, selected: '' };
     buildAtlas({ lang: 'en', small, proj: PROJ }).then(async (atlas) => {
       if (!m) { atlas.dispose(); return; }
+      if (m.compiled === null) {
+        // Still behind the curtain: they open together.
+        m.atlas = atlas;
+        scene.add(atlas.group);
+        makeGlobeLabels();
+        return;
+      }
       // Its shaders are prepared aside, so the board never freezes while the world joins it.
       await renderer.compileAsync(atlas.group, camera, scene).catch(() => {});
       m.atlas = atlas;
       scene.add(atlas.group);
       makeGlobeLabels();
       wake(800);
-    });
+    }).catch((err) => console.error('The world did not load', err)).finally(() => { if (m) m.world = true; });
 
     window.__ctcRenderer = renderer;
     return true;
@@ -999,20 +1017,39 @@ function wake(ms = 1500) {
   if (m) m.awake = Math.max(m.awake, performance.now() + ms);
 }
 
-/** The first pictures wait until the graphics card has their programs, instead of freezing the page. */
+/** How long the curtain waits for the world before it opens on America alone. */
+const PATIENCE = 9000;
+/** Pictures drawn behind the curtain: the first one loads every texture and freezes the page. */
+const REHEARSALS = 3;
+
+/**
+ * Nothing shows until the whole picture is there: the board, the world around it and their programs
+ * on the graphics card. Otherwise America stands alone on black, then the world drops in at once.
+ */
 function ready() {
-  if (m.compiled === null && m.ready) {
+  if (m.compiled === null && m.ready && (m.world || performance.now() - m.born > PATIENCE)) {
     m.compiled = false;
     m.renderer.compileAsync(m.scene, m.camera).catch(() => {}).finally(() => {
       if (!m) return;
       m.compiled = true;
-      // The states rise when they can be seen rising.
-      const late = performance.now() - m.born;
-      for (const st of m.states.values()) if (st.riseAt) st.riseAt += late;
       wake(4000);
     });
   }
   return m.compiled;
+}
+
+/** The curtain opens: the camera is already in place, and the states rise where they can be seen. */
+function raise() {
+  if (m.open || ++m.rehearsed < REHEARSALS) return;
+  m.open = true;
+  const late = performance.now() - m.born;
+  for (const st of m.states.values()) {
+    if (!st.riseAt) continue;
+    st.riseAt += late;
+    st.mesh.scale.y = 0.05;
+  }
+  m.box.classList.add('up');
+  wake(4000);
 }
 
 function setHovered(abbr) {

@@ -228,7 +228,7 @@ pub fn DiveBar(
 }
 
 /// Who stands behind the counter: always the same person in the same place.
-fn keeper(city: &str, slot: u8) -> (&'static str, &'static str) {
+pub fn keeper(city: &str, slot: u8) -> (&'static str, &'static str) {
     const PEOPLE: [(&str, &str); 14] = [
         ("p-dana", "Lorraine"),
         ("p-daniel", "Vic"),
