@@ -894,15 +894,11 @@ mod tests {
                 chance: 61,
             });
             let sale = h.sale;
-            let w = World {
-                players: vec![engine::Player {
-                    runs: engine::Runs {
-                        road: Some(h.clone()),
-                        ..Default::default()
-                    },
-                    ..world().players.remove(0)
-                }],
-                ..world()
+            let mut w = world();
+            w.players.truncate(1);
+            w.players[0].runs = engine::Runs {
+                road: Some(h.clone()),
+                ..Default::default()
             };
             for l in [Lang::En, Lang::Fr] {
                 let page = stop(&w, l);
