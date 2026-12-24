@@ -9,8 +9,9 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
-use crate::calendar::TICKS_PER_WEEK;
+use crate::calendar::{TICKS_PER_WEEK, date_at};
 use crate::empire::{Hold, Table, War, YOU, next_door};
+use crate::heist::{self, Haul};
 use crate::hood::{Approach, Holder};
 use crate::identity::Temperament;
 use crate::play::{Game, Mate, Opening, Outcome, Played};
@@ -456,16 +457,28 @@ impl World {
                 trait_: m.trait_,
             })
             .collect();
-        Ok(Some(Opening {
-            cost: HIT_COST,
-            seed,
-            game: Game::Corner {
+        let racket = parse_spot(spot).and_then(|(c, slot)| spots(c).get(slot as usize));
+        let game = match (&odds.door, racket) {
+            (Door::Rob, Some(racket)) => Game::Heist(heist::Job {
+                spot: spot.into(),
+                trade: racket.0,
+                year: date_at(self.tick).year,
+                odds: odds.chance,
+                take: heist::average(odds.loot),
+                crew,
+            }),
+            _ => Game::Corner {
                 corner: spot.into(),
                 approach,
                 held: Holder::Owner,
                 odds: odds.chance,
                 crew,
             },
+        };
+        Ok(Some(Opening {
+            cost: HIT_COST,
+            seed,
+            game,
         }))
     }
 
@@ -493,11 +506,17 @@ impl World {
             self.seed ^ fnv(id) ^ 0x57_2E,
             tick.wrapping_mul(1_000) + p.actions,
         );
-        let won = match played {
-            Some(g) => g.outcome == Outcome::Won,
-            None => rng.range(1, 100) <= i64::from(odds.chance),
+        // A robbery played by hand is judged by the bag, everything else by the standoff.
+        let haul = (played.filter(|_| odds.door == Door::Rob)).map(|g| heist::judge(g, odds.loot));
+        let won = match (haul, played) {
+            (Some(h), _) => matches!(h, Haul::Out { .. }),
+            (None, Some(g)) => g.outcome == Outcome::Won,
+            (None, None) => rng.range(1, 100) <= i64::from(odds.chance),
         };
-        let backed = played.is_some_and(|g| g.outcome == Outcome::Backed);
+        let backed = haul.map_or_else(
+            || played.is_some_and(|g| g.outcome == Outcome::Backed),
+            |h| h == Haul::Nothing,
+        );
         let edge = played.map_or(0, |g| g.edge.min(3));
         let (city, slot) = parse_spot(spot).ok_or(GameError::NoSuchCorner)?;
         let gang = (self.cities.iter().find(|c| c.id == city)).and_then(|c| self.power(&c.owner));
@@ -526,9 +545,17 @@ impl World {
             p.note(tick, text, Tone::Plain);
         } else if !won {
             p.hit_failed(tick, &mut rng, &name, approach, &odds);
+            if let Some(Haul::Caught { pocket }) = haul {
+                p.note_caught(&name, pocket);
+            }
         } else if odds.door == Door::Rob {
-            let loot = rng.range(odds.loot.0, odds.loot.1) * (100 + 10 * i64::from(edge)) / 100;
-            p.rob(tick, &mut rng, spot, loot, &name, &who);
+            let haul = haul.unwrap_or_else(|| Haul::Out {
+                loot: rng.range(odds.loot.0, odds.loot.1),
+                heat: 8,
+                respect: 3,
+                real: true,
+            });
+            p.rob(tick, &mut rng, spot, haul, &odds, (&name, &who));
         } else {
             p.cash -= odds.cash;
             p.take_spot(tick, slot, approach, edge, &name);
@@ -645,13 +672,31 @@ impl Player {
         self.note(tick, text, Tone::Bad);
     }
 
-    fn rob(&mut self, tick: u64, rng: &mut Rng, spot: &str, loot: i64, name: &Text, who: &Text) {
+    fn rob(
+        &mut self,
+        tick: u64,
+        rng: &mut Rng,
+        spot: &str,
+        haul: Haul,
+        odds: &StreetOdds,
+        (name, who): (&Text, &Text),
+    ) {
+        let Haul::Out {
+            loot,
+            heat,
+            respect,
+            real,
+        } = haul
+        else {
+            return;
+        };
         self.cash += loot;
-        self.apply(tick, &[PEffect::Heat(8), PEffect::Respect(3)]);
+        self.apply(tick, &[PEffect::Heat(heat), PEffect::Respect(respect)]);
         self.empire.robbed.retain(|(s, _)| s != spot);
         self.empire.robbed.push((spot.into(), tick));
         let city = spot.split('#').next().unwrap_or_default();
         match self.empire.soft.iter_mut().find(|(c, _)| c == city) {
+            _ if !real => {}
             Some((_, n)) => *n = (*n + SOFT).min(SOFT_MOST),
             None => self.empire.soft.push((city.into(), SOFT)),
         }
@@ -669,18 +714,9 @@ impl Player {
                 who: None,
             });
         }
-        let text = tx(
-            format!(
-                "{}: in and out in four minutes. ${loot}, and one gang that wants a name.",
-                name.en
-            ),
-            format!(
-                "{} : quatre minutes, montre en main. {loot} $, et un gang qui cherche un nom.",
-                name.fr
-            ),
-        );
+        let text = heist::line(name, loot, heist::average(odds.loot));
         self.note(tick, text, Tone::Good);
-        self.gain_rep(tick, 10);
+        self.gain_rep(tick, if real { 10 } else { 3 });
     }
 
     fn take_spot(&mut self, tick: u64, slot: u8, approach: Approach, edge: u8, name: &Text) {
@@ -817,6 +853,7 @@ mod tests {
         let g = Played {
             seed: o.seed,
             outcome: Outcome::Won,
+            bag: 100,
             ..Played::default()
         };
         w.play_act(ID, act, id, Approach::Force, &g).unwrap();

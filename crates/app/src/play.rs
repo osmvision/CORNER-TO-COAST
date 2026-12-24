@@ -6,7 +6,7 @@ use leptos::prelude::*;
 use serde_json::{Value, json};
 
 use crate::i18n::{self, Lang};
-use crate::{WorldView, cast, map3d};
+use crate::{WorldView, cast, heist, map3d};
 
 #[cfg(feature = "hydrate")]
 mod js {
@@ -104,6 +104,7 @@ pub fn options(
         Game::Dice { .. } => v["stake"] = json!(1),
         Game::Collect { take, .. } => v["bag"] = json!(take / 5),
         Game::Hide { .. } => {}
+        Game::Heist(job) => heist::options(&mut v, job, w, lang),
         Game::Recruit { .. } => {
             for who in v["people"].as_array_mut().into_iter().flatten() {
                 who["face"] = json!(format!(
@@ -241,6 +242,28 @@ mod tests {
     }
 
     #[test]
+    fn a_robbery_arrives_with_its_place_its_gang_and_its_crew() {
+        let mut w = world();
+        w.players[0].life.stage = engine::Stage::CornerKid;
+        let spot = format!("{}#0", w.players[0].city);
+        let o = (w
+            .play_open(ID, Act::TakeCorner, &spot, Approach::Force)
+            .unwrap())
+        .unwrap();
+        let o: Opening = serde_json::from_str(&serde_json::to_string(&o).unwrap()).unwrap();
+        let view = crate::view_of(&w);
+        let p = &w.players[0];
+        let all = options(&o, Act::TakeCorner, p, Some(&view), Lang::Fr, str::to_owned);
+        let v: Value = serde_json::from_str(&all).unwrap();
+        assert_eq!((&v["game"], &v["cost"]), (&json!("heist"), &json!(2)));
+        assert_eq!(v["trade"], engine::spots(&p.city)[0].0.id());
+        assert_eq!(v["name"], engine::spots(&p.city)[0].1);
+        assert!(v["holder"]["color"].is_string() && v["take"].as_i64().unwrap() > 0);
+        assert_eq!((&v["year"], v["seed"].is_u64()), (&json!(1980), true));
+        assert_eq!(v["crew"][0]["face"], "/cast/tommy.webp");
+    }
+
+    #[test]
     fn the_three_who_want_in_arrive_with_faces_and_no_secret() {
         let r = sent(Act::Recruit, "");
         let people = r["people"].as_array().unwrap();
@@ -281,6 +304,7 @@ mod tests {
             r#"{"pick":null,"asked":"who","seed":1}"#,
             r#"{"pick":2,"asked":null,"seed":1}"#,
             r#"{"seen":3,"seed":1}"#,
+            r#"{"bag":120,"seen":2,"caught":false,"seed":1}"#,
         ] {
             assert!(
                 serde_json::from_str::<engine::Played>(json).is_ok(),

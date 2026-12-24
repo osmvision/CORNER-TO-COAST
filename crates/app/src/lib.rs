@@ -5,6 +5,7 @@ mod cast;
 mod cutin;
 mod empire;
 mod game;
+mod heist;
 mod hood;
 pub mod i18n;
 mod inspect;

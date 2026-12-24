@@ -154,7 +154,7 @@ const BEATS = { back: ['step'], bluff: ['reach'], push: ['away', 'call'] };
 
 // A figure is ten joints, feet at 0, facing right. Poses blend into each other.
 // hip neck head elbowF handF elbowB handB kneeF footF kneeB footB
-const P = {
+export const P = {
   idle: [0, -47, 1, -79, 4, -92, 8, -63, 12, -48, -9, -63, -8, -47, 5, -24, 8, 0, -5, -24, -9, 0],
   step: [10, -44, 23, -72, 31, -84, 38, -76, 54, -80, 9, -82, 2, -96, 28, -30, 38, 0, -4, -26, -24, 0],
   reach: [0, -45, 2, -77, 7, -89, 24, -60, 6, -62, -17, -61, -7, -47, 11, -23, 16, 0, -10, -23, -17, 0],
@@ -168,7 +168,7 @@ const P = {
 };
 const MINE = { push: 'shove', bluff: 'show', back: 'dodge' };
 
-const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+export const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const ease = (k) => 1 - (1 - k) ** 3;
 const snap = (k) => { const s = 1.7; const x = k - 1; return x * x * ((s + 1) * x + s) + 1; };
 
@@ -275,7 +275,7 @@ function body(c, j, o, grow, flat) {
   }
 }
 
-function figure(c, x, y, s, dir, j, o, breath = 1) {
+export function figure(c, x, y, s, dir, j, o, breath = 1) {
   c.save();
   c.translate(x, y);
   c.scale(s * dir, s * breath);

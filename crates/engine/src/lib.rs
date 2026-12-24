@@ -6,6 +6,7 @@ mod campaign;
 mod difficulty;
 mod echo;
 mod empire;
+mod heist;
 mod hood;
 mod identity;
 mod jobs;
@@ -38,6 +39,7 @@ pub use empire::{
     COAST_TO_COAST, Empire, FRONT_START, Forecast, GRIP_LOW, Hold, Order, Pact, Plan, Policy,
     Reason, SHAKY, Table, WAR_HUSTLE, War, YOU, next_door,
 };
+pub use heist::Job as HeistJob;
 pub use hood::{
     Approach, Blocker, Corner, District, Holder, Odds, PUSHBACK, SCOUT_BONUS, Spot, TAKE_COST,
     Upgrade, corner, corners, districts,

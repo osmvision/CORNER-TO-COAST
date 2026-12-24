@@ -68,6 +68,7 @@ pub enum Game {
         heat: u8,
         careful: bool,
     },
+    Heist(crate::heist::Job),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -119,6 +120,8 @@ pub struct Played {
     pub caught: bool,
     pub pick: Option<u8>,
     pub seen: u8,
+    /// A robbery: what is in the bag, in percent of an average one.
+    pub bag: u8,
 }
 
 /// One kind of person who wants in, from data/recruits.ron.

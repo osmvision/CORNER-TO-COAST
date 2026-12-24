@@ -2418,6 +2418,36 @@ mod tests {
         (n, ok)
     }
 
+    /// A decent pair of hands robs one more place, when the streets are quiet: the bag is worth
+    /// about the odds, now and then one stash too many (measured on heist.js).
+    fn rob_by_hand(w: &mut World, rng: &mut Rng, careful: bool) {
+        use crate::{Approach, Door, Game, Played};
+        if !careful || p(w).heat > 30 || p(w).empire.war.is_some() {
+            return;
+        }
+        let act = crate::Act::TakeCorner;
+        let open = (0..4).find_map(|slot| {
+            let id = format!("{}#{slot}", p(w).city);
+            let o = w.table().street_odds(p(w), &id, Approach::Force)?;
+            (o.door == Door::Rob && o.block.is_none()).then_some(id)
+        });
+        let Some(id) = open else { return };
+        let Ok(Some(o)) = w.play_open(ID, act, &id, Approach::Force) else {
+            return;
+        };
+        let Game::Heist(job) = o.game else {
+            panic!("robbing {id} deals its own game")
+        };
+        let played = Played {
+            seed: o.seed,
+            bag: (i64::from(job.odds) + rng.range(-10, 50)) as u8,
+            seen: rng.range(1, 3) as u8,
+            caught: rng.range(1, 8) == 1,
+            ..Played::default()
+        };
+        w.play_act(ID, act, &id, Approach::Force, &played).unwrap();
+    }
+
     /// Runs the cities for a week: carefully, or by throwing dice.
     fn rule(w: &mut World, rng: &mut Rng, careful: bool) -> bool {
         use crate::{Order, Plan, Policy, Table};
@@ -2627,6 +2657,7 @@ mod tests {
                 let (n, ok) = visit(&mut w, seed % STYLES == 2);
                 *t.causes.entry("visits").or_default() += n;
                 *t.causes.entry("visits that went well").or_default() += ok;
+                rob_by_hand(&mut w, &mut rng, seed % STYLES == 2);
             }
             // A quarter of the lives are reckless, a quarter random, a quarter play to win, and the
             // last only answer cards.

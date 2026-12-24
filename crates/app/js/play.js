@@ -8,8 +8,8 @@
 // Next to this file in the build: the same sound engine the page uses, silent while sound is off.
 import { cue } from './sound.js';
 
-const FILES = { dice: 'dice', corner: 'corner', collect: 'collect', recruit: 'recruit', hide: 'hide' };
-/** What giving up means. The dice and the recruits say it themselves when they are stopped. */
+const FILES = { dice: 'dice', corner: 'corner', collect: 'collect', recruit: 'recruit', hide: 'hide', heist: 'heist' };
+/** What giving up means. The dice, the recruits and the robbery say it themselves when they are stopped. */
 const FOLD = { corner: { outcome: 'backed' }, collect: { bags: 0 }, hide: { seen: 3 } };
 const LOAD = 9000; // milliseconds before a script that does not come is given up on
 const T = {

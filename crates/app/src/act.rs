@@ -102,7 +102,11 @@ pub fn result(
     after: &Player,
     lang: Lang,
 ) {
-    let Some(end) = outcome(act, before, after, lang) else {
+    // A robbery ends on its own card, and plants no flag.
+    let robbery = corner
+        .and_then(|(id, _)| engine::parse_spot(id))
+        .is_some_and(|(city, _)| (before.empire.war.as_ref()).is_none_or(|w| w.city != city));
+    let Some(end) = outcome(act, before, after, lang).filter(|_| !robbery) else {
         return;
     };
     let idle = match act {
