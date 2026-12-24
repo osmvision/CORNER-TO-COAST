@@ -1,0 +1,333 @@
+/* Goods runs: the door, the desk, the line while a load is on the road, and its two moments. */
+
+/* ── The door ── */
+
+.street-move.run-door {
+  background: var(--gold);
+
+  &:disabled {
+    background: var(--paper);
+  }
+
+  small {
+    grid-column: 1 / -1;
+    color: var(--ink);
+  }
+
+  &:hover:not(:disabled) small {
+    color: inherit;
+  }
+}
+
+/* ── The desk ── */
+
+.scene.run-desk,
+.scene.run-moment {
+  z-index: 25;
+}
+
+.scene .run-card {
+  left: 0;
+  right: 0;
+  width: min(480px, calc(100% - 2 * var(--gap)));
+  max-height: calc(100dvh - 2 * var(--gap));
+  margin: 0 auto;
+  overflow: hidden auto;
+  transform: translateY(-50%);
+  animation-name: run-card-in;
+
+  h2 {
+    font-size: clamp(1.5rem, 6vw, 2.1rem);
+  }
+
+  h3 {
+    margin: 2px 0 -5px;
+    font: 800 0.8125rem/1.2 var(--label);
+    letter-spacing: 0.04em;
+  }
+
+  p {
+    overflow-wrap: anywhere;
+  }
+}
+
+.run-card > header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+
+  .scene-out {
+    flex: none;
+    min-height: 44px;
+  }
+
+  h2 {
+    margin-top: 4px;
+  }
+}
+
+.run-word {
+  margin: 0;
+  padding: 7px 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 0.9375rem/1.3 var(--body);
+}
+
+.run-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+
+  &.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  &.list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+
+.scene .run-pick {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 7px 8px;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: none;
+
+  b {
+    overflow-wrap: anywhere;
+    font: 800 0.9375rem/1.1 var(--label);
+  }
+
+  span {
+    font: 900 0.9375rem/1.2 var(--display);
+  }
+
+  small {
+    font: 500 0.8125rem/1.2 var(--body);
+    color: var(--ink-2);
+  }
+
+  &.on {
+    background: var(--ink);
+    color: var(--paper);
+
+    small {
+      color: inherit;
+    }
+  }
+}
+
+// Cities have long names: one line each.
+.scene .run-row.list .run-pick {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  align-content: center;
+  gap: 0 10px;
+  min-height: 44px;
+  padding: 4px 10px;
+
+  small {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.run-road {
+  margin: 0;
+  font: 500 0.9375rem/1.35 var(--body);
+
+  b {
+    display: block;
+    font: 800 0.9375rem/1.3 var(--label);
+  }
+
+  span {
+    display: block;
+  }
+}
+
+// What it costs and the way out stay under the thumb, however long the card is.
+.run-send {
+  position: sticky;
+  bottom: -18px;
+  display: grid;
+  gap: 8px;
+  margin: 0 -22px -18px;
+  padding: 10px 22px 18px;
+  background: var(--paper);
+  border-top: 2px solid var(--ink);
+
+  dl {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+  }
+
+  dt {
+    font: 600 0.8125rem/1.2 var(--label);
+    color: var(--ink-2);
+  }
+
+  dd {
+    margin: 0;
+    font: 900 1.25rem/1.15 var(--display);
+
+    &.hot {
+      color: var(--red-text);
+    }
+  }
+
+  .primary {
+    min-height: 48px;
+  }
+}
+
+/* ── On the road ── */
+
+.run-line {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 0.8125rem/1.3 var(--label);
+
+  svg {
+    flex: none;
+    width: 20px;
+    height: 14px;
+    fill: var(--gold);
+  }
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.deck > .run-line {
+  pointer-events: none;
+}
+
+.deck:has(.map-modes.open) .run-line,
+.game.diving .run-line {
+  display: none;
+}
+
+/* ── The moment ── */
+
+.run-paid {
+  margin: 0;
+  font: 600 0.9375rem/1.3 var(--label);
+  color: var(--ink-2);
+}
+
+.scene .run-card .run-gain {
+  font-size: clamp(2.8rem, 15vw, 4.2rem);
+  animation: run-gain 620ms var(--snap) 380ms both;
+
+  &.lost {
+    color: var(--red-text);
+  }
+}
+
+.run-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  button {
+    flex: 1 1 130px;
+    min-height: 48px;
+  }
+}
+
+.run-moment .street-move span {
+  align-self: center;
+}
+
+.run-blink {
+  animation: run-blink 900ms steps(2, jump-none) infinite;
+
+  &.late {
+    animation-delay: -450ms;
+  }
+}
+
+// One voice at a time: the road speaks, the message under it waits.
+body:has(.run-moment) .callout {
+  visibility: hidden;
+}
+
+@keyframes run-card-in {
+  from { opacity: 0; transform: translateY(calc(-50% + 40px)); }
+}
+
+@keyframes run-gain {
+  from { opacity: 0; transform: scale(1.7) rotate(-5deg); }
+}
+
+@keyframes run-blink {
+  from { opacity: 0.08; }
+  to { opacity: 0.5; }
+}
+
+@media (max-width: 760px), (max-height: 500px) {
+  .scene .run-card {
+    padding: 14px 14px 14px;
+    gap: 8px;
+    transform: none;
+    animation-name: run-card-up;
+  }
+
+  // The card covers the bottom of the screen: the road has to fit over it.
+  .scene.run-moment {
+    background: linear-gradient(#151a2a 40%, #24211f 40%);
+
+    .scene-art {
+      height: min(54%, 98vw);
+    }
+  }
+
+  .run-send {
+    bottom: -14px;
+    margin: 0 -14px -14px;
+    padding: 8px 14px 14px;
+  }
+
+  @keyframes run-card-up {
+    from { opacity: 0; transform: translateY(40px); }
+  }
+}
+
+@media (max-height: 500px) and (min-width: 600px) {
+  .scene .run-moment .run-card {
+    left: 40%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-blink {
+    animation: none;
+    opacity: 0.35;
+  }
+}

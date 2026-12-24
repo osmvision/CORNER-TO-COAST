@@ -25,6 +25,7 @@ use crate::place::PlaceScene;
 use crate::play;
 use crate::resbar::ResourceBar;
 use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar};
+use crate::runs::{self, Desk, RunLine, RunOrder, Runs};
 use crate::sound::{self, SoundControl};
 use crate::street::{self, DiveBar, SpotScene};
 use crate::{
@@ -267,6 +268,8 @@ pub fn GameScreen() -> impl IntoView {
     let mounted = RwSignal::new(false);
     let dive = RwSignal::new(None::<String>);
     let place = RwSignal::new(None::<String>);
+    let desk = Desk(RwSignal::new(None));
+    provide_context(desk);
     let sheet = RwSignal::new(None::<String>);
     let mode = RwSignal::new(MapMode::default());
     let inspect = RwSignal::new(None::<(String, String)>);
@@ -647,6 +650,8 @@ pub fn GameScreen() -> impl IntoView {
         } else if country.get_untracked().is_some() {
             fx::select_country("");
             country.set(None);
+        } else if desk.0.get_untracked().is_some() {
+            desk.0.set(None);
         } else if place.get_untracked().is_some() {
             place.set(None);
         } else if dive.get_untracked().is_some() {
@@ -867,6 +872,24 @@ pub fn GameScreen() -> impl IntoView {
             }
         });
     });
+    let on_run = Callback::new(move |what: RunOrder| {
+        let Some(id) = pid.get_untracked().filter(|_| !busy.get_untracked()) else {
+            return;
+        };
+        busy.set(true);
+        voice.set_value("you");
+        spawn_local(async move {
+            let answer = runs::order(id, what).await;
+            busy.set(false);
+            match answer {
+                Ok(v) => apply(v),
+                Err(e) => fail(e),
+            }
+        });
+    });
+    let run_waits = Signal::derive(move || {
+        celebrating.get() || printed.get() || paper.get() || away.with(Option::is_some)
+    });
     let empire_line = Memo::new(move |_| {
         let l = lang.get();
         world.with(|w| {
@@ -1034,6 +1057,7 @@ pub fn GameScreen() -> impl IntoView {
                     </div>
                     // Everything under the thumb, stacked: no piece can lie over another.
                     <div class="deck">
+                        <RunLine me world lang/>
                         <EmpireBar line=empire_line inspect/>
                         <Show when=move || empire_line.with(Option::is_none)>
                             <AlmostBar me lang fill=fill_here sheet dossier/>
@@ -1088,6 +1112,7 @@ pub fn GameScreen() -> impl IntoView {
             <DiveBar dive place world me lang/>
             <PlaceScene place city=dive world me lang on_act on_spend/>
             <SpotScene place city=dive world me lang inspect on_take on_order/>
+            <Runs me world lang mounted busy wait=run_waits on_run/>
             {move || joined.get().then(|| view! { <CornerSheet open=sheet me world lang fill=fill_here on_take on_spend/> })}
             {move || toast.get().map(|(_, text, tone, who)| {
                 let life = read_time(&text);

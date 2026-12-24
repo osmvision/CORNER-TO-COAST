@@ -214,6 +214,7 @@ impl World {
         self.plan_moves(now, &mut rng);
 
         self.meet_foes();
+        self.runs_tick();
         for p in &mut self.players {
             p.tick(now, &mut rng);
         }

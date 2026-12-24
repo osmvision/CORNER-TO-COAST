@@ -1,0 +1,78 @@
+// What fits in a truck. No drugs, no guns: things people want and somebody forgot to pay the tax on.
+//
+// price: dollars a box, in a city that neither makes it nor asks for it.
+// years: the first and the last year it sells.
+// cheap: cities where it is made, landed or untaxed. wanted: cities that pay more.
+// mood: from each year on, what fashion does to the selling price, in percent.
+[
+    (
+        id: "smokes",
+        name: (en: "Cigarettes", fr: "Cigarettes"),
+        load: (en: "untaxed cigarettes", fr: "cigarettes sans taxe"),
+        price: 20,
+        years: (1980, 2100),
+        cheap: ["charlotte", "louisville", "charleston_wv", "nashville", "memphis", "atlanta", "dc", "okc", "buffalo", "neworleans", "elpaso", "vegas", "baltimore", "nyc", "cleveland", "indianapolis", "dallas", "sanantonio", "phoenix", "seattle", "portland", "saltlake", "kansascity"],
+        wanted: ["newark", "boston", "providence", "philly", "pittsburgh", "detroit", "cincinnati", "chicago", "milwaukee", "minneapolis", "stlouis", "houston", "miami", "tampa", "birmingham", "denver", "sandiego", "oakland"],
+        mood: [(1980, 96), (1983, 110), (1987, 100), (1991, 106), (1995, 98), (1999, 114)],
+    ),
+    (
+        id: "tvs",
+        name: (en: "TVs and VCRs", fr: "Télés et magnétos"),
+        load: (en: "TVs and VCRs", fr: "télés et magnétoscopes"),
+        price: 55,
+        years: (1980, 1996),
+        cheap: ["la", "oakland", "seattle", "newark", "houston", "sanantonio", "baltimore", "neworleans", "miami", "sandiego"],
+        wanted: ["nyc", "philly", "boston", "dc", "buffalo", "pittsburgh", "cleveland", "chicago", "atlanta", "birmingham", "tampa", "memphis", "dallas", "okc", "elpaso", "denver", "phoenix", "vegas", "saltlake", "albuquerque", "sf", "portland", "kansascity"],
+        mood: [(1980, 104), (1983, 114), (1987, 104), (1991, 96), (1994, 90)],
+    ),
+    (
+        id: "sneakers",
+        name: (en: "Sneakers", fr: "Baskets"),
+        load: (en: "sneakers", fr: "baskets"),
+        price: 30,
+        years: (1980, 2100),
+        cheap: ["boston", "providence", "portland", "stlouis", "philly", "newark", "nashville", "milwaukee", "pittsburgh", "dc", "detroit", "cincinnati", "chicago", "miami", "memphis", "birmingham", "houston", "albuquerque", "oakland", "denver", "buffalo", "charlotte", "charleston_wv", "la"],
+        wanted: ["nyc", "baltimore", "cleveland", "indianapolis", "minneapolis", "kansascity", "atlanta", "louisville", "neworleans", "dallas", "sf", "seattle", "saltlake"],
+        mood: [(1980, 90), (1983, 102), (1985, 116), (1991, 110), (1996, 102), (2001, 96)],
+    ),
+    (
+        id: "parts",
+        name: (en: "Car parts", fr: "Pièces auto"),
+        load: (en: "car parts", fr: "pièces de voiture"),
+        price: 35,
+        years: (1980, 2100),
+        cheap: ["detroit", "cleveland", "cincinnati", "indianapolis", "pittsburgh", "milwaukee", "kansascity", "phoenix", "sandiego", "birmingham", "tampa", "denver", "saltlake", "sanantonio", "philly", "atlanta", "okc", "vegas", "minneapolis", "louisville"],
+        wanted: ["chicago", "charleston_wv", "charlotte", "dc", "baltimore", "boston", "miami", "neworleans", "memphis", "dallas", "houston", "albuquerque", "la", "oakland", "seattle", "portland", "buffalo"],
+        mood: [(1980, 110), (1984, 100), (1989, 94), (1993, 106), (1998, 98), (2003, 104)],
+    ),
+    (
+        id: "tapes",
+        name: (en: "Bootleg tapes", fr: "Cassettes pirates"),
+        load: (en: "bootleg tapes", fr: "cassettes pirates"),
+        price: 15,
+        years: (1980, 1999),
+        cheap: ["nyc", "la", "sf", "chicago", "minneapolis", "dallas", "philly", "atlanta", "boston", "tampa", "elpaso", "albuquerque"],
+        wanted: ["providence", "newark", "baltimore", "dc", "pittsburgh", "buffalo", "cleveland", "detroit", "indianapolis", "milwaukee", "stlouis", "kansascity", "charlotte", "nashville", "birmingham", "memphis", "neworleans", "houston", "sanantonio", "okc", "phoenix", "vegas", "sandiego", "oakland", "seattle", "portland", "denver"],
+        mood: [(1980, 98), (1984, 110), (1989, 104), (1994, 96), (1997, 88)],
+    ),
+    (
+        id: "consoles",
+        name: (en: "Game consoles", fr: "Consoles de jeux"),
+        load: (en: "game consoles", fr: "consoles de jeux"),
+        price: 45,
+        years: (1986, 2100),
+        cheap: ["seattle", "sf", "oakland", "dallas", "minneapolis", "denver", "providence", "tampa", "stlouis", "elpaso"],
+        wanted: ["portland", "la", "sandiego", "vegas", "saltlake", "phoenix", "albuquerque", "okc", "houston", "sanantonio", "kansascity", "chicago", "milwaukee", "memphis", "nashville", "atlanta", "miami", "detroit", "nyc", "philly", "boston", "cincinnati"],
+        mood: [(1986, 104), (1988, 116), (1992, 108), (1995, 112), (1999, 100), (2001, 114)],
+    ),
+    (
+        id: "phones",
+        name: (en: "Cell phones", fr: "Portables"),
+        load: (en: "cell phones", fr: "téléphones portables"),
+        price: 50,
+        years: (1997, 2100),
+        cheap: ["miami", "la", "houston", "nyc", "chicago", "sandiego", "baltimore", "newark", "boston", "charlotte"],
+        wanted: ["atlanta", "tampa", "birmingham", "dallas", "sanantonio", "vegas", "phoenix", "oakland", "providence", "philly", "dc", "buffalo", "indianapolis", "milwaukee", "detroit", "minneapolis", "stlouis", "cincinnati", "denver"],
+        mood: [(1997, 118), (2000, 108), (2003, 96)],
+    ),
+]

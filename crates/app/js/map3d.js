@@ -394,6 +394,52 @@ function makeArc(from, to, ink) {
   return { group, tex, target, token, curve, phase: Math.random() };
 }
 
+/** The player's load on the road: a thin dashed line through its cities, and a small truck on it. */
+function makeTruck(path, at) {
+  const stops = path.map((id) => { const p = cityWorld(m.cities.get(id)); return p.setY(p.y + 5); });
+  const curve = new THREE.CatmullRomCurve3(stops, false, 'centripetal');
+  const tex = dashTexture().clone();
+  tex.repeat.set(Math.max(2, curve.getLength() / 7), 1);
+  const line = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 24 * (stops.length - 1), 1, 6, false),
+    new THREE.MeshBasicMaterial({ color: 0xf6f1e3, map: tex, transparent: true, alphaTest: 0.5 }),
+  );
+  const icon = canvasTexture(96, 64, (g) => {
+    g.fillStyle = '#0f0e0d'; g.fillRect(0, 0, 96, 64);
+    g.fillStyle = '#e0261d'; g.fillRect(4, 4, 88, 56);
+    g.fillStyle = '#f6f1e3'; g.fillRect(14, 16, 42, 26);
+    g.beginPath(); g.moveTo(59, 23); g.lineTo(72, 23); g.lineTo(82, 33); g.lineTo(82, 42); g.lineTo(59, 42); g.fill();
+    for (const x of [26, 70]) {
+      g.fillStyle = '#0f0e0d'; g.beginPath(); g.arc(x, 45, 8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#f6f1e3'; g.beginPath(); g.arc(x, 45, 3.5, 0, Math.PI * 2); g.fill();
+    }
+  });
+  const token = new THREE.Sprite(new THREE.SpriteMaterial({ map: icon, depthTest: false }));
+  token.scale.set(13.5, 9, 1);
+  token.renderOrder = 5;
+  const group = new THREE.Group();
+  group.add(line, token);
+  return { group, tex, icon, token, curve, at: Math.min(Math.max(at / 100, 0.12), 0.88) };
+}
+
+/** json: {path: [city ids], at: 0..100}, or "" when nothing is on the road. */
+export function setTruck(json) {
+  if (!m || (m.truck?.key ?? '') === json) return;
+  if (m.truck) {
+    m.scene.remove(m.truck.group);
+    dispose(m.truck.group);
+    m.truck.tex.dispose();
+    m.truck.icon.dispose();
+    m.truck = null;
+  }
+  wake();
+  if (!json) return;
+  const { path, at } = JSON.parse(json);
+  if (path.length < 2 || !path.every((id) => m.cities.has(id))) return;
+  m.truck = { key: json, ...makeTruck(path, at) };
+  m.scene.add(m.truck.group);
+}
+
 /** A state's border as line segments, x y z x y z, at the top of a slab one unit high. */
 function outline(shapes, abbr) {
   const pos = [];
@@ -887,6 +933,12 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
         mv.token.position.y += 7;
         mv.target.scale.setScalar(1.2 + beat * 1.8);
         mv.target.material.opacity = 0.9 * (1 - beat);
+      }
+      if (m.truck) {
+        // It keeps rolling around where the week left it.
+        m.truck.group.visible = !far;
+        m.truck.curve.getPoint(m.truck.at + (still ? 0 : Math.sin(now / 1600) * 0.03), m.truck.token.position);
+        m.truck.token.position.y += 5;
       }
 
       if (m.flight) {

@@ -253,6 +253,7 @@ pub fn PlaceScene(
                     {precinct}
                     {spend}
                     {lay_low}
+                    {(id == "store" && mine).then(|| me.with(|m| crate::runs::door(l, &w, m.as_ref()?, &city_id, place)))}
                     <button class="scene-out" on:click=move |_| place.set(None)>{t(l, Key::StepOutside)}</button>
                 </section>
             </div>

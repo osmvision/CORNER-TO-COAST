@@ -309,6 +309,9 @@ pub struct Player {
     /// The cities won, the war being fought, and the pacts.
     #[serde(default)]
     pub empire: crate::empire::Empire,
+    /// The load on the road, the rumours and the last sale. See runs.rs.
+    #[serde(default)]
+    pub runs: crate::runs::Runs,
 }
 
 /// A threat is announced a full week ahead, so there is always a turn to answer it in.

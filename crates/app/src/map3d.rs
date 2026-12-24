@@ -688,6 +688,8 @@ mod js {
         pub fn set_corners(json: &str);
         #[wasm_bindgen(js_name = setPlaces)]
         pub fn set_places(json: &str);
+        #[wasm_bindgen(js_name = setTruck)]
+        pub fn set_truck(json: &str);
         pub fn headline(city: &str, text: &str, tone: &str);
         #[wasm_bindgen(js_name = setMode)]
         pub fn set_mode(mode: &str, extras: &str);
@@ -739,6 +741,14 @@ pub mod fx {
     pub fn set_corners(json: &str) {
         #[cfg(feature = "hydrate")]
         super::js::set_corners(json);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = json;
+    }
+
+    /// The player's load on the road; nothing takes it off the map.
+    pub fn set_truck(json: &str) {
+        #[cfg(feature = "hydrate")]
+        super::js::set_truck(json);
         #[cfg(not(feature = "hydrate"))]
         let _ = json;
     }

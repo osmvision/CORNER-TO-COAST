@@ -460,6 +460,7 @@ fn spot_scene(
                     <p class="street-owner" class:yours=yours><Logo id=logo.clone() size=28/><b>{owner}</b></p>
                     <p class="scene-line">{line}</p>
                     {perk}
+                    {p.is_depot(&id).then(|| crate::runs::door(l, w, m, city, place))}
                     {moves}
                     <button class="scene-out" on:click=move |_| place.set(None)>{t(l, Key::StepOutside)}</button>
                 </section>
