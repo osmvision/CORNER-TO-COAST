@@ -2465,6 +2465,7 @@ button.primary {
 
 .enter-city {
   width: 100%;
+  min-height: 48px;
   margin: 2px 0;
 }
 
@@ -2507,62 +2508,6 @@ button.primary {
   .hovercard,
   .join {
     display: none;
-  }
-}
-
-.place-pin {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  cursor: pointer;
-
-  span {
-    padding: 4px 8px;
-    background: var(--paper);
-    color: var(--ink);
-    border: 2px solid var(--ink);
-    box-shadow: 3px 3px 0 var(--red);
-    font: 900 0.8125rem/1 var(--label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    transition: transform 160ms var(--snap), box-shadow 160ms;
-  }
-
-  i {
-    order: 2;
-    width: 12px;
-    height: 12px;
-    background: var(--red);
-    border: 2px solid var(--paper);
-    transform: rotate(45deg);
-    animation: pin-pulse 1.2s ease-in-out infinite;
-  }
-
-  &:hover span,
-  &:focus-visible span {
-    transform: translate(-2px, -3px) rotate(-2deg);
-    box-shadow: 5px 6px 0 var(--red);
-  }
-
-  &.place-club span,
-  &.place-rival span {
-    background: var(--ink);
-    color: var(--paper);
-    border-color: var(--paper);
-  }
-
-  &.place-precinct i {
-    background: #2a6bff;
   }
 }
 
@@ -2880,67 +2825,6 @@ button.primary {
   50% { transform: rotate(45deg) scale(1.35); }
 }
 
-.divebar {
-  position: absolute;
-  z-index: 5;
-  left: 50%;
-  top: calc(var(--top) - 6px);
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 8px 14px 8px 8px;
-  background: var(--ink);
-  color: var(--paper);
-  border: 2px solid var(--paper);
-  box-shadow: 5px 5px 0 var(--red);
-  animation: rise 420ms var(--snap) both;
-
-  .dive-back {
-    padding: 8px 10px;
-    font-size: 0.8125rem;
-  }
-
-  .dive-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-
-    b {
-      display: block;
-      font: 900 1.3rem/1 var(--display);
-    }
-
-    span {
-      font: 600 0.8125rem/1.2 var(--label);
-      color: var(--paper-shade);
-    }
-  }
-
-
-  .dive-places {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    width: max-content;
-    max-width: calc(100vw - 2 * var(--gap));
-    top: calc(100% + 8px);
-    display: flex;
-    justify-content: center;
-    gap: 6px;
-    overflow-x: auto;
-    padding-bottom: 4px;
-
-    button {
-      flex: none;
-      padding: 5px 8px;
-      font-size: 0.8125rem;
-      background: var(--paper);
-      box-shadow: 3px 3px 0 var(--ink);
-    }
-  }
-}
-
 .map-slip {
   position: absolute;
   left: 0;
@@ -3230,22 +3114,6 @@ button.primary {
 /* ── Phones ─────────────────────────────────────────────── */
 
 @media (max-width: 760px), (max-height: 500px) {
-  .divebar {
-    top: 74px;
-    left: 8px;
-    right: 8px;
-    transform: none;
-    gap: 8px;
-
-
-    .dive-places {
-      left: -2px;
-      transform: none;
-      max-width: calc(100vw - 16px);
-      justify-content: flex-start;
-    }
-  }
-
   .scene-face {
     right: auto;
     left: -10%;
@@ -4351,11 +4219,6 @@ button.back-ink {
   }
 }
 
-@media (max-width: 760px), (max-height: 500px) {
-  .game:has(.resbar) .divebar {
-    top: 140px;
-  }
-}
 
 /* One map: the world's names and tags belong to it, not to a city seen from the street. */
 .diving {
@@ -4791,7 +4654,6 @@ button.back-ink {
   .topnav button,
   .sound-btn,
   .dive-back,
-  .dive-places button,
   .paper .close,
   .file .sleep button {
     min-height: 44px !important;
@@ -5086,12 +4948,6 @@ button.goal {
   .actions button:disabled .effect {
     color: inherit;
   }
-
-  // The tabs above already name these places; the pins only mark where they are.
-  .diving .place-pin span {
-    position: absolute;
-    clip-path: inset(50%);
-  }
 }
 
 /* Short phones: the scene gives its room to the choices. */
@@ -5186,19 +5042,6 @@ button.goal {
     bottom: calc(var(--gap) + var(--safe-bottom));
   }
 
-  // Six places in two rows: nothing to scroll sideways for.
-  .divebar .dive-places {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    width: calc(100% + 4px);
-    overflow: visible;
-
-    button {
-      min-width: 0;
-      white-space: normal;
-      font-size: 0.8125rem;
-    }
-  }
 }
 
 /* A phone held sideways: one bar on top, the file as a card on the left, the map beside it. */
@@ -5244,11 +5087,6 @@ button.goal {
     top: auto;
     right: 62%;
     bottom: 12px;
-  }
-
-  .divebar {
-    right: auto;
-    width: min(420px, 60vw);
   }
 
   .join {
@@ -5467,11 +5305,6 @@ button.goal {
     min-width: 44px;
   }
 
-  .divebar .dive-places button {
-    padding: 5px 4px;
-    letter-spacing: 0;
-    text-transform: none;
-  }
 
   // Bigger words need a taller card, so three choices still fit without scrolling.
   .stage-card,
@@ -5531,12 +5364,6 @@ button.goal {
 }
 
 @media (min-width: 761px) and (min-height: 501px) {
-  .divebar .dive-places {
-    flex-wrap: wrap;
-    max-width: max(360px, calc(100vw - 640px));
-    overflow: visible;
-  }
-
   .actions b {
     padding-right: 22px;
   }
@@ -5706,3 +5533,4 @@ body:has(.celebrate) .callout {
 @include meta.load-css("nemesis");
 @include meta.load-css("calm");
 @include meta.load-css("empire");
+@include meta.load-css("street");

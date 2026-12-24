@@ -166,7 +166,7 @@
         id: "last_kingpin",
         priority: 70,
         requires: ["empire_won"],
-        title: (en: "The Last Kingpin", fr: "Le dernier empire"),
+        title: (en: "The Last Kingpin", fr: "Le dernier boss"),
         body: (
             en: "ONE NAME, COAST TO COAST. Every corner in America pays the same house, and has done for so long that people take it for a kind of rent. This newspaper asked forty-one public figures to say the name aloud. Eleven laughed, twenty-nine had a train to catch, and one, very old, shut the window first. There has not been a war in years. There is no one left to have it with.",
             fr: "UN SEUL NOM, D'UN OCÉAN À L'AUTRE. Chaque coin de rue d'Amérique paie la même maison, et depuis si longtemps qu'on prend ça pour une sorte de loyer. Ce journal a demandé à quarante et une personnalités de prononcer le nom à voix haute. Onze ont ri, vingt-neuf avaient un train à prendre, et la dernière, très âgée, a d'abord fermé la fenêtre. Il n'y a pas eu de guerre depuis des années. Il ne reste personne à qui la faire.",
@@ -177,7 +177,7 @@
             (en: "On Laundry Row they're proud, and careful, and don't let their kids play on the stoop.", fr: "Rue des Laveries, on est fier, on est prudent, et on ne laisse pas les enfants jouer sur le perron."),
             (en: "The Law has a room for you downtown: nine cabinets, and not one page signed by a witness.", fr: "La Loi a une pièce entière pour toi, en ville : neuf armoires, et pas une page signée par un témoin."),
             (en: "On the mailbox at home, under the most famous name in the country, somebody long ago added \"and Robin\".", fr: "Chez toi, sur la boîte aux lettres, sous le nom le plus célèbre du pays, quelqu'un avait ajouté, il y a longtemps : « et Robin »."),
-            (en: "An empire that size hangs from one signature. Several people have been practicing it.", fr: "Un empire de cette taille tient à une signature. Plusieurs personnes s'y entraînent."),
+            (en: "A gang that size hangs from one signature. Several people have been practicing it.", fr: "Un gang de cette taille tient à une signature. Plusieurs personnes s'y entraînent."),
         ],
     ),
     (

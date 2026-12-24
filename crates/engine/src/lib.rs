@@ -17,6 +17,7 @@ mod play;
 mod player;
 mod progress;
 mod rng;
+mod street;
 mod turf;
 mod week;
 mod world;
@@ -58,6 +59,9 @@ pub use player::{
 pub use progress::{
     Event, EventKind, Perk, Recap, SHIFT_CAP, ShiftPreview, Snapshot, Title, level_for, title,
     titles,
+};
+pub use street::{
+    BOSS_ROOM, Door, HIT_COST, Racket, StreetOdds, Trade, boss_room, parse_spot, spot_name, spots,
 };
 pub use turf::{Intent, News, WARNING_TICKS, WorldEvent};
 pub use week::{Change, WeekMark, WeekReport};

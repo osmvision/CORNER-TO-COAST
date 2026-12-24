@@ -353,6 +353,9 @@ impl World {
         approach: Approach,
     ) -> Result<Entry, GameError> {
         self.can_act(id, false)?;
+        if crate::street::parse_spot(corner).is_some() {
+            return self.hit_spot(id, corner, approach, None);
+        }
         let (seed, tick) = (self.seed, self.tick);
         let p = self.player_mut(id)?;
         let mut rng = Rng::for_tick(seed ^ fnv(id), tick.wrapping_mul(1_000) + p.actions);
@@ -371,6 +374,9 @@ impl World {
         approach: Approach,
     ) -> Result<Option<Opening>, GameError> {
         self.can_act(id, act == Act::LayLow)?;
+        if crate::street::parse_spot(corner).is_some() {
+            return self.street_open(id, corner, approach);
+        }
         let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
         p.play_open(self.seed ^ fnv(id), self.tick, act, corner, approach)
     }
@@ -385,6 +391,9 @@ impl World {
         played: &Played,
     ) -> Result<Entry, GameError> {
         self.can_act(id, act == Act::LayLow)?;
+        if crate::street::parse_spot(corner).is_some() {
+            return self.hit_spot(id, corner, approach, Some(played));
+        }
         let (luck, tick) = (self.seed ^ fnv(id), self.tick);
         let p = self.player_mut(id)?;
         let mut rng = Rng::for_tick(luck, tick.wrapping_mul(1_000) + p.actions);

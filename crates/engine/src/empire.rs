@@ -1,5 +1,5 @@
-//! The empire: from one neighbourhood to a country. Once the player is a boss they can send a
-//! lieutenant against a city, watch the front move week by week, rule what they win, keep it
+//! The cities: from one neighbourhood to a country. Once the player is a boss they can send a
+//! lieutenant against a city, take it place by place (see `street`), run what they win, keep it
 //! linked to home, and buy peace or allies among the other gangs.
 //!
 //! Cities stay in `World::cities`, the same table every gang fights over: a city the player rules
@@ -15,6 +15,7 @@ use crate::calendar::TICKS_PER_WEEK;
 use crate::player::{CrewMember, Entry, GameError, Player, Stage, Tone, Trait, tx};
 use crate::progress::EventKind;
 use crate::rng::{Rng, fnv};
+use crate::street::{Trade, spots};
 use crate::turf::{Intent, News, WorldEvent};
 use crate::world::{City, Pattern, Personality, Power, Text, World};
 
@@ -145,6 +146,9 @@ pub struct Hold {
     /// Ready for the attack that has been announced.
     pub dug_in: bool,
     pub income: i64,
+    /// The places the player put money in.
+    #[serde(default)]
+    pub grown: Vec<u8>,
 }
 
 /// The war being fought, one at a time.
@@ -163,6 +167,16 @@ pub struct War {
     /// Reinforced this week already.
     pub pushed: bool,
     pub spent: i64,
+    /// The four places of the city, in the order they fall.
+    #[serde(default = "in_order")]
+    pub order: [u8; 4],
+    /// Places the player went after this week.
+    #[serde(default)]
+    pub hits: u8,
+}
+
+fn in_order() -> [u8; 4] {
+    [0, 1, 2, 3]
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -191,6 +205,10 @@ pub struct Empire {
     pub settle_until: u64,
     /// Cities whose chief did not follow the heir: they go back at the next turn.
     pub adrift: Vec<String>,
+    /// Places the player robbed, and when.
+    pub robbed: Vec<(String, u64)>,
+    /// Cities shaken by those robberies: a fight for them starts further on.
+    pub soft: Vec<(String, u8)>,
 }
 
 impl Empire {
@@ -250,6 +268,11 @@ pub enum Order {
     },
     DigIn {
         city: String,
+    },
+    /// Puts money in one of the four places of a city the player holds.
+    Grow {
+        city: String,
+        slot: u8,
     },
     Pact {
         power: String,
@@ -374,14 +397,19 @@ impl<'a> Table<'a> {
         let supplied = c.id == p.city || next_door(&c.id).iter().any(|n| linked.contains(&**n));
         add(
             if supplied { 3 } else { -4 },
-            "Supply from home",
-            "Le ravitaillement",
+            "Home is close",
+            "La maison est proche",
         );
         let busy = (self.intents.iter())
             .any(|i| i.power == foe.id || self.city(&i.city).is_some_and(|c| c.owner == foe.id));
         if busy {
             add(5, "They are fighting elsewhere", "Ils se battent ailleurs");
         }
+        add(
+            p.trade(Trade::Gym).min(3),
+            "Your boxing gyms",
+            "Tes salles de boxe",
+        );
         if c.heat >= 30 {
             add(
                 3,
@@ -415,8 +443,8 @@ impl<'a> Table<'a> {
         );
         add(
             -(foe.cash / 5_000).clamp(0, 3),
-            "Their war chest",
-            "Leur trésor de guerre",
+            "Their money",
+            "Leur argent",
         );
         add(
             -((self.held(YOU) - FREE_CITIES) * 2 / 3).clamp(0, 12),
@@ -434,7 +462,11 @@ impl<'a> Table<'a> {
     fn war_cost(&self, p: &Player, c: &City, plan: Plan) -> i64 {
         // The bigger the name, the more everybody asks.
         let name = 100 + 10 * self.held(YOU);
-        round((c.income * plan.price()).max(600) * name / 100 * p.difficulty.prices() / 100)
+        let cars = 100 - 8 * p.trade(Trade::Garage).min(4);
+        round(
+            (c.income * plan.price()).max(600) * name / 100 * cars / 100 * p.difficulty.prices()
+                / 100,
+        )
     }
 
     /// Weeks before the next war can start.
@@ -458,7 +490,10 @@ impl<'a> Table<'a> {
             50
         };
         let grip = 50 + h.grip as i64 / 2;
-        h.income * h.policy.share() / 100 * grip / 100 * link / 100 * p.difficulty.income() / 100
+        let street = 100 + 12 * h.trade(Trade::Numbers) + 20 * h.trade(Trade::Docks);
+        h.income * h.policy.share() / 100 * street / 100 * grip / 100 * link / 100
+            * p.difficulty.income()
+            / 100
     }
 
     /// The move announced on one of the player's cities, if there is one.
@@ -548,11 +583,30 @@ impl<'a> Table<'a> {
             ));
         }
         if let Some(w) = &p.empire.war {
-            let (city, n) = (name(&w.city), w.front);
+            let (city, n) = (name(&w.city), w.taken().len());
+            let left = 4 - n;
             return Some((
                 tx(
-                    format!("The fight for {city}: {n} out of 100."),
-                    format!("La bataille de {city} : {n} sur 100."),
+                    match left {
+                        4 => {
+                            format!("{city}: your people are there. Go and take their first place.")
+                        }
+                        0 => format!("{city}: only the boss's room is left. Go and get it."),
+                        _ => format!(
+                            "{city}: {n} of their 4 places are yours. Go and hit the next one."
+                        ),
+                    },
+                    match left {
+                        4 => format!(
+                            "{city} : tes gens sont sur place. Va prendre une première affaire."
+                        ),
+                        0 => format!(
+                            "{city} : il ne reste que l'arrière-salle du boss. Va la prendre."
+                        ),
+                        _ => format!(
+                            "{city} : tu tiens {n} de leurs 4 affaires. Va prendre la suivante."
+                        ),
+                    },
                 ),
                 w.city.clone(),
             ));
@@ -575,10 +629,10 @@ impl<'a> Table<'a> {
             return Some((
                 tx(
                     format!(
-                        "{name} is settling in. Next war in {weeks} week{many}: put your cities in order."
+                        "{name} is still getting used to you. Next city in {weeks} week{many}."
                     ),
                     format!(
-                        "{name} s'installe. Prochaine guerre dans {weeks} semaine{many} : mets tes villes en ordre."
+                        "{name} s'habitue encore à toi. Prochaine ville dans {weeks} semaine{many}."
                     ),
                 ),
                 city.clone(),
@@ -683,8 +737,8 @@ impl World {
                 p.note(
                     tick,
                     tx(
-                        format!("Reinforcements on the night bus: ${cost}. The front moves."),
-                        format!("Des renforts par le bus de nuit : {cost} $. Le front avance."),
+                        format!("More people on the night bus: ${cost}. The street feels it."),
+                        format!("Du monde en plus par le bus de nuit : {cost} $. La rue le sent."),
                     ),
                     Tone::Good,
                 );
@@ -784,6 +838,7 @@ impl World {
                     Tone::Good,
                 );
             }
+            Order::Grow { city, slot } => self.grow_spot(id, &city, slot)?,
             Order::Pact { power, ally } => self.make_pact(id, &power, ally)?,
         }
         let p = self.player_mut(id)?;
@@ -827,17 +882,23 @@ impl World {
         p.hustle -= WAR_HUSTLE;
         let lead = p.crew.remove(at);
         let who = lead.name.clone();
+        let soft = (p.empire.soft.iter())
+            .find(|(c, _)| c == city)
+            .map_or(0, |(_, n)| *n);
+        p.empire.soft.retain(|(c, _)| c != city);
         p.empire.war = Some(War {
             city: city.into(),
             from,
             power,
             lead,
             plan,
-            front: FRONT_START,
+            front: FRONT_START + i64::from(soft),
             swing: 0,
             weeks: 0,
             pushed: false,
             spent: cost,
+            order: in_order(),
+            hits: 0,
         });
         let text = match plan {
             Plan::Force => tx(
@@ -967,6 +1028,7 @@ impl World {
             grip: GRIP_START,
             dug_in: false,
             income: c.income,
+            grown: Vec::new(),
         });
         if p.city == c.id {
             p.empire.ousted = Some(c.owner.clone());
@@ -1088,10 +1150,13 @@ impl World {
         }
         // Reinforcements that reach the top settle it: no week of bad luck takes that back.
         let settled = w.front >= 100;
+        let had = w.taken().to_vec();
         w.front += swing;
         w.swing = swing;
         w.weeks += 1;
         w.pushed = false;
+        w.hits = 0;
+        let has = w.taken().to_vec();
         let loud = w.plan == Plan::Force;
         if let Some(c) = self.cities.iter_mut().find(|c| c.id == w.city) {
             c.heat = c.heat.saturating_add(if loud { 8 } else { 2 }).min(100);
@@ -1119,6 +1184,29 @@ impl World {
             p.headline(3, text.clone());
             p.note(tick, text, Tone::Bad);
         } else {
+            // What the week did to the street, in one line.
+            let door = |s: u8| &spots(&w.city)[s as usize].1;
+            if let Some(s) = has.get(had.len()..).and_then(<[u8]>::last) {
+                let place = door(*s);
+                p.note(
+                    tick,
+                    tx(
+                        format!("{} takes {place} in {name}. It is yours.", w.lead.name),
+                        format!("{} prend {place} à {name}. C'est à toi.", w.lead.name),
+                    ),
+                    Tone::Good,
+                );
+            } else if let Some(s) = had.get(has.len()..).and_then(<[u8]>::first) {
+                let place = door(*s);
+                p.note(
+                    tick,
+                    tx(
+                        format!("They take {place} back in the night."),
+                        format!("Ils reprennent {place} dans la nuit."),
+                    ),
+                    Tone::Bad,
+                );
+            }
             p.empire.war = Some(w);
         }
     }
@@ -1232,18 +1320,22 @@ impl World {
             let step = if old && !tick.is_multiple_of(8 * TICKS_PER_WEEK) {
                 0
             } else {
-                h.policy.grip() + chief
+                h.policy.grip() + chief + h.trade(Trade::Club)
                     - i64::from(!linked.contains(&h.city))
                     - i64::from(hot.contains(&h.city))
             };
             h.grip = (was as i64 + step).clamp(0, 100) as u8;
             squeezed += u8::from(h.policy == Policy::Squeeze);
             let name = names.get(&h.city).cloned().unwrap_or_default();
+            let bar = h.trade(Trade::Bar);
             if let Some(c) = h.chief.as_mut() {
                 let had = c.loyalty;
                 let even = tick.is_multiple_of(2 * TICKS_PER_WEEK);
+                if even && had < 85 {
+                    c.loyalty += bar as u8;
+                }
                 match h.policy {
-                    Policy::Squeeze if even => c.loyalty = had.saturating_sub(1),
+                    Policy::Squeeze if even => c.loyalty = c.loyalty.saturating_sub(1),
                     Policy::Steady if even && had < 70 => c.loyalty += 1,
                     Policy::Protect if had < 80 => c.loyalty += 1,
                     _ => {}
@@ -1472,6 +1564,7 @@ mod tests {
             grip: GRIP_START,
             dug_in: false,
             income,
+            grown: Vec::new(),
         });
     }
 
@@ -1694,6 +1787,8 @@ mod tests {
                 weeks: 3,
                 pushed: false,
                 spent: 0,
+                order: in_order(),
+                hits: 0,
             },
             &last,
         );

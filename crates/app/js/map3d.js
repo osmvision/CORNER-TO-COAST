@@ -1377,8 +1377,17 @@ function layoutDive(d, now) {
     d.barsAt = now;
     const box = m.container.getBoundingClientRect();
     d.top = 0;
-    for (const el of document.querySelectorAll('.divebar, .dive-places')) {
-      d.top = Math.max(d.top, el.getBoundingClientRect().bottom - box.top);
+    const bar = document.querySelector('.divebar')?.getBoundingClientRect();
+    if (bar) d.top = bar.bottom - box.top;
+    // The middle of the city sits in the middle of what the bars leave free.
+    const deck = document.querySelector('.deck')?.getBoundingClientRect();
+    const wide = bar && bar.width > w * 0.7;
+    const shift = wide ? Math.round((d.top - (deck ? box.bottom - deck.top : 0)) / 2) : 0;
+    if (shift !== d.shift || w !== d.forW || h !== d.forH) {
+      Object.assign(d, { shift, forW: w, forH: h });
+      if (shift) d.camera.setViewOffset(w, h, 0, -shift, w, h);
+      else d.camera.clearViewOffset();
+      d.camera.updateMatrixWorld();
     }
   }
   P.block(-1e5, -1e5, 1e5, d.top);
@@ -1392,7 +1401,8 @@ function layoutDive(d, now) {
     p.near = at.z > 0;
     shown(p, p.el, p.near, 'flex');
     if (!p.near) continue;
-    P.block(p.sx - 8, p.sy - 18, p.sx + 8, p.sy - 2);
+    if (p.corner) P.block(p.sx - 8, p.sy - 18, p.sx + 8, p.sy - 2);
+    else P.block(p.sx - 18, p.sy - 38, p.sx + 18, p.sy);
     if (p.sx !== p.x || p.sy !== p.y) {
       p.x = p.sx; p.y = p.sy;
       p.el.style.transform = `translate(${p.sx.toFixed(1)}px, ${p.sy.toFixed(1)}px) translate(-50%, -100%)`;
@@ -1423,16 +1433,17 @@ function namePins(d, now, which, quiet) {
     if (p.corner) {
       const c = p.of;
       // Yours and the contested ones are named; in the Money mode every corner shows its take.
-      it.wanted = p.hover || c.holder === 'you' || c.contested || (m.mode === 'money' && c.take > 0);
-    } else it.wanted = !quiet;
-    if (!it.wanted) { it.at = -1; continue; }
+      it.wanted = p.hover || (!quiet && c.holder === 'you') || c.contested || (m.mode === 'money' && c.take > 0);
+    } else it.wanted = true;
+    if (!it.wanted) { it.at = -1; reveal(it, p.span, false); continue; }
     if (!it.w) { it.w = p.span.offsetWidth; it.h = p.span.offsetHeight; }
-    const [x, y] = [p.sx, p.sy - 10];
-    spots[0][0] = x; spots[0][1] = y - 12 - it.h / 2;
-    spots[1][0] = x; spots[1][1] = y + 12 + it.h / 2;
-    spots[2][0] = x + 13 + it.w / 2; spots[2][1] = y;
-    spots[3][0] = x - 13 - it.w / 2; spots[3][1] = y;
-    spots[4][0] = x; spots[4][1] = y - 16 - it.h * 1.5;
+    const [x, y] = [p.sx, p.sy - (p.corner ? 10 : 19)];
+    const off = p.corner ? 0 : 10;
+    spots[0][0] = x; spots[0][1] = y - 12 - off - it.h / 2;
+    spots[1][0] = x; spots[1][1] = y + 12 + off + it.h / 2;
+    spots[2][0] = x + 13 + off + it.w / 2; spots[2][1] = y;
+    spots[3][0] = x - 13 - off - it.w / 2; spots[3][1] = y;
+    spots[4][0] = x; spots[4][1] = y - 16 - off - it.h * 1.5;
     const k = P.place(it, spots, 5);
     const on = P.settle(it, k, now, 500);
     // The name leaves its spot above the diamond only to make room for another.
@@ -1475,12 +1486,14 @@ export async function enterCity(json) {
   }
   const camera = new THREE.PerspectiveCamera(40, m.camera.aspect, 1, 3000);
   const narrow = Math.min(Math.max(1 / m.camera.aspect, 1), 2.1);
-  camera.position.set(300, 250, 330).multiplyScalar(narrow);
+  // Held upright, a phone looks down one avenue, from higher up: the whole width of the city fits.
+  if (narrow > 1.4) camera.position.set(110, 395, 330).multiplyScalar(narrow);
+  else camera.position.set(300, 250, 330).multiplyScalar(narrow);
   const controls = new OrbitControls(camera, m.renderer.domElement);
   controls.enableDamping = true;
   controls.addEventListener('start', () => { m.touched = performance.now() + 1e6; });
   controls.addEventListener('end', () => { m.touched = performance.now(); });
-  controls.autoRotate = !reduced();
+  controls.autoRotate = !reduced() && narrow <= 1.4;
   controls.autoRotateSpeed = 0.5;
   controls.minDistance = 110;
   controls.maxDistance = 720 * narrow;
@@ -1492,6 +1505,7 @@ export async function enterCity(json) {
   m.touched = performance.now();
   await wipe(true, data.name, data.kicker);
   m.dive.city = buildCity(data, emblemTexture);
+  m.dive.ink = data.ink;
   m.dive.city.scene.fog.near *= narrow;
   m.dive.city.scene.fog.far *= narrow;
   await m.renderer.compileAsync(m.dive.city.scene, camera).catch(() => {});
@@ -1499,14 +1513,15 @@ export async function enterCity(json) {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'place-pin place-' + p.id;
-    el.innerHTML = '<i></i>';
+    el.innerHTML = `<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p.icon}"/></svg></i>`;
     const t = document.createElement('span');
     t.textContent = p.label;
     el.appendChild(t);
     el.addEventListener('click', () => m.onPick('place', p.id));
     m.container.appendChild(el);
-    return { ...p, el, span: t, name: slot() };
+    return { id: p.id, pos: p.pos, of: p, el, span: t, name: slot() };
   });
+  stylePlacePins();
   for (const c of m.dive.city.corners) {
     const el = document.createElement('button');
     el.type = 'button';
@@ -1521,6 +1536,8 @@ export async function enterCity(json) {
     }
     m.dive.pins.push(pin);
   }
+  // A name shows once it has room, never before.
+  for (const p of m.dive.pins) p.span.style.opacity = 0;
   styleCornerPins();
   m.dive.city.setMode?.(m.mode);
   m.controls.enabled = false;
@@ -1548,6 +1565,22 @@ export async function leaveCity() {
   m.onPick('dive', '');
   await wipe(false);
   m.wipe.style.display = 'none';
+}
+
+/** A place changed hands: its ground, its pin. */
+export function setPlaces(json) {
+  if (!m?.dive?.city) return;
+  m.dive.city.setPlaces(JSON.parse(json));
+  stylePlacePins();
+}
+
+function stylePlacePins() {
+  for (const p of m.dive.pins) {
+    if (p.corner) continue;
+    p.el.classList.toggle('mine', p.of.holder === 'you');
+    p.el.classList.toggle('theirs', p.of.holder === 'gang');
+    p.el.style.setProperty('--gang', m.dive.ink);
+  }
 }
 
 /** Who holds each named corner changed: recolour the pads and the pins. */

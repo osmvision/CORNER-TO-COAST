@@ -1,4 +1,4 @@
-//! The empire on the page: the war room, a ruled city and the pacts, all inside the sheet of the
+//! The cities on the page: going after one, running it, and the deals with other gangs, all inside the sheet of the
 //! city that was tapped, plus one line above the moves while something is going on.
 
 use engine::{GRIP_LOW, Order, Plan, Policy, Reason, SHAKY, Table, YOU};
@@ -26,7 +26,7 @@ pub fn next_step(w: Option<&WorldView>, m: &PlayerView) -> (engine::Text, Option
 
 fn plan_name(l: Lang, p: Plan) -> &'static str {
     match p {
-        Plan::Force => l.of("Soldiers", "Soldats"),
+        Plan::Force => l.of("Muscle", "Gros bras"),
         Plan::Buy => l.of("Money", "Argent"),
         Plan::Inside => l.of("An insider", "Une taupe"),
     }
@@ -45,9 +45,9 @@ fn plan_line(l: Lang, p: Plan) -> &'static str {
 
 fn policy_name(l: Lang, p: Policy) -> &'static str {
     match p {
-        Policy::Squeeze => l.of("Squeeze", "Presser"),
-        Policy::Steady => l.of("Steady", "Équilibre"),
-        Policy::Protect => l.of("Protect", "Protéger"),
+        Policy::Squeeze => l.of("Shake down", "Racketter"),
+        Policy::Steady => l.of("Take a cut", "Prendre ta part"),
+        Policy::Protect => l.of("Look after", "Protéger"),
     }
 }
 
@@ -88,7 +88,7 @@ fn why(l: Lang, mut reasons: Vec<Reason>) -> impl IntoView {
 
 fn front(l: Lang, n: i64) -> impl IntoView {
     view! {
-        <div class="war-front" role="img" aria-label=format!("{} {n}/100", l.of("Front", "Front"))>
+        <div class="war-front" role="img" aria-label=format!("{} {n}/100", l.of("The street", "La rue"))>
             <i style=format!("width: {}%", n.clamp(0, 100))></i>
         </div>
     }
@@ -110,8 +110,8 @@ pub fn desk(
     let c = t.city(city)?;
     if !p.empire_open() {
         let text = l.of(
-            "Whole cities can be taken once you are a boss: hold two districts first.",
-            "On peut prendre des villes entières une fois chef : tiens d'abord deux quartiers.",
+            "Taking a whole city is for a boss: hold two districts first. Until then, you can walk in and rob their places.",
+            "Prendre une ville entière, c'est pour un boss : tiens d'abord deux quartiers. En attendant, tu peux entrer et braquer leurs affaires.",
         );
         return Some(view! { <p class="war-note">{text}</p> }.into_any());
     }
@@ -246,16 +246,17 @@ pub fn desk(
                 .replace("{n}", &count(l, n)),
             None => l
                 .of(
-                    "You are losing ground. Reinforce, or pull back.",
-                    "Tu perds du terrain. Renforce, ou retire-toi.",
+                    "You are losing the street. Send more people, or drop it.",
+                    "Tu perds la rue. Envoie du monde, ou laisse tomber.",
                 )
                 .into(),
         };
         return Some(
             view! {
                 <section class="war">
-                    <h3>{l.of("The front", "Le front")}" · "{war.front}"/100"</h3>
+                    <h3>{l.of("Their places", "Leurs affaires")}" · "{war.taken().len()}" / 4"</h3>
                     {front(l, war.front)}
+                    <p class="war-note">{l.of("Go in and take the next one yourself: it is the fastest way.", "Entre et prends la suivante toi-même : c'est le plus rapide.")}</p>
                     <p>
                         <b>{war.lead.name.clone()}</b>" · "{plan_name(l, war.plan)}
                         {(war.weeks > 0).then(|| format!(" · {} {}", signed(war.swing), l.of("last week", "la semaine passée")))}
@@ -264,13 +265,13 @@ pub fn desk(
                     {why(l, f.reasons)}
                     <button class="primary" disabled=off(pushed || cash < cost) on:click=move |_| order(Order::Push)>
                         {if pushed {
-                            l.of("Reinforcements sent this week", "Renforts envoyés cette semaine").to_string()
+                            l.of("More people sent this week", "Du monde envoyé cette semaine").to_string()
                         } else {
-                            format!("{} · {}", l.of("Reinforce: +12", "Renforcer : +12"), money(l, cost))
+                            format!("{} · {}", l.of("Send more people", "Envoyer du monde"), money(l, cost))
                         }}
                     </button>
                     <button type="button" class="link" disabled=off(false) on:click=move |_| order(Order::PullBack)>
-                        {l.of("Pull back and save part of the money", "Se retirer et sauver une partie de l'argent")}
+                        {l.of("Drop it and save part of the money", "Laisser tomber et sauver une partie de l'argent")}
                     </button>
                 </section>
             }
@@ -296,7 +297,7 @@ pub fn desk(
                     on:click=move |_| order(Order::Pact { power: power.clone(), ally })>
                     <b>{name}</b><span>{money(l, cost)}</span>
                     <small>{if ally {
-                        l.of("They help in wars next door", "Ils aident dans les guerres voisines")
+                        l.of("They back you in the city next door", "Ils t'aident dans la ville d'à côté")
                     } else {
                         l.of("No attacks, either way", "Aucune attaque, des deux côtés")
                     }}</small>
@@ -343,8 +344,8 @@ pub fn desk(
     } else if pact.is_some() {
         Some(
             l.of(
-                "You gave your word: no war while the deal holds.",
-                "Tu as donné ta parole : pas de guerre tant que l'accord tient.",
+                "You gave your word: nobody touches them while the deal holds.",
+                "Tu as donné ta parole : on ne les touche pas tant que l'accord tient.",
             )
             .into(),
         )
@@ -352,16 +353,16 @@ pub fn desk(
         let other = w.city(&x.city).map_or("", |c| &*c.name);
         Some(
             l.of(
-                "One war at a time: finish {city} first.",
-                "Une guerre à la fois : finis d'abord {city}.",
+                "One city at a time: finish {city} first.",
+                "Une ville à la fois : finis d'abord {city}.",
             )
             .replace("{city}", other),
         )
     } else if settling > 0 {
         Some(
             l.of(
-                "Your last city is settling in. Next war in {n}.",
-                "Ta dernière ville s'installe. Prochaine guerre dans {n}.",
+                "Your last city is still getting used to you. Next one in {n}.",
+                "Ta dernière ville s'habitue encore à toi. La prochaine dans {n}.",
             )
             .replace("{n}", &count(l, settling as i64)),
         )
@@ -380,7 +381,7 @@ pub fn desk(
         return Some(view! { <p class="war-note">{text}</p>{deal} }.into_any());
     }
 
-    // The war room.
+    // Planning it.
     let how = plan.get();
     let pace = |m: &engine::CrewMember| t.forecast(p, city, how, m).map_or(i64::MIN, |f| f.pace);
     let free: Vec<_> = p.crew.iter().filter(|m| !m.hurt).collect();
@@ -396,8 +397,8 @@ pub fn desk(
             l.of("Good odds: about {n}.", "Bien parti : environ {n}.")
         } else {
             l.of(
-                "Slow: about {n}, less if you reinforce.",
-                "Lent : environ {n}, moins si tu renforces.",
+                "Slow: about {n}, less if you go yourself.",
+                "Lent : environ {n}, moins si tu y vas toi-même.",
             )
         }
         .replace("{n}", &count(l, n)),
@@ -437,12 +438,12 @@ pub fn desk(
                 <h3>{l.of("Who leads", "Qui mène")}</h3>
                 <div class="war-row leads">{leads}</div>
                 <p class="war-verdict" class:minus={f.pace <= 0}>
-                    <b>{verdict}</b>" "{l.of("Front, each week:", "Front, par semaine :")}" "{signed(f.pace)}
+                    <b>{verdict}</b>" "{l.of("Each week:", "Par semaine :")}" "{signed(f.pace)}
                 </p>
                 {why(l, f.reasons)}
                 <button class="primary" disabled=off(poor || tired)
                     on:click=move |_| order(Order::War { city: id.clone(), plan: how, lead: name.clone() })>
-                    {l.of("Go to war", "Lancer la guerre")}" · "{money(l, cost)}" · ⚡"{engine::WAR_HUSTLE}
+                    {l.of("Send the crew", "Envoyer l'équipe")}" · "{money(l, cost)}" · ⚡"{engine::WAR_HUSTLE}
                 </button>
                 {(poor || tired).then(|| view! { <p class="war-note">{if poor {
                     l.of("Not enough cash yet.", "Pas encore assez d'argent.")
@@ -456,7 +457,7 @@ pub fn desk(
     )
 }
 
-/// The one thing the empire has to say right now.
+/// The one thing the cities have to say right now.
 #[derive(Clone, PartialEq)]
 pub struct Line {
     city: String,
@@ -502,9 +503,9 @@ pub fn line(l: Lang, w: &WorldView, m: &PlayerView) -> Option<Line> {
         return Some(Line {
             city: x.city.clone(),
             name: l
-                .of("War for {city}", "Guerre pour {city}")
+                .of("Taking {city}", "{city} : à prendre")
                 .replace("{city}", &name(&x.city)),
-            count: format!("{}/100", x.front),
+            count: format!("{}/4", x.taken().len()),
             percent: x.front.clamp(0, 100),
             todo: if x.weeks == 0 {
                 l.of("Your people are on the road.", "Tes gens sont en route.")
@@ -514,8 +515,8 @@ pub fn line(l: Lang, w: &WorldView, m: &PlayerView) -> Option<Line> {
                     "{} {}",
                     signed(x.swing),
                     l.of(
-                        "this week. Tap to reinforce.",
-                        "cette semaine. Touche pour renforcer."
+                        "this week. Tap to go there.",
+                        "cette semaine. Touche pour y aller."
                     )
                 )
             },
@@ -537,8 +538,8 @@ pub fn line(l: Lang, w: &WorldView, m: &PlayerView) -> Option<Line> {
         percent: 100,
         todo: l
             .of(
-                "The whole city. Tap to plan the war.",
-                "Toute la ville. Touche pour préparer la guerre.",
+                "The whole city. Tap to plan it.",
+                "Toute la ville. Touche pour préparer le coup.",
             )
             .into(),
         alarm: false,

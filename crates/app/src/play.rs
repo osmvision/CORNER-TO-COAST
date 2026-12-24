@@ -117,11 +117,17 @@ pub fn options(
             corner, held, odds, ..
         } => {
             v["odds"] = json!(odds.saturating_sub(STANDOFF_EDGE).max(5));
-            let name = engine::corner(corner).map(|c| lang.pick(&c.name).to_string());
+            // A corner of the neighbourhood, or a gang's place in some city.
+            let city = engine::parse_spot(corner).map_or(&*p.city, |(city, _)| city);
+            let gang = w.and_then(|w| w.gang(city));
+            let name = engine::corner(corner)
+                .map(|c| c.name.clone())
+                .or_else(|| engine::spot_name(corner, gang))
+                .map(|name| lang.pick(&name).to_string());
             v["name"] = json!(name.unwrap_or_default());
             v["holder"] = w.map_or(Value::Null, |w| {
                 let gang = match held {
-                    Holder::Owner => w.gang(&p.city),
+                    Holder::Owner => gang,
                     Holder::Rival => map3d::rivals(w, &p.city).first().copied(),
                     Holder::Open | Holder::You => None,
                 };

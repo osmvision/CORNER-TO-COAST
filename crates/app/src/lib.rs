@@ -23,6 +23,7 @@ mod rise;
 pub mod saves;
 mod shapes;
 mod sound;
+mod street;
 
 use engine::{City, Era, GameDate, Intent, News, Player, Power, Rung, Situation, WorldEvent};
 use leptos::prelude::*;
@@ -588,11 +589,12 @@ pub async fn empire_order(id: String, order: String) -> Result<PlayerView, Serve
 const IMPORT_MAP: &str = r#"{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}"#;
 
 /// What the map imports, named up front so the browser fetches it alongside the game.
-const MODULES: [&str; 5] = [
+const MODULES: [&str; 6] = [
     "/vendor/three/three.module.min.js",
     "/vendor/three/three.core.js",
     "/js/turf.js",
     "/js/dive.js",
+    "/js/skyline.js",
     "/js/atlas.js",
 ];
 

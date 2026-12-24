@@ -1,0 +1,295 @@
+/* ── Inside a city: its bar, the pins over its places, the scene behind each door ── */
+
+.divebar {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: calc(var(--top) + 6px);
+  transform: translateX(-50%);
+  display: grid;
+  gap: 8px;
+  width: min(520px, calc(100vw - 16px));
+  padding: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  border: 2px solid var(--paper);
+  animation: rise 420ms var(--snap) both;
+}
+
+.dive-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dive-back {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 0.8125rem;
+}
+
+.dive-title {
+  min-width: 0;
+
+  b {
+    display: block;
+    font: 900 1.3rem/1.05 var(--display);
+  }
+
+  span {
+    display: block;
+    overflow: hidden;
+    font: 600 0.875rem/1.25 var(--label);
+    color: var(--paper-shade);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.dive-line {
+  margin: 0;
+  font: 500 0.9375rem/1.35 var(--body);
+}
+
+.street-doors {
+  display: flex;
+  gap: 5px;
+}
+
+// One square per place: red is yours, the gang's own colour is theirs, paper is neither.
+.street-door {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  max-width: 64px;
+  height: 44px;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--paper);
+  box-shadow: none;
+
+  &.gang {
+    background: var(--gang);
+    color: var(--paper);
+    border-color: var(--gang);
+  }
+
+  &.you {
+    background: var(--red);
+    color: var(--paper);
+    border-color: var(--paper);
+  }
+
+  svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+    fill-rule: evenodd;
+  }
+}
+
+// The pins are buttons, but only their mark and their name have a ground.
+.place-pin,
+.corner-pin {
+  &:hover,
+  &:focus-visible {
+    background: none;
+    box-shadow: none;
+  }
+}
+
+// Inside a city the moves are the city's own: the everyday ones wait on the map.
+.game.diving .actions,
+.game.diving .map-modes {
+  display: none;
+}
+
+.place-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+
+  span {
+    padding: 3px 7px;
+    background: var(--ink);
+    color: var(--paper);
+    font: 800 0.8125rem/1.15 var(--label);
+    white-space: nowrap;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  i {
+    order: 2;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+  }
+
+  svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+    fill-rule: evenodd;
+  }
+
+  &.theirs i {
+    background: var(--gang);
+    color: var(--paper);
+    border-color: var(--paper);
+  }
+
+  &.mine i {
+    background: var(--red);
+    color: var(--paper);
+    border-color: var(--paper);
+  }
+
+  &.mine span {
+    background: var(--red);
+  }
+
+  &:hover i,
+  &:focus-visible i {
+    outline: 3px solid var(--gold);
+  }
+}
+
+.street-card {
+  transform: translateY(-50%);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+}
+
+.street-owner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 700 1rem/1.2 var(--label);
+
+  &.yours b {
+    color: var(--red-text);
+  }
+}
+
+.street-perk {
+  margin: 0;
+  font: 500 1rem/1.35 var(--body);
+
+  b {
+    display: block;
+    font: 700 0.875rem/1.3 var(--label);
+    color: var(--ink-2);
+  }
+}
+
+.street-block {
+  margin: 0;
+  font: 600 1rem/1.35 var(--body);
+  color: var(--red-text);
+}
+
+.street-move {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 9px 12px;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: none;
+
+  b {
+    font: 800 1.0625rem/1.2 var(--label);
+  }
+
+  em {
+    justify-self: end;
+    font: 900 1.125rem/1.1 var(--display);
+  }
+
+  small {
+    font: 400 0.9375rem/1.3 var(--body);
+    color: var(--ink-2);
+  }
+
+  span {
+    align-self: end;
+    font: 700 0.9375rem/1.3 var(--label);
+    text-align: right;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--ink);
+    color: var(--paper);
+
+    small {
+      color: inherit;
+    }
+  }
+
+  &.city {
+    background: var(--red);
+    color: var(--paper);
+    border-color: var(--ink);
+
+    small {
+      grid-column: 1 / -1;
+      color: inherit;
+    }
+  }
+}
+
+@media (max-width: 760px), (max-height: 500px) {
+  .scene-card.street-card {
+    transform: none;
+  }
+
+  .scene .scene-face.scene-logo {
+    top: 4vh;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    height: 38vh;
+    transform: translateX(-50%) rotate(-8deg);
+  }
+}
+
+/* A phone held sideways: the bar keeps to the left, the street stays in view. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .divebar {
+    left: 8px;
+    width: min(400px, 52vw);
+    transform: none;
+  }
+}
+
+.game.diving .deck-row {
+  justify-content: flex-end;
+}

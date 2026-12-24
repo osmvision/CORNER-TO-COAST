@@ -61,8 +61,12 @@ fn opening(act: Act, corner: Option<(&str, Approach)>, p: &Player, lang: Lang) -
         lang: lang.of("en", "fr"),
         heat: p.heat,
         name: corner
-            .and_then(|(id, _)| engine::corner(id))
-            .map(|c| lang.pick(&c.name).to_string())
+            .and_then(|(id, _)| {
+                engine::corner(id)
+                    .map(|c| c.name.clone())
+                    .or_else(|| engine::spot_name(id, None))
+            })
+            .map(|name| lang.pick(&name).to_string())
             .unwrap_or_default(),
         approach: corner.map(|(_, a)| format!("{a:?}")).unwrap_or_default(),
     };
@@ -134,7 +138,10 @@ fn outcome(act: Act, before: &Player, after: &Player, lang: Lang) -> Option<Outc
     Some(Outcome {
         good: match act {
             // A plain "no" to a good talk is no flag in the ground either.
-            Act::TakeCorner => after.corners > before.corners,
+            Act::TakeCorner => {
+                after.corners > before.corners
+                    || (after.empire != before.empire && line.tone == Tone::Good)
+            }
             _ => line.tone != Tone::Bad,
         },
         cash: match act {

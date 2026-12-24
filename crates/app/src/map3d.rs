@@ -6,6 +6,7 @@ use engine::{Holder, Player, Power};
 use crate::WorldView;
 use crate::i18n::{Key, Lang, t};
 use crate::shapes::{CITY_POINTS, STATES};
+use crate::street::Place;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hover {
@@ -165,18 +166,14 @@ struct Crew<'a> {
 }
 
 #[derive(Serialize)]
-struct Place {
-    id: &'static str,
-    label: String,
-}
-
-#[derive(Serialize)]
 struct Dive<'a> {
     id: &'a str,
     name: &'a str,
     kicker: String,
     owner: &'a str,
     ink: &'a str,
+    /// The gang the city was taken from, when it is the player's: it may still hold corners.
+    old_ink: &'a str,
     rivals: Vec<Crew<'a>>,
     heat: u8,
     hour: u64,
@@ -229,26 +226,6 @@ pub fn corners_json(p: &Player, lang: Lang) -> String {
     serde_json::to_string(&corner_pins(p, lang)).unwrap_or_default()
 }
 
-pub const PLACES: [&str; 6] = ["stoop", "store", "suds", "precinct", "club", "rival"];
-
-pub fn place_label(w: &WorldView, city: &str, place: &str, lang: Lang) -> String {
-    let power = |p: Option<&Power>| {
-        p.map(|p| lang.pick(&p.name).to_string())
-            .unwrap_or_default()
-    };
-    let owner = w.gang(city);
-    match place {
-        "stoop" => t(lang, Key::PlaceStoop).into(),
-        "store" => t(lang, Key::PlaceStore).into(),
-        "suds" => t(lang, Key::PlaceSuds).into(),
-        "precinct" => t(lang, Key::PlacePrecinct).into(),
-        "club" => lang.contract(t(lang, Key::PlaceClub).replace("{power}", &power(owner))),
-        _ => lang.contract(
-            t(lang, Key::PlaceRival).replace("{power}", &power(rivals(w, city).first().copied())),
-        ),
-    }
-}
-
 /// What the city dive needs: who holds the blocks, your corners, the heat, the hour, the places.
 pub fn dive_json(
     w: &WorldView,
@@ -257,24 +234,18 @@ pub fn dive_json(
     mine: u32,
     heat: u8,
     corners: Vec<CornerPin>,
+    places: Vec<Place>,
 ) -> Option<String> {
     let c = w.city(city)?;
-    let p = w.gang(city)?;
+    let (p, old) = (w.power(&c.owner)?, w.gang(city)?);
     let rivals = rivals(w, city);
-    let places = PLACES
-        .iter()
-        .filter(|id| **id != "rival" || !rivals.is_empty())
-        .map(|id| Place {
-            id,
-            label: place_label(w, city, id, lang),
-        })
-        .collect();
     serde_json::to_string(&Dive {
         id: &c.id,
         name: &c.name,
         kicker: t(lang, Key::DiveKicker).replace("{power}", lang.pick(&p.name)),
         owner: &p.id,
         ink: &p.ink,
+        old_ink: &old.ink,
         rivals: rivals
             .iter()
             .map(|r| Crew {
@@ -715,6 +686,8 @@ mod js {
         pub fn set_enter_label(text: &str);
         #[wasm_bindgen(js_name = setCorners)]
         pub fn set_corners(json: &str);
+        #[wasm_bindgen(js_name = setPlaces)]
+        pub fn set_places(json: &str);
         pub fn headline(city: &str, text: &str, tone: &str);
         #[wasm_bindgen(js_name = setMode)]
         pub fn set_mode(mode: &str, extras: &str);
@@ -754,6 +727,13 @@ pub mod fx {
     pub fn leave_city() {
         #[cfg(feature = "hydrate")]
         super::js::leave_city();
+    }
+
+    pub fn set_places(json: &str) {
+        #[cfg(feature = "hydrate")]
+        super::js::set_places(json);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = json;
     }
 
     pub fn set_corners(json: &str) {

@@ -1,44 +1,14 @@
+//! The shop and the precinct of the player's own city, and the rooms drawn behind every scene.
+
 use engine::{Act, Spend, ThreatKind};
 use leptos::prelude::*;
 
 use crate::i18n::{self, Key, Lang, t};
-use crate::map3d::{place_label, rivals};
-use crate::{Logo, PlayerView, WorldView, cast};
-
-fn acts(place: &str) -> &'static [Act] {
-    match place {
-        "stoop" => &[Act::Dice, Act::TakeCorner],
-        "store" => &[Act::Recruit, Act::LayLow],
-        "suds" => &[Act::Collect],
-        "precinct" => &[Act::LayLow],
-        _ => &[],
-    }
-}
-
-fn line(place: &str) -> Key {
-    match place {
-        "stoop" => Key::StoopLine,
-        "store" => Key::StoreLine,
-        "suds" => Key::SudsLine,
-        "precinct" => Key::PrecinctLine,
-        "club" => Key::ClubLine,
-        _ => Key::RivalLine,
-    }
-}
+use crate::{PlayerView, WorldView, cast};
 
 /// The room itself, drawn flat in ink; `accent` is the gang's colour where one owns the room.
-fn backdrop(place: &str, accent: &str) -> AnyView {
+pub fn scenery(place: &str, accent: &str) -> AnyView {
     let art = match place {
-        "stoop" => view! {
-            <rect x="980" y="120" width="520" height="700" fill="#2a2420"/>
-            <rect x="1110" y="250" width="200" height="330" fill="#0f0e0d"/>
-            <rect x="1150" y="290" width="120" height="110" fill="#ffcf7a" opacity="0.55"/>
-            {(0..6).map(|i| view! { <rect x={900 - i * 30} y={580 + i * 48} width={680 + i * 60} height="48" fill={if i % 2 == 0 { "#3a322c" } else { "#332b26" }}/> }).collect_view()}
-            <path d="M900 580 L720 870 M1580 580 L1760 870" stroke="#f6f1e3" stroke-width="6" opacity="0.5"/>
-            <circle cx="420" cy="180" r="150" fill="#ffb760" opacity="0.18"/>
-            <rect x="412" y="180" width="16" height="700" fill="#0f0e0d"/>
-        }
-        .into_any(),
         "store" => view! {
             {(0..4).map(|i| view! { <rect x="80" y={140 + i * 120} width="1440" height="16" fill="#3a322c"/> }).collect_view()}
             {(0..40).map(|i| view! { <rect x={100 + (i % 20) * 70} y={92 + (i / 20) * 120} width="44" height="48" fill={["#e0261d", "#e8b330", "#f6f1e3", "#7fb2a8"][i % 4]} opacity="0.75"/> }).collect_view()}
@@ -48,7 +18,7 @@ fn backdrop(place: &str, accent: &str) -> AnyView {
             <text x="1220" y="460" font-size="72" font-weight="900" fill="#e0261d" font-family="Georgia, serif">"OPEN"</text>
         }
         .into_any(),
-        "suds" => view! {
+        "wash" => view! {
             <rect x="0" y="560" width="1600" height="340" fill="#2a2420"/>
             {(0..6).map(|i| view! {
                 <g>
@@ -69,6 +39,74 @@ fn backdrop(place: &str, accent: &str) -> AnyView {
             <circle cx="420" cy="520" r="160" fill="#ffe9c8" opacity="0.12"/>
             <rect x="380" y="500" width="80" height="80" fill="#1a1714"/>
             <circle cx="1400" cy="140" r="90" fill="#2a6bff" opacity="0.35"/>
+        }
+        .into_any(),
+        "bar" => view! {
+            <rect width="1600" height="900" fill="#1d1210"/>
+            {(0..3).map(|r| view! { <rect x="60" y={150 + r * 130} width="1000" height="14" fill="#5a3320"/> }).collect_view()}
+            {(0..39).map(|i| view! { <rect x={84 + (i % 13) * 76} y={84 + (i / 13) * 130} width="26" height="66" rx="8" fill={["#7a9a4a", "#c9862e", "#8f2a20", "#e8d9a8"][i % 4]} opacity="0.85"/> }).collect_view()}
+            <rect x="0" y="600" width="1600" height="300" fill="#3a2015"/>
+            <rect x="0" y="580" width="1600" height="30" fill="#7a4526"/>
+            {(0..5).map(|i| view! { <g><rect x={150 + i * 250} y="0" width="6" height="110" fill="#0f0e0d"/><path d={format!("M{} 110 h110 l-24 -40 h-62 z", 98 + i * 250)} fill="#2f7a4a"/><circle cx={153 + i * 250} cy="130" r="70" fill="#ffcf7a" opacity="0.18"/></g> }).collect_view()}
+        }
+        .into_any(),
+        "garage" => view! {
+            <rect width="1600" height="900" fill="#20252b"/>
+            {(0..16).map(|i| view! { <rect x={i * 100} y="0" width="4" height="640" fill="#0b0d11"/> }).collect_view()}
+            <rect x="0" y="640" width="1600" height="260" fill="#33373c"/>
+            <path d="M120 640 v-90 l70 -20 l80 -90 h300 l100 90 l130 26 v84 z" fill="#8f2a20"/>
+            <path d="M292 460 h110 v70 h-160 z M420 460 h130 l70 70 h-200 z" fill="#0f0e0d"/>
+            <circle cx="270" cy="640" r="58" fill="#0f0e0d"/><circle cx="650" cy="640" r="58" fill="#0f0e0d"/>
+            <circle cx="270" cy="640" r="26" fill="#b8b2a4"/><circle cx="650" cy="640" r="26" fill="#b8b2a4"/>
+            {(0..9).map(|i| view! { <path d={format!("M800 560 L{} {}", 900 + i * 22, 470 + (i * 53) % 190)} stroke="#ffcf4a" stroke-width="5"/> }).collect_view()}
+            <rect x="0" y="60" width="1600" height="26" fill="#e8b330" opacity="0.7"/>
+        }
+        .into_any(),
+        "numbers" => view! {
+            <rect width="1600" height="900" fill="#14231c"/>
+            <rect x="80" y="90" width="960" height="380" fill="#0d1712" stroke="#e8b330" stroke-width="8"/>
+            {(0..40).map(|i| view! { <text x={120 + (i % 8) * 115} y={160 + (i / 8) * 68} font-size="50" font-weight="900" fill={if i % 7 == 3 { "#e0261d" } else { "#f6f1e3" }} opacity="0.85" font-family="Georgia, serif">{format!("{:02}", (i * 37 + 11) % 100)}</text> }).collect_view()}
+            <rect x="0" y="640" width="1600" height="260" fill="#4a2f1c"/>
+            {(0..5).map(|i| view! { <g><rect x={120 + i * 200} y="590" width="120" height="56" rx="10" fill="#1a1714"/><rect x={106 + i * 200} y="560" width="148" height="30" rx="15" fill="#0f0e0d"/><circle cx={180 + i * 200} cy="616" r="18" fill="#f6f1e3"/></g> }).collect_view()}
+        }
+        .into_any(),
+        "docks" => view! {
+            <rect width="1600" height="900" fill="#101a2a"/>
+            <circle cx="260" cy="170" r="70" fill="#f6f1e3" opacity="0.8"/>
+            {(0..15).map(|i| view! { <g><rect x={40 + (i % 5) * 230} y={300 + (i / 5) * 125} width="220" height="118" fill={["#a33b2a", "#2e6b8a", "#d19a2e", "#4a7a4a", "#6a6f74"][(i * 3) % 5]}/><path d={(1..7).map(|k| format!("M{} {} v98", 40 + (i % 5) * 230 + k * 31, 310 + (i / 5) * 125)).collect::<String>()} stroke="#0f0e0d" stroke-width="5" opacity="0.4"/></g> }).collect_view()}
+            <path d="M1180 700 V60 M900 70 H1580 M1180 60 L960 70 M700 70 H1180 M820 70 V290" stroke="#e06a2a" stroke-width="18" fill="none"/>
+            <rect x="0" y="680" width="1600" height="220" fill="#16324a"/>
+            {(0..12).map(|i| view! { <rect x={(i * 317) % 1500} y={720 + (i * 41) % 150} width="150" height="6" fill="#7fb2c8" opacity="0.5"/> }).collect_view()}
+        }
+        .into_any(),
+        "gym" => view! {
+            <rect width="1600" height="900" fill="#2b2622"/>
+            {(0..3).map(|i| view! { <g><rect x={190 + i * 300} y="0" width="6" height="140" fill="#0f0e0d"/><rect x={145 + i * 300} y="140" width="96" height="260" rx="34" fill="#8f1d16"/><rect x={145 + i * 300} y="200" width="96" height="14" fill="#f6f1e3" opacity="0.7"/></g> }).collect_view()}
+            <path d="M0 700 L260 520 H1240 L1600 700 V900 H0 z" fill="#d8d2c2"/>
+            <path d="M0 640 L260 470 H1240 L1600 640 M0 560 L260 420 H1240 L1600 560" stroke="#e0261d" stroke-width="12" fill="none"/>
+            <rect x="244" y="390" width="30" height="150" fill="#1a1714"/><rect x="1226" y="390" width="30" height="150" fill="#1a1714"/>
+        }
+        .into_any(),
+        "pawn" => view! {
+            <rect width="1600" height="900" fill="#1b2233"/>
+            {(0..24).map(|i| view! { <g><rect x={70 + (i % 8) * 128} y={80 + (i / 8) * 165} width="112" height="145" fill="#0f1420"/>{match i % 4 {
+                0 => view! { <circle cx={126 + (i % 8) * 128} cy={155 + (i / 8) * 165} r="34" stroke="#e8b330" stroke-width="11" fill="none"/> }.into_any(),
+                1 => view! { <path d={format!("M{} {} v80 m-22 -10 a22 26 0 1 0 44 0 a22 26 0 1 0 -44 0", 126 + (i % 8) * 128, 100 + (i / 8) * 165)} stroke="#c9862e" stroke-width="10" fill="#7a4526"/> }.into_any(),
+                2 => view! { <rect x={92 + (i % 8) * 128} y={120 + (i / 8) * 165} width="68" height="60" rx="8" fill="#b8b2a4"/> }.into_any(),
+                _ => view! { <circle cx={126 + (i % 8) * 128} cy={155 + (i / 8) * 165} r="30" fill="#f6f1e3"/> }.into_any(),
+            }}</g> }).collect_view()}
+            <rect x="0" y="640" width="1600" height="260" fill="#4a3a22"/>
+            {(0..20).map(|i| view! { <rect x={i * 82} y="0" width="8" height="640" fill="#0b0d11" opacity="0.75"/> }).collect_view()}
+        }
+        .into_any(),
+        "club" => view! {
+            <rect width="1600" height="900" fill="#170c22"/>
+            {(0..6).map(|i| view! { <path transform="translate(-120 0)" d={format!("M{} 0 L{} 900 L{} 900 z", 250 + i * 230, i * 330, 180 + i * 330)} fill={["#ff3fa4", "#37e0ff", "#e8b330"][i % 3]} opacity="0.16"/> }).collect_view()}
+            <circle cx="620" cy="150" r="82" fill="#d8d2e8"/>
+            {(0..5).map(|i| view! { <path d={format!("M540 {} H700 M{} 70 V230", 85 + i * 32, 556 + i * 32)} stroke="#170c22" stroke-width="5"/> }).collect_view()}
+            <rect x="0" y="640" width="1600" height="260" fill="#2a1540"/>
+            {(0..28).map(|i| view! { <rect x={(i % 14) * 116} y={650 + (i / 14) * 116} width="108" height="108" fill={["#ff3fa4", "#37e0ff", "#4a2a6a", "#e8b330"][(i * 5 + i / 14) % 4]} opacity="0.4"/> }).collect_view()}
+            {(0..9).map(|i| view! { <g fill="#0b0611"><circle cx={70 + i * 118} cy={540 + (i * 37) % 60} r="38"/><rect x={26 + i * 118} y={580 + (i * 37) % 60} width="88" height="330" rx="36"/></g> }).collect_view()}
         }
         .into_any(),
         _ => view! {
@@ -107,46 +145,17 @@ pub fn PlaceScene(
         let w = world.get()?;
         let c = w.city(&city_id)?.clone();
         let owner = w.gang(&city_id)?.clone();
-        let rival = rivals(&w, &city_id).first().map(|p| (*p).clone());
-        let gang = if id == "rival" {
-            rival.clone()?
-        } else {
-            owner.clone()
-        };
         let l = lang.get();
-        let title = place_label(&w, &city_id, &id, l);
-        let text = t(l, line(&id))
-            .replace("{boss}", &gang.boss)
-            .replace("{city}", &c.name)
-            .replace("{power}", l.pick(&gang.name));
-        let mine = me.with(|m| m.as_ref().is_some_and(|m| m.player.city == city_id));
-        let crew_face = me.with(|m| m.as_ref().and_then(|m| cast::crew_face(&m.player.crew)));
-        let face = match id.as_str() {
-            "store" => Some("pops"),
-            "precinct" => Some("brody"),
-            "rival" => Some("soldier"),
-            "club" => None,
-            "suds" => Some(crew_face.unwrap_or("deacon")),
-            _ => Some(crew_face.unwrap_or("you")),
+        let (title, text, face) = match id.as_str() {
+            "store" => (Key::PlaceStore, Key::StoreLine, "pops"),
+            "precinct" => (Key::PlacePrecinct, Key::PrecinctLine, "brody"),
+            _ => return None,
         };
-        let gang_room = id == "club" || id == "rival";
-        let accent = gang.ink.clone();
-
-        let moves: Vec<String> = w
-            .intents
-            .iter()
-            .filter(|i| i.city == city_id)
-            .filter_map(|i| {
-                let who = w.power(&i.power)?;
-                Some(
-                    t(l, Key::MovingIn)
-                        .replace("{power}", l.pick(&who.name))
-                        .replace("{city}", &c.name)
-                        .replace("{n}", &i.due.saturating_sub(w.tick).max(1).to_string()),
-                )
-            })
-            .collect();
-        let quiet = t(l, Key::NoMoves).replace("{city}", &c.name);
+        let text = t(l, text)
+            .replace("{boss}", &owner.boss)
+            .replace("{city}", &c.name)
+            .replace("{power}", l.pick(&owner.name));
+        let mine = me.with(|m| m.as_ref().is_some_and(|m| m.player.city == city_id));
 
         let precinct = (id == "precinct").then(|| {
             let (heat, threat) = me.with(|m| {
@@ -175,26 +184,6 @@ pub fn PlaceScene(
                     <em>{heat}</em>
                 </div>
                 {warning.map(|w| view! { <p class="threat"><b>"!"</b>{w}</p> })}
-            }
-        });
-
-        let gang_card = gang_room.then(|| {
-            view! {
-                <div class="scene-gang">
-                    <Logo id=gang.id.clone() size=72/>
-                    <div>
-                        <b>{l.pick(&gang.name).to_string()}</b>
-                        <span>{gang.boss.clone()}</span>
-                        <small>{l.pick(&gang.style).to_string()}</small>
-                    </div>
-                </div>
-                <ul class="scene-word">
-                    {if moves.is_empty() {
-                        view! { <li class="quiet">{quiet.clone()}</li> }.into_any()
-                    } else {
-                        moves.iter().map(|m| view! { <li>{m.clone()}</li> }).collect_view().into_any()
-                    }}
-                </ul>
             }
         });
 
@@ -231,48 +220,39 @@ pub fn PlaceScene(
             })
         });
 
-        let list = acts(&id);
-        let buttons = (!list.is_empty()).then(|| {
-            if !mine {
-                return view! { <p class="scene-note">{t(l, Key::NotYourCity)}</p> }.into_any();
-            }
+        // Both places are where a player goes to be forgotten for a while.
+        let act = Act::LayLow;
+        let off = move || {
+            me.with(|m| {
+                m.as_ref().is_none_or(|m| {
+                    m.first_night || m.situation.is_some() || m.player.hustle < act.cost()
+                })
+            })
+        };
+        let lay_low = (id == "store").then(|| {
             view! {
                 <div class="scene-acts">
-                    {list.iter().copied().map(|act| {
-                        let cost = act.cost();
-                        let off = move || me.with(|m| m.as_ref().is_none_or(|m| {
-                            m.first_night || m.situation.is_some() || m.player.hustle < cost
-                                || (act == Act::Collect && m.player.corners == 0)
-                        }));
-                        view! {
-                            <button disabled=off on:click=move |_| on_act.run(act)>
-                                <b>{i18n::act_name(l, act)}</b>
-                                <small>{i18n::act_hint(l, act)}</small>
-                                <span class="cost">{(0..cost).map(|_| view! { <i></i> }).collect_view()}</span>
-                            </button>
-                        }
-                    }).collect_view()}
+                    <button disabled=off on:click=move |_| on_act.run(act)>
+                        <b>{i18n::act_name(l, act)}</b>
+                        <small>{i18n::act_hint(l, act)}</small>
+                        <span class="cost">{(0..act.cost()).map(|_| view! { <i></i> }).collect_view()}</span>
+                    </button>
                 </div>
             }
-            .into_any()
         });
 
         Some(view! {
-            <div class="scene" class:gang=gang_room style=format!("--accent: {accent}")>
-                {backdrop(&id, &accent)}
+            <div class="scene" >
+                {scenery(&id, "#c8201a")}
                 <div class="scene-slash"></div>
-                {match face.and_then(cast::find).and_then(|m| m.src()) {
-                    Some(src) => view! { <img class="scene-face" src=src alt=""/> }.into_any(),
-                    None => view! { <img class="scene-face scene-logo" src=format!("/logos/{}.svg", gang.id) alt=""/> }.into_any(),
-                }}
+                {cast::find(face).and_then(|m| m.src()).map(|src| view! { <img class="scene-face" src=src alt=""/> })}
                 <section class="scene-card" aria-labelledby="scene-title" role="dialog" aria-modal="true">
                     <p class="scene-kicker">{c.name.clone()}</p>
-                    <h2 id="scene-title">{title}</h2>
+                    <h2 id="scene-title">{t(l, title)}</h2>
                     <p class="scene-line">{text}</p>
                     {precinct}
-                    {gang_card}
                     {spend}
-                    {buttons}
+                    {lay_low}
                     <button class="scene-out" on:click=move |_| place.set(None)>{t(l, Key::StepOutside)}</button>
                 </section>
             </div>

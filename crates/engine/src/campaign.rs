@@ -2383,7 +2383,42 @@ mod tests {
         empire_take: BTreeMap<i32, (i64, usize)>,
     }
 
-    /// Runs the empire for a week: carefully, or by throwing dice.
+    /// Walks into the gang's places: takes the next one when the fight is on, robs one otherwise.
+    /// Counts the visits, and the ones that went well.
+    fn visit(w: &mut World, careful: bool) -> (u32, u32) {
+        use crate::{Approach, BOSS_ROOM, Door};
+        let (mut n, mut ok) = (0, 0);
+        for _ in 0..2 {
+            let (pl, t) = (p(w), w.table());
+            let fight = pl.empire.war.as_ref().map(|w| w.city.clone());
+            let city = fight.clone().unwrap_or_else(|| pl.city.clone());
+            if fight.is_none() && (pl.heat > 35 || n > 0) {
+                break;
+            }
+            let best = (0..=BOSS_ROOM)
+                .flat_map(|s| [Approach::Force, Approach::Pay, Approach::Talk].map(|a| (s, a)))
+                .filter_map(|(s, a)| {
+                    let id = format!("{city}#{s}");
+                    let o = t.street_odds(pl, &id, a)?;
+                    let worth = o.chance >= if careful { 55 } else { 0 };
+                    let fine = o.block.is_none() && worth && o.cash * 4 <= pl.cash;
+                    fine.then_some((o.chance, id, a, o.door))
+                })
+                .max_by_key(|o| o.0);
+            let Some((_, id, a, door)) = best else { break };
+            let (front, loot) = (p(w).empire.war.as_ref().map(|w| w.front), p(w).cash);
+            if w.take_corner(ID, &id, a).is_ok() {
+                n += 1;
+                ok += u32::from(match door {
+                    Door::Rob => p(w).cash > loot,
+                    _ => p(w).empire.war.as_ref().map(|w| w.front) > front,
+                });
+            }
+        }
+        (n, ok)
+    }
+
+    /// Runs the cities for a week: carefully, or by throwing dice.
     fn rule(w: &mut World, rng: &mut Rng, careful: bool) -> bool {
         use crate::{Order, Plan, Policy, Table};
         if !p(w).empire_open() {
@@ -2403,6 +2438,13 @@ mod tests {
             if policy != h.policy && (careful || rng.range(1, 20) == 1) {
                 let city = h.city.clone();
                 let _ = w.order(ID, Order::Rule { city, policy });
+            }
+            for slot in 0..4 {
+                let cost = w.table().grow_cost(p(w), &h.city, slot);
+                if careful && cost.is_some_and(|c| p(w).cash > c * 5) {
+                    let city = h.city.clone();
+                    let _ = w.order(ID, Order::Grow { city, slot });
+                }
             }
             if h.chief.is_none()
                 && let Some(m) = p(w).crew.iter().find(|m| !m.hurt).cloned()
@@ -2582,6 +2624,9 @@ mod tests {
                 .or_insert((p(&w).empire.take, cities));
             if seed % STYLES == 2 || (seed % STYLES == 1 && rng.range(1, 6) == 1) {
                 t.wars += u32::from(rule(&mut w, &mut rng, seed % STYLES == 2));
+                let (n, ok) = visit(&mut w, seed % STYLES == 2);
+                *t.causes.entry("visits").or_default() += n;
+                *t.causes.entry("visits that went well").or_default() += ok;
             }
             // A quarter of the lives are reckless, a quarter random, a quarter play to win, and the
             // last only answer cards.

@@ -26,6 +26,7 @@ use crate::play;
 use crate::resbar::ResourceBar;
 use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar};
 use crate::sound::{self, SoundControl};
+use crate::street::{self, DiveBar, SpotScene};
 use crate::{
     JoinForm, Lives, Logo, PlayerView, WorldView, decide, empire_order, end_week, fast_forward,
     get_me, get_world, hustle, join_game, list_lives, meet_heir, move_on_rival, play_act,
@@ -475,8 +476,10 @@ pub fn GameScreen() -> impl IntoView {
                     })
             });
             let json = world_now.with_value(|w| {
-                w.as_ref()
-                    .and_then(|w| map3d::dive_json(w, &id, l, mine, heat, corners))
+                w.as_ref().and_then(|w| {
+                    let places = me.with_untracked(|m| street::places(w, m.as_ref(), &id, l));
+                    map3d::dive_json(w, &id, l, mine, heat, corners, places)
+                })
             });
             if let Some(json) = json {
                 hover.set(None);
@@ -532,6 +535,17 @@ pub fn GameScreen() -> impl IntoView {
         });
         if let Some(json) = json {
             fx::set_corners(&json);
+        }
+    });
+
+    // In any city, the gang's places follow too.
+    Effect::new(move |_| {
+        let Some(city) = dive.get() else { return };
+        let l = lang.get();
+        let json = world
+            .with(|w| me.with(|m| Some(street::places_json(w.as_ref()?, m.as_ref(), &city, l))));
+        if let Some(json) = json {
+            fx::set_places(&json);
         }
     });
 
@@ -1071,8 +1085,9 @@ pub fn GameScreen() -> impl IntoView {
             {move || (ready.get() && joined.get()).then(|| view! { <LifeCards me lang fill=fill_here year show_end show_lives busy on_move/> })}
             <Celebration queue=celebrations lang fill=fill_here/>
             <HoverCard hover world me lang/>
-            <DiveBar dive place world lang/>
+            <DiveBar dive place world me lang/>
             <PlaceScene place city=dive world me lang on_act on_spend/>
+            <SpotScene place city=dive world me lang inspect on_take on_order/>
             {move || joined.get().then(|| view! { <CornerSheet open=sheet me world lang fill=fill_here on_take on_spend/> })}
             {move || toast.get().map(|(_, text, tone, who)| {
                 let life = read_time(&text);
@@ -1116,46 +1131,6 @@ fn WorldCard(country: RwSignal<Option<(String, String)>>, lang: RwSignal<Lang>) 
                 </button>
                 <small class="world-credit">{map3d::ATLAS_CREDIT}</small>
             </aside>
-        })
-    }
-}
-
-#[component]
-fn DiveBar(
-    dive: RwSignal<Option<String>>,
-    place: RwSignal<Option<String>>,
-    world: Signal<Option<WorldView>>,
-    lang: RwSignal<Lang>,
-) -> impl IntoView {
-    move || {
-        let id = dive.get()?;
-        let w = world.get()?;
-        let c = w.city(&id)?.clone();
-        let p = w.power(&c.owner)?.clone();
-        let l = lang.get();
-        let has_rival = !map3d::rivals(&w, &id).is_empty();
-        let places = map3d::PLACES
-            .iter()
-            .filter(|p| **p != "rival" || has_rival)
-            .map(|p| {
-                let label = map3d::place_label(&w, &id, p, l);
-                view! {
-                    <button class=format!("place-{p}") on:click=move |_| place.set(Some(p.to_string()))>{label}</button>
-                }
-            })
-            .collect_view();
-        Some(view! {
-            <div class="divebar">
-                <button class="dive-back" on:click=move |_| fx::leave_city()>{t(l, Key::BackToMap)}</button>
-                <div class="dive-title">
-                    <Logo id=p.id.clone() size=40/>
-                    <div>
-                        <b>{c.name.clone()}</b>
-                        <span>{format!("{} · {}", l.pick(&p.name), p.boss)}</span>
-                    </div>
-                </div>
-                <nav class="dive-places">{places}</nav>
-            </div>
         })
     }
 }

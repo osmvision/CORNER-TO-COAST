@@ -120,6 +120,8 @@ pub fn PlaceInspector(
                 .get()
                 .and_then(|m| crate::empire::desk(l, &w, &m, &c.id, plan, lead, busy, on_order));
             let body = view! {
+                <button class="enter-city" on:click=enter>{t(l, Key::EnterCity).replace("{city}", &c.name)}</button>
+                {mine.then(|| view! { <p class="inspect-mine">{l.of("Your corner is here.", "Ton coin est ici.")}</p> })}
                 {desk}
                 <section>
                     <h3>{l.of("Why it matters", "Pourquoi ça compte")}</h3>
@@ -128,10 +130,6 @@ pub fn PlaceInspector(
                 <section>
                     <h3>{l.of("What is changing", "Ce qui bouge")}</h3>
                     <ul>{changing.into_iter().map(|s| view! { <li>{s}</li> }).collect_view()}</ul>
-                </section>
-                <section>
-                    {mine.then(|| view! { <p class="inspect-mine">{l.of("Your corner is here.", "Ton coin est ici.")}</p> })}
-                    <button class="enter-city" on:click=enter>{t(l, Key::EnterCity).replace("{city}", &c.name)}</button>
                 </section>
             }
             .into_any();

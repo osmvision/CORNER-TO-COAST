@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::player::{Player, Stage, tx};
+use crate::street::Trade;
 use crate::world::Text;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -108,7 +109,7 @@ impl Difficulty {
 
     /// Weeks a city just won needs before the next war.
     pub(crate) fn city_settles(self) -> u64 {
-        self.of(6, 10, 14)
+        self.of(10, 17, 24)
     }
 
     /// How much cash the operation can hide, in percent.
@@ -162,7 +163,8 @@ impl Player {
         // A boss keeps a war chest.
         let chest = if self.empire_open() { HIDE_CHEST } else { 0 };
         let cities: i64 = self.empire.holds.iter().map(|h| h.income * 2).sum();
-        (HIDE_BASE + known + cities + chest) * self.difficulty.hiding() / 100
+        let wash = self.trade(Trade::Wash) * HIDE_WASH;
+        (HIDE_BASE + known + cities + chest + wash) * self.difficulty.hiding() / 100
     }
 
     /// What walks off at the end of a week: a quarter of what the operation cannot hide.
@@ -180,6 +182,8 @@ const CUT_PER_CORNER: i64 = 5;
 const CUT_MOST: i64 = 65;
 const HIDE_BASE: i64 = 2500;
 const HIDE_CHEST: i64 = 6000;
+/// A laundry front taken in another city.
+const HIDE_WASH: i64 = 2500;
 const HIDE_CORNER: i64 = 750;
 const HIDE_FRONT: i64 = 1500;
 const HIDE_SAFEHOUSE: i64 = 4000;

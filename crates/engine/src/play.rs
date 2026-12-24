@@ -180,7 +180,7 @@ fn swap(text: &Text, name: &str) -> Text {
 impl Player {
     /// The luck of the next game: it stays the same until an action is spent, so closing a game
     /// and opening it again deals the same one.
-    fn deal(&self, luck: u64, tick: u64) -> (u32, Rng) {
+    pub(crate) fn deal(&self, luck: u64, tick: u64) -> (u32, Rng) {
         let mut rng = Rng::for_tick(
             luck ^ 0x504C_4159,
             tick.wrapping_mul(1_000).wrapping_add(self.actions),
