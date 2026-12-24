@@ -31,7 +31,7 @@ function rngOf(seed) {
 }
 
 export function create({ seed = 1, odds = 50, level = 'medium', first = false } = {}) {
-  const r = rngOf(seed), lv = LEVELS[level] || LEVELS.medium, e = clamp((Number(odds) || 0) / 100, 0.05, 0.95) + lv.ease;
+  const r = rngOf(seed), lv = LEVELS[level] || LEVELS.medium, o = clamp((Number(odds) || 0) / 100, 0.05, 0.95), e = o + Math.max(0, o - 0.5) * 0.35 + lv.ease;
   const kinds = [...Array(lv.talks).fill('talk'), ...Array(lv.car).fill('car')];
   for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
   const time = first ? 19 : 17, from = first ? 4.4 : 2.6, gap = (time - 2.2 - from) / kinds.length;
@@ -46,7 +46,7 @@ export function create({ seed = 1, odds = 50, level = 'medium', first = false } 
 
 /** What their eyes cover now, from and to, on the height of the voice (0..1). */
 export function zone(s) {
-  const h = s.half * (1 - 0.08 * Math.max(0, s.p)) * (s.help > 0 ? 1.7 : 1);
+  const h = s.half * (1 - 0.08 * Math.max(0, s.p)) * (s.help > 0 ? 1.4 : 1);
   return [s.c - h, s.c + h];
 }
 export const inside = (s) => { const [a, b] = zone(s); return s.v >= a && s.v <= b; };
@@ -57,7 +57,7 @@ export const hush = (s) => !!s.event && s.event.warn <= 0;
 export function word(s) {
   if (s.helped || s.over) return false;
   s.helped = true;
-  s.help = 2.8;
+  s.help = 1.8;
   return true;
 }
 
@@ -317,6 +317,7 @@ export function play(host, opts = {}) {
     // ── The picture ──
 
     const line = (width, col, ...pts) => { c.lineWidth = width; c.strokeStyle = col; c.beginPath(); for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.stroke(); };
+    const friend = () => helper && W / S > 330; // room enough to bring them along
     const spread = () => lerp(WIDE, NEAR, near) / 2;
 
     function draw() {
@@ -333,7 +334,7 @@ export function play(host, opts = {}) {
       const bob = still ? 0 : Math.sin(clock * 3.6) * 0.01;
       const out = done && s.outcome !== 'won' ? Math.min(60, (clock - ended) * 34) : 0, turned = done && s.outcome === 'lost';
       const scared = hush(s) && car;
-      if (helper && W / S > 330) figure(c, -X - 48, -3, 0.84, 1, stand(0, BODY.calm), { ...COAT, coat: '#4a4640', skin: '#c9a27c', hat: 'cap', hatFill: '#2b2926', look: 1 });
+      if (friend()) figure(c, -X - 48, -3, 0.84, 1, stand(0, BODY.calm), { ...COAT, coat: '#4a4640', skin: '#c9a27c', hat: 'cap', hatFill: '#2b2926', look: 1 });
       hands(X);
       figure(c, X + (still ? 0 : out), 0, 1, -1, them, { ...COAT, coat: gang, hat: 'fedora', hatFill: '#2b2926', look: scared || turned ? -1 : 1 }, 1 + bob);
       figure(c, -X - (still || turned ? 0 : out), 0, 1, 1, me, { ...COAT, coat: done && s.outcome === 'won' ? RED : '#b3261f', hat: 'cap', hatFill: INK, look: scared || (done && s.outcome === 'backed') ? -1 : 1 }, 1 - bob);
@@ -441,7 +442,7 @@ export function play(host, opts = {}) {
 
     // Scraps of talk over a head, always clear of the voice.
     function bubble(b, side, X) {
-      const wide = beside(), head = W / 2 + side * (X - (side > 0 ? them : me)[4]) * S;
+      const wide = beside(), head = W / 2 + side * (X - (side > 0 ? them : me)[4] + (b.gold && friend() ? 46 : 0)) * S;
       const max = wide ? Math.min(270, W / 2 - (COLUMN + 4) * S - 14) : Math.min(260, W * 0.68);
       c.font = `800 16px ${LABEL}`;
       const wrap = (room) => { const out = []; for (const word of b.text.split(' ')) { const t = out.length ? `${out.at(-1)} ${word}` : word; if (out.length && c.measureText(t).width <= room) out[out.length - 1] = t; else out.push(word); } return out; };
