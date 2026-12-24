@@ -5,7 +5,7 @@ use leptos::prelude::*;
 
 use crate::Door;
 use crate::cast;
-use crate::i18n::{self, Key, Lang, t};
+use crate::i18n::{Key, Lang, t};
 
 #[derive(Clone)]
 pub struct StageChoice {
@@ -290,78 +290,6 @@ pub fn Callout(
                 <p>{text}</p>
             </div>
         </div>
-    }
-}
-
-/// A number that counts to its new value and throws off the difference.
-#[component]
-pub fn Ticker(
-    value: Signal<i64>,
-    /// Set for cash: the amount is written the way this language writes money.
-    #[prop(optional)]
-    money: Option<RwSignal<Lang>>,
-) -> impl IntoView {
-    let shown = RwSignal::new(value.get_untracked());
-    let delta = RwSignal::new(None::<(u32, i64)>);
-    let runs = StoredValue::new(0u32);
-    let timer = StoredValue::new(None::<IntervalHandle>);
-    let step = StoredValue::new(0u32);
-    Effect::new(move |prev: Option<i64>| {
-        let to = value.get();
-        if let Some(from) = prev
-            && from != to
-        {
-            let n = runs.get_value() + 1;
-            runs.set_value(n);
-            delta.set(Some((n, to - from)));
-            if let Some(h) = timer.get_value() {
-                h.clear();
-            }
-            let start = shown.get_untracked();
-            step.set_value(0);
-            let h = set_interval_with_handle(
-                move || {
-                    let k = step.get_value() + 1;
-                    step.set_value(k);
-                    let e = 1.0 - (1.0 - f64::from(k) / 20.0).powi(3);
-                    shown.set(start + ((to - start) as f64 * e).round() as i64);
-                    if k >= 20
-                        && let Some(h) = timer.get_value()
-                    {
-                        h.clear();
-                    }
-                },
-                Duration::from_millis(30),
-            )
-            .ok();
-            timer.set_value(h);
-        }
-        to
-    });
-    on_cleanup(move || {
-        if let Some(Some(h)) = timer.try_get_value() {
-            h.clear();
-        }
-    });
-    let fmt = move |v: i64| money.map_or_else(|| v.to_string(), |lang| i18n::money(lang.get(), v));
-    view! {
-        <span class="ticker">
-            {move || {
-                let d = delta.get();
-                let class = match d {
-                    Some((_, d)) if d > 0 => "num up",
-                    Some(_) => "num down",
-                    None => "num",
-                };
-                view! {
-                    <span class=class>{move || fmt(shown.get())}</span>
-                    {d.map(|(_, d)| {
-                        let sign = if d > 0 { "+" } else { "\u{2212}" };
-                        view! { <i class="delta" class:neg={d < 0}>{format!("{sign}{}", fmt(d.abs()))}</i> }
-                    })}
-                }
-            }}
-        </span>
     }
 }
 

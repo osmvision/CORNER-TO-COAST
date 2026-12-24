@@ -11,7 +11,7 @@
             bonus: (en: "Bosses who'd rather pay you: every corner pays 10% more each week.", fr: "Des patrons qui préfèrent te payer : chaque coin rapporte 10 % de plus par semaine.")),
         (perk: HustleMax,
             name: (en: "The Last Night", fr: "La Dernière Nuit"),
-            bonus: (en: "You know who was at table 9: +1 maximum hustle.", fr: "Tu sais qui était à la table 9 : +1 d'énergie maximum.")),
+            bonus: (en: "You know who was at table 9: +1 maximum energy.", fr: "Tu sais qui était à la table 9 : +1 d'énergie maximum.")),
     ],
     pages: [
         (number: 1, set: 0,

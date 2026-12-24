@@ -25,7 +25,7 @@ use crate::paper::Paper;
 use crate::place::PlaceScene;
 use crate::play;
 use crate::resbar::ResourceBar;
-use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar};
+use crate::rise::{Celebration, JobsPanel, RecapCard};
 use crate::runs::{self, Desk, RunLine, RunOrder, Runs};
 use crate::sound::{self, SoundControl};
 use crate::street::{self, DiveBar, SpotScene};
@@ -1506,8 +1506,7 @@ fn FilePanel(
     let get = move |f: fn(&PlayerView) -> i64| {
         Signal::derive(move || me.with(|m| m.as_ref().map_or(0, f)))
     };
-    // Cash, pressure, corners and energy live in the resource strip at the top.
-    let respect = get(|v| v.player.respect.into());
+    // Cash, respect, rank, pressure, corners and energy live in the strip at the top.
     let standing = get(|v| v.player.standing.into());
     let name = move || {
         me.with(|m| {
@@ -1563,10 +1562,8 @@ fn FilePanel(
             </header>
             <LifePanel me lang fill/>
             <dl class="esteem">
-                <dt>{tx(Key::Respect)}</dt><dd>{respect}</dd>
                 <dt>{tx(Key::Standing)}</dt><dd>{standing}</dd>
             </dl>
-            <RepBar me lang/>
             {move || {
                 let l = lang.get();
                 let (text, city, corner, target) = me.with(|m| {
@@ -1711,7 +1708,8 @@ fn ActionBar(
                         } else {
                             i18n::act_effect(lang.get(), act)
                         }}</em>
-                        <span class="cost">{(0..cost).map(|_| view! { <i></i> }).collect_view()}</span>
+                        // The same tiles as the energy at the top; the ones you are missing are hollow.
+                        <span class="cost">{(0..cost).map(|c| view! { <i class:short=move || { c >= hustle() }></i> }).collect_view()}</span>
                     </button>
                 }
             }).collect_view()}
