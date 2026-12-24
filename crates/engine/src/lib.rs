@@ -21,6 +21,7 @@ mod player;
 mod progress;
 mod rng;
 mod runs;
+mod stakeout;
 mod street;
 mod turf;
 mod week;
@@ -73,6 +74,7 @@ pub use progress::{
 pub use runs::{
     Good, Haul, Landing, Rumour, RunPlan, RunQuote, Runs, SHARE, Stop, Trouble, good, goods,
 };
+pub use stakeout::parse_watch;
 pub use street::{
     BOSS_ROOM, Door, HIT_COST, Racket, StreetOdds, Trade, boss_room, parse_spot, spot_name, spots,
     trade_of,

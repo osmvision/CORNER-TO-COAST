@@ -8,9 +8,9 @@
 // Next to this file in the build: the same sound engine the page uses, silent while sound is off.
 import { cue } from './sound.js';
 
-const FILES = { dice: 'dice', corner: 'corner', collect: 'collect', recruit: 'recruit', hide: 'hide', heist: 'heist' };
+const FILES = { dice: 'dice', corner: 'corner', collect: 'collect', recruit: 'recruit', hide: 'hide', heist: 'heist', watch: 'watch', haggle: 'haggle', talk: 'talk' };
 /** What giving up means. The dice, the recruits and the robbery say it themselves when they are stopped. */
-const FOLD = { corner: { outcome: 'backed' }, collect: { bags: 0 }, hide: { seen: 3 } };
+const FOLD = { corner: { outcome: 'backed' }, collect: { bags: 0 }, hide: { seen: 3 }, watch: { found: 0 }, haggle: { outcome: 'backed' }, talk: { outcome: 'backed' } };
 const LOAD = 9000; // milliseconds before a script that does not come is given up on
 const T = {
   en: { auto: 'Auto', autoHint: 'Auto: skip the game this time', close: 'Close', leave: 'Give up?', leaveHint: 'Give up: the energy is spent and you win nothing' },

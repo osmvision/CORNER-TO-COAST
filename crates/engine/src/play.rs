@@ -55,6 +55,27 @@ pub enum Game {
         odds: u8,
         crew: Vec<Mate>,
     },
+    /// Buying a corner: the page says what was paid.
+    Haggle {
+        corner: String,
+        held: Holder,
+        odds: u8,
+        /// The asking price, and what the player has to pay it with.
+        price: i64,
+        cash: i64,
+    },
+    /// Winning a corner with words.
+    Talk {
+        corner: String,
+        held: Holder,
+        odds: u8,
+        crew: Vec<Mate>,
+    },
+    /// Asking around before going for a corner.
+    Watch {
+        corner: String,
+        held: Holder,
+    },
     Collect {
         corners: u32,
         heat: u8,
@@ -95,6 +116,42 @@ impl Mate {
             trait_: m.trait_,
             level: m.level() as u8,
             face: m.face.clone(),
+        }
+    }
+}
+
+impl Game {
+    /// The game a way of taking a place is played with.
+    pub(crate) fn taking(
+        approach: Approach,
+        corner: String,
+        held: Holder,
+        odds: &crate::Odds,
+        cash: i64,
+        crew: Vec<Mate>,
+    ) -> Game {
+        let (chance, price) = (odds.chance, odds.cash);
+        match approach {
+            Approach::Force => Game::Corner {
+                corner,
+                approach,
+                held,
+                odds: chance,
+                crew,
+            },
+            Approach::Pay => Game::Haggle {
+                corner,
+                held,
+                odds: chance,
+                price,
+                cash,
+            },
+            Approach::Talk => Game::Talk {
+                corner,
+                held,
+                odds: chance,
+                crew,
+            },
         }
     }
 }
@@ -143,6 +200,21 @@ pub struct Played {
     pub seen: u8,
     /// A robbery: what is in the bag, in percent of an average one.
     pub bag: u8,
+    /// A deal: what was paid, in percent of the asking price. 0 means the asking price.
+    pub paid: u8,
+    /// A stakeout: what was noticed, 0 to 3.
+    pub found: u8,
+}
+
+impl Played {
+    /// What a deal really cost, for a player who has `cash`.
+    pub(crate) fn price(&self, asked: i64, cash: i64) -> i64 {
+        let percent = match self.paid {
+            0 => 100,
+            p => p.clamp(50, 200),
+        };
+        (asked * i64::from(percent) / 100).min(cash)
+    }
 }
 
 /// One kind of person who wants in, from data/recruits.ron.
@@ -331,22 +403,15 @@ impl Player {
             },
             Act::TakeCorner => {
                 corner(target).ok_or(GameError::NoSuchCorner)?;
-                if approach == Approach::Pay {
-                    return Ok(None);
-                }
                 let odds = self.odds(target, approach);
                 match odds.blocker {
                     Some(Blocker::NoHustle) => return Err(GameError::NoHustle),
                     Some(_) => return Err(GameError::CannotTake),
                     None => {}
                 }
-                Game::Corner {
-                    corner: target.to_owned(),
-                    approach,
-                    held: self.holder(target),
-                    odds: odds.chance,
-                    crew: self.crew.iter().filter(|m| m.up()).map(Mate::of).collect(),
-                }
+                let crew = self.crew.iter().filter(|m| m.up()).map(Mate::of).collect();
+                let held = self.holder(target);
+                Game::taking(approach, target.to_owned(), held, &odds, self.cash, crew)
             }
         };
         Ok(Some(Opening {
@@ -375,8 +440,7 @@ impl Player {
             return Err(GameError::StaleGame);
         }
         if act == Act::TakeCorner {
-            let fight = (played.outcome, played.edge.min(3));
-            return self.take_played(tick, rng, target, approach, fight);
+            return self.take_played(tick, rng, target, approach, played);
         }
         let (text, tone) = match act {
             Act::Dice => self.play_dice(tick, played),
@@ -687,11 +751,6 @@ mod tests {
             "no corner to collect from"
         );
         let c = &corners()[0].id;
-        assert_eq!(
-            w.play_open(ME, Act::TakeCorner, c, Approach::Pay),
-            Ok(None),
-            "paying is not a standoff"
-        );
         w.player_mut(ME).unwrap().cash = 0;
         assert_eq!(w.play_open(ME, Act::Recruit, "", Approach::Force), Ok(None));
         w.player_mut(ME).unwrap().hustle = 0;

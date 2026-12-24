@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 use crate::identity::Temperament;
-use crate::play::Outcome;
+use crate::play::{Outcome, Played};
 use crate::player::{Entry, GameError, Player, Tone, Trait, tx};
 use crate::rng::Rng;
 use crate::world::Text;
@@ -86,6 +86,9 @@ pub struct Spot {
     /// The player paid to ask around: the next attempt here is easier.
     #[serde(default)]
     pub scouted: bool,
+    /// How much easier, when the player went to look in person. 0: `SCOUT_BONUS`.
+    #[serde(default)]
+    pub tip: u8,
 }
 
 /// What the player can build on a corner they hold.
@@ -169,6 +172,7 @@ impl Player {
                         since: 0,
                         upgrade: None,
                         scouted: false,
+                        tip: 0,
                     })
                 })
                 .collect();
@@ -256,12 +260,7 @@ impl Player {
                 (c.clamp(5, 85), 0, 1)
             }
         };
-        let chance = if self.spot(id).is_some_and(|s| s.scouted) {
-            chance + SCOUT_BONUS
-        } else {
-            chance
-        }
-        .min(95);
+        let chance = (chance + self.spot(id).map_or(0, Spot::bonus)).min(95);
         let chance = (chance + self.difficulty.odds()).clamp(5, 95);
         let blocker = if self.holder(id) == Holder::You {
             Some(Blocker::Yours)
@@ -297,14 +296,14 @@ impl Player {
         self.take_as(tick, rng, id, approach, None)
     }
 
-    /// The same attempt after a standoff the player played: its outcome replaces the roll.
+    /// The same attempt after the player played it: what happened replaces the roll.
     pub(crate) fn take_played(
         &mut self,
         tick: u64,
         rng: &mut Rng,
         id: &str,
         approach: Approach,
-        fight: (Outcome, u8),
+        fight: &Played,
     ) -> Result<Entry, GameError> {
         self.take_as(tick, rng, id, approach, Some(fight))
     }
@@ -315,7 +314,7 @@ impl Player {
         rng: &mut Rng,
         id: &str,
         approach: Approach,
-        fight: Option<(Outcome, u8)>,
+        fight: Option<&Played>,
     ) -> Result<Entry, GameError> {
         self.ensure_hood();
         let c = corner(id).ok_or(GameError::NoSuchCorner)?;
@@ -331,16 +330,17 @@ impl Player {
         let held = self.holder(id);
         let back = self.was_yours(id);
         let won = match fight {
-            Some((outcome, _)) => outcome == Outcome::Won,
+            Some(g) => g.outcome == Outcome::Won,
             None => rng.range(1, 100) <= odds.chance as i64,
         };
-        let edge = fight.map_or(0, |(_, edge)| edge);
+        let edge = fight.map_or(0, |g| g.edge.min(3));
         if let Some(s) = self.hood.iter_mut().find(|s| s.id == id) {
             s.scouted = false;
+            s.tip = 0;
         }
         let (en, fr) = (&c.name.en, &c.name.fr);
         let (mut text, tone) = if won {
-            self.cash -= odds.cash;
+            self.cash -= fight.map_or(odds.cash, |g| g.price(odds.cash, self.cash));
             let s = self
                 .hood
                 .iter_mut()
@@ -422,7 +422,7 @@ impl Player {
                     .push_str(&format!(" Attends-toi à une réponse de {who}."));
             }
             (text, Tone::Good)
-        } else if matches!(fight, Some((Outcome::Backed, _))) {
+        } else if fight.is_some_and(|g| g.outcome == Outcome::Backed) {
             self.apply(tick, &[crate::player::PEffect::Respect(-1)]);
             (
                 tx(
@@ -501,8 +501,8 @@ impl Player {
                 }
             }
         };
-        let how = match fight {
-            Some((Outcome::Backed, _)) => crate::nemesis::Standoff::Backed,
+        let how = match fight.map(|g| g.outcome) {
+            Some(Outcome::Backed) => crate::nemesis::Standoff::Backed,
             _ if won => crate::nemesis::Standoff::Won,
             _ => crate::nemesis::Standoff::Lost,
         };
@@ -808,7 +808,11 @@ mod tests {
                 &mut Rng::for_tick(1, 1),
                 &id.id,
                 Approach::Talk,
-                (Outcome::Won, 1),
+                &Played {
+                    outcome: Outcome::Won,
+                    edge: 1,
+                    ..Played::default()
+                },
             );
             assert!(r.is_ok(), "{r:?} with {} corners", p.owned());
             waits.push(p.settling);

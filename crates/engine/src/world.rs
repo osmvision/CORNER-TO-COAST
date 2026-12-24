@@ -386,6 +386,9 @@ impl World {
         if let Some(card) = crate::law::parse_case(corner) {
             return self.break_in_open(id, card);
         }
+        if let Some(target) = crate::stakeout::parse_watch(corner) {
+            return self.watch_open(id, target);
+        }
         let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
         p.play_open(self.seed ^ fnv(id), self.tick, act, corner, approach)
     }
@@ -406,6 +409,9 @@ impl World {
         }
         if let Some(card) = crate::law::parse_case(corner) {
             return self.break_in(id, card, played);
+        }
+        if let Some(target) = crate::stakeout::parse_watch(corner) {
+            return self.watch(id, target, played);
         }
         let (luck, tick) = (self.seed ^ fnv(id), self.tick);
         let p = self.player_mut(id)?;

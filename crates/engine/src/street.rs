@@ -489,7 +489,7 @@ impl Table<'_> {
 }
 
 impl World {
-    /// Deals the standoff at a place, like the one at a corner. `None` when money does the talking.
+    /// Deals the game of a place, like the one at a corner.
     pub(crate) fn street_open(
         &self,
         id: &str,
@@ -504,9 +504,6 @@ impl World {
         if odds.block.is_some() {
             return Err(GameError::CannotTake);
         }
-        if approach == Approach::Pay {
-            return Ok(None);
-        }
         let (seed, _) = p.deal(self.seed ^ fnv(id), self.tick);
         let crew = team.into_iter().map(Mate::of).collect();
         let racket = parse_spot(spot).and_then(|(c, slot)| spots(c).get(slot as usize));
@@ -519,13 +516,15 @@ impl World {
                 take: heist::average(odds.loot),
                 crew,
             }),
-            _ => Game::Corner {
-                corner: spot.into(),
-                approach,
-                held: Holder::Owner,
-                odds: odds.chance,
-                crew,
-            },
+            _ => {
+                let odds = crate::Odds {
+                    chance: odds.chance,
+                    cash: odds.cash,
+                    heat: 0,
+                    blocker: None,
+                };
+                Game::taking(approach, spot.into(), Holder::Owner, &odds, p.cash, crew)
+            }
         };
         Ok(Some(Opening {
             cost: HIT_COST,
@@ -621,7 +620,7 @@ impl World {
             });
             p.rob(tick, &mut rng, spot, haul, &odds, (&name, &who));
         } else {
-            p.cash -= odds.cash;
+            p.cash -= played.map_or(odds.cash, |g| g.price(odds.cash, p.cash));
             p.take_spot(tick, slot, approach, edge, &name);
         }
         p.mark_seen(tick);

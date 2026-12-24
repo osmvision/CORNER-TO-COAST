@@ -707,13 +707,13 @@ pub fn GameScreen() -> impl IntoView {
     // Plays the action's game. `true` when that settled it, `false` when Auto has to do it: the
     // player asked for it, there is nothing to play, or the game could not be shown.
     let play_game = move |id: String, act: Act, corner: Option<(String, engine::Approach)>| async move {
-        if auto.get_untracked() || matches!(corner, Some((_, engine::Approach::Pay))) {
+        if auto.get_untracked() {
             return false;
         }
-        play::warm(act);
         let (place, how) = corner
             .clone()
             .unwrap_or((String::new(), engine::Approach::Force));
+        play::warm(act, &place, how);
         let (name, how_name) = (format!("{act:?}"), format!("{how:?}"));
         let who = team.sent();
         let dealt = play_open(
@@ -755,9 +755,11 @@ pub fn GameScreen() -> impl IntoView {
         busy.set(false);
         match answer {
             Ok(v) => {
-                // After a break-in the Ledger's line says it all.
+                // After a break-in or a stakeout the Ledger's line says it all.
+                let quiet =
+                    engine::parse_case(&place).is_some() || engine::parse_watch(&place).is_some();
                 me.with_untracked(|m| {
-                    if let Some(m) = m.as_ref().filter(|_| engine::parse_case(&place).is_none()) {
+                    if let Some(m) = m.as_ref().filter(|_| !quiet) {
                         let corner = corner.as_ref().map(|(id, how)| (id.as_str(), *how));
                         act::result(act, corner, &m.player, &v.player, lang_now);
                     }
@@ -836,6 +838,13 @@ pub fn GameScreen() -> impl IntoView {
             _ => "you",
         });
         spawn_local(async move {
+            // Asking around is played: the player goes and looks.
+            let watch = (format!("watch#{corner}"), engine::Approach::Force);
+            if what == engine::Spend::Scout
+                && play_game(id.clone(), Act::TakeCorner, Some(watch)).await
+            {
+                return;
+            }
             let answer = spend_money(id, format!("{what:?}"), corner).await;
             busy.set(false);
             match answer {

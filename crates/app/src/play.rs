@@ -1,7 +1,7 @@
 //! Playing the energy actions: the server deals a short game, js/play.js shows it, and what
 //! happened goes back to the engine. "Auto" skips the game, once or always.
 
-use engine::{Act, Game, Holder, Opening, Player};
+use engine::{Act, Approach, Game, Holder, Opening, Player};
 use leptos::prelude::*;
 use serde_json::{Value, json};
 
@@ -49,12 +49,17 @@ impl End {
 }
 
 /// Fetches the game's script while the server deals.
-pub fn warm(act: Act) {
+pub fn warm(act: Act, place: &str, how: Approach) {
     let game = match act {
         Act::Dice => "dice",
         Act::Collect => "collect",
         Act::Recruit => "recruit",
-        Act::TakeCorner => "corner",
+        Act::TakeCorner if engine::parse_watch(place).is_some() => "watch",
+        Act::TakeCorner => match how {
+            Approach::Force => "corner",
+            Approach::Pay => "haggle",
+            Approach::Talk => "talk",
+        },
         Act::LayLow => "hide",
     };
     #[cfg(feature = "hydrate")]
@@ -123,36 +128,64 @@ pub fn options(
             corner, held, odds, ..
         } => {
             v["odds"] = json!(odds.saturating_sub(STANDOFF_EDGE).max(5));
-            // A corner of the neighbourhood, or a gang's place in some city.
-            let city = engine::parse_spot(corner).map_or(&*p.city, |(city, _)| city);
-            let gang = w.and_then(|w| w.gang(city));
-            let name = engine::corner(corner)
-                .map(|c| c.name.clone())
-                .or_else(|| engine::spot_name(corner, gang))
-                .map(|name| lang.pick(&name).to_string());
-            v["name"] = json!(name.unwrap_or_default());
-            v["holder"] = w.map_or(Value::Null, |w| {
-                let gang = match held {
-                    Holder::Owner => gang,
-                    Holder::Rival => map3d::rivals(w, &p.city).first().copied(),
-                    Holder::Open | Holder::You => None,
-                };
-                gang.map_or(
-                    Value::Null,
-                    |g| json!({ "name": lang.pick(&g.name), "logo": g.id, "color": g.ink }),
-                )
-            });
-            for mate in v["crew"].as_array_mut().into_iter().flatten() {
-                let own = mate["face"].as_str().filter(|f| !f.is_empty());
-                let face = own.map(|f| format!("/cast/{f}.webp")).or_else(|| {
-                    let known = mate["name"].as_str().and_then(cast::crew);
-                    known.and_then(|m| m.src())
-                });
-                mate["face"] = json!(face);
-            }
+            at_place(&mut v, corner, *held, p, w, lang);
+        }
+        Game::Haggle { corner, held, .. } => {
+            v["title"] = json!(lang.of("Make a deal", "Marchander"));
+            at_place(&mut v, corner, *held, p, w, lang);
+        }
+        Game::Talk { corner, held, .. } => {
+            v["title"] = json!(lang.of("Talk them round", "Convaincre"));
+            at_place(&mut v, corner, *held, p, w, lang);
+        }
+        Game::Watch { corner, held } => {
+            v["title"] = json!(lang.of("The stakeout", "La planque"));
+            at_place(&mut v, corner, *held, p, w, lang);
         }
     }
     v.to_string()
+}
+
+/// Where a corner's game is played, and who is there: the place, its gang, its keeper, the crew.
+fn at_place(
+    v: &mut Value,
+    corner: &str,
+    held: Holder,
+    p: &Player,
+    w: Option<&WorldView>,
+    lang: Lang,
+) {
+    // A corner of the neighbourhood, or a gang's place in some city.
+    let city = engine::parse_spot(corner).map_or(&*p.city, |(city, _)| city);
+    let gang = w.and_then(|w| w.gang(city));
+    let name = engine::corner(corner)
+        .map(|c| c.name.clone())
+        .or_else(|| engine::spot_name(corner, gang))
+        .map(|name| lang.pick(&name).to_string());
+    v["name"] = json!(name.unwrap_or_default());
+    v["who"] = match corner {
+        "kim" => json!({ "name": lang.of("Mr. Kim", "M. Kim"), "face": "/cast/kim.webp" }),
+        _ => json!({ "name": null, "face": null }),
+    };
+    v["holder"] = w.map_or(Value::Null, |w| {
+        let gang = match held {
+            Holder::Owner => gang,
+            Holder::Rival => map3d::rivals(w, &p.city).first().copied(),
+            Holder::Open | Holder::You => None,
+        };
+        gang.map_or(
+            Value::Null,
+            |g| json!({ "name": lang.pick(&g.name), "logo": g.id, "color": g.ink }),
+        )
+    });
+    for mate in v["crew"].as_array_mut().into_iter().flatten() {
+        let own = mate["face"].as_str().filter(|f| !f.is_empty());
+        let face = own.map(|f| format!("/cast/{f}.webp")).or_else(|| {
+            let known = mate["name"].as_str().and_then(cast::crew);
+            known.and_then(|m| m.src())
+        });
+        mate["face"] = json!(face);
+    }
 }
 
 fn fill_all(v: &mut Value, fill: &impl Fn(&str) -> String) {
