@@ -1,0 +1,13 @@
+<svg viewBox="0 0 200 160" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<path class="cut" d="M100 151V46H180V151ZM116 40V16H164V40ZM8 142V104H34L48 84H104L120 104H132V142Z"/>
+<g fill="none" stroke="#121110" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#5b7a72" d="M106 150V52H176V150Z"/><path stroke-width="4" stroke-opacity=".32" stroke-dasharray="0 7" d="M170 60V146"/><path fill="#33463f" d="M98 44H184L178 56H104Z"/>
+<path stroke-width="4" d="M126 44V34M156 44V34"/><rect x="112" y="12" width="58" height="25" fill="#f3b81e"/><text x="141" y="32" class="ink" textLength="46" lengthAdjust="spacingAndGlyphs">TAXI</text>
+<path class="lit" d="M114 64H142V92H114Z"/><path stroke-width="2.400" d="M128 64V92M114 78H142"/><path fill="#2b3b35" d="M148 150V66H170V150Z"/><path class="lit" d="M152 71H166V92H152Z"/>
+<path fill="#f3b81e" d="M8 138V114q0-6 7-7l20-3 13-18q3-4 8-4H98q5 0 8 4l14 18 8 2q6 2 6 8V138Z"/>
+<path class="lit" d="M42 104L53 90H72V104ZM78 104V90H98L109 104Z"/>
+<path fill="#f6f1e3" d="M64 82V74H90V82Z"/><path stroke-width="2.600" d="M71 78H83"/>
+<path fill="#f6f1e3" stroke-width="2" d="M9 114H133V124H9Z"/><path stroke-width="5" stroke-linecap="butt" stroke-dasharray="5 5" d="M10 116.500H132"/><path stroke-width="5" stroke-linecap="butt" stroke-dasharray="5 5" stroke-dashoffset="5" d="M10 121.500H132"/>
+<path stroke-width="2.400" d="M75 104V136M42 106V136M108 106V136M66 109H72M99 109H105"/><path fill="#ffe7a3" d="M10 126H19V133H10Z"/><path fill="#c8201a" d="M125 126H133V133H125Z"/><path fill="#b8b2a4" d="M5 135H137V142H5Z"/>
+<g fill="#121110"><circle cx="35" cy="140" r="12"/><circle cx="106" cy="140" r="12"/></g><g fill="#b8b2a4" stroke-width="2"><circle cx="35" cy="140" r="5"/><circle cx="106" cy="140" r="5"/></g>
+</g></svg>

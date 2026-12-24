@@ -1,0 +1,6 @@
+<svg viewBox="0 0 80 72" aria-hidden="true">
+<path class="cut" d="M14 20q0-10 12-9 6-5 13-2 7-3 13 2 13-1 13 10V42L58 54V68H24V54L14 44Z"/>
+<g fill="none" stroke="#121110" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#d79a6c" d="M15 40V24H64V40q0 8-7 13V62H25V53Q15 48 15 40Z"/><path fill="#e8b184" d="M14 34V20q0-6 6-6t6 6V34q0 5-6 5t-6-5ZM26 33V16q0-6 6.500-6t6.500 6V33q0 5-6.500 5T26 33ZM39 33V16q0-6 6.500-6t6.500 6V33q0 5-6.500 5T39 33ZM52 34V20q0-6 6-6t6 6V34q0 5-6 5t-6-5Z"/>
+<path fill="#e8b184" d="M16 44q-1-7 7-8L44 35q7 0 7 6t-7 6L34 48q-3 4-8 4-9 0-10-8Z"/><path stroke-width="2.200" d="M20 20q-2 0-2 3M32.500 16q-2 0-2 3M45.500 16q-2 0-2 3M58 20q-2 0-2 3"/><path fill="#c8201a" d="M22 57H60V68H22Z"/><path stroke-width="2.200" d="M30 58V67M41 58V67M52 58V67"/>
+</g></svg>

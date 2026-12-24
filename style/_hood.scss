@@ -1,0 +1,775 @@
+// The neighbourhood: three drawn streets, nine places, and the place you walk up to. The drawings
+// are crates/app/src/hood/*.svg; everything here is sized so that nothing has to scroll.
+
+$skyline: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='120'%3E%3Cpath fill='%23262b38' d='M0 120V62h22V44h30v26h16V30h8V18h6v12h20v44h18V52h34v20h14V38l14-12 14 12v36h22V56h28v18h12V24h30v40h18V48h26v24h14V60h14v60z'/%3E%3Cpath stroke='%23ffe0a0' stroke-opacity='.35' stroke-width='4' stroke-dasharray='4 9' d='M30 54v50M84 40v60M176 46v60M282 34v70M40 60v40M294 40v60'/%3E%3C/svg%3E";
+$rails: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='14'%3E%3Cpath fill='%235d4a35' d='M6 0h7v14H6z'/%3E%3Cpath fill='%23b8b2a4' d='M0 2h22v3H0zM0 9h22v3H0z'/%3E%3C/svg%3E";
+$laundry: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='40'%3E%3Cpath fill='none' stroke='%23b8b2a4' stroke-width='1.500' d='M0 4q85 12 170 0'/%3E%3Cg stroke='%23121110' stroke-width='1.800' stroke-linejoin='round'%3E%3Cpath fill='%23f6f1e3' d='M34 7l-8 5 3 6 4-2v14h16V16l4 2 3-6-8-5z'/%3E%3Cpath fill='%23c8201a' d='M78 9h18l2 24h-7l-4-14-4 14h-7z'/%3E%3Cpath fill='%237fb2c8' d='M120 8h20v20h-20z'/%3E%3C/g%3E%3C/svg%3E";
+
+.hood-scrim {
+  display: block;
+  background: rgba(18, 17, 16, 0.62);
+}
+
+.hood {
+  position: fixed;
+  z-index: 23;
+  inset: auto 0 0;
+  // A strip of the map stays in sight above it: a tap there closes the street.
+  height: calc(100dvh - 44px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  background: #171a22;
+  color: var(--paper);
+  border-top: 3px solid var(--ink);
+  box-shadow: 0 -10px 30px rgba(18, 17, 16, 0.5);
+  padding-bottom: var(--safe-bottom);
+  --holder: #a9b4c6;
+
+  &.arrive {
+    animation: sheet-up 260ms var(--ease-out) both;
+  }
+
+  > header {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 4px 4px 4px 14px;
+    background: var(--paper);
+    color: var(--ink);
+    border-bottom: 3px solid var(--ink);
+
+    > div {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 12px;
+    }
+
+    h2 {
+      margin: 0;
+      font: 900 1.25rem/1.05 var(--display);
+      text-wrap: balance;
+    }
+
+    p {
+      margin: 0;
+      font: 700 0.875rem/1.2 var(--label);
+      color: var(--ink-2);
+    }
+  }
+
+  // None of its buttons is a paper card: they keep their look under a mouse and under a thumb.
+  button {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    box-shadow: none;
+    letter-spacing: 0;
+    text-transform: none;
+    touch-action: manipulation;
+
+    &:hover:not(:disabled),
+    &:active:not(:disabled) {
+      background: none;
+      color: inherit;
+    }
+
+    &:focus-visible {
+      outline: 3px solid #ffd98a;
+      outline-offset: -3px;
+      box-shadow: none !important;
+    }
+  }
+
+  .hood-back,
+  .hood-close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 44px;
+    padding: 0;
+    font: 400 1.75rem/1 var(--label);
+
+    &:hover:not(:disabled) {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    &:focus-visible {
+      outline-color: var(--red);
+    }
+  }
+
+  .hood-back {
+    margin-left: -10px;
+
+    svg {
+      width: 26px;
+      height: 26px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 3.4;
+    }
+  }
+}
+
+// What is said while the sheet is open is said at the top, clear of what there is to pick up.
+.game:has(> .hood) > .callout {
+  bottom: auto;
+  top: 106px;
+}
+
+// The move plays out up there first.
+.game:has(> .hood):has(.act) > .callout {
+  visibility: hidden;
+}
+
+/* ── The drawings ───────────────────────────────────────── */
+
+.hood svg {
+  .cut {
+    fill: var(--paper);
+    stroke: var(--paper);
+    stroke-width: 9;
+    stroke-linejoin: round;
+  }
+
+  // Every lamp and window behind a place has the colour of whoever holds it.
+  .lit {
+    fill: var(--holder);
+  }
+
+  text {
+    fill: var(--paper);
+    stroke: none;
+    text-anchor: middle;
+    font: 900 24px var(--label);
+
+    &.ink {
+      fill: var(--ink);
+    }
+  }
+}
+
+.hood-drawing {
+  position: absolute;
+  inset: 0;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+}
+
+.hood-flag {
+  display: block;
+
+  b {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    height: 30px;
+    padding: 0 3px;
+    background: var(--holder);
+    border: 2px solid var(--ink);
+    outline: 2px solid var(--paper);
+    font: 900 0.8125rem/1 var(--label);
+    color: var(--ink);
+  }
+
+  &.open b {
+    height: 24px;
+    padding: 0 6px;
+    background: var(--paper);
+    border-style: dashed;
+  }
+
+  img {
+    display: block;
+  }
+}
+
+.hood-price {
+  margin: 0;
+  padding: 3px 7px;
+  background: #ffd98a;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  font: 900 0.875rem/1.1 var(--label);
+  font-style: normal;
+  white-space: nowrap;
+}
+
+/* ── The streets ────────────────────────────────────────── */
+
+.hood-streets {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  min-height: 0;
+
+  .walk > & {
+    animation: hood-back 260ms var(--ease-out);
+    transform-origin: var(--x) var(--y);
+  }
+}
+
+.hood-row {
+  position: relative;
+  min-height: 0;
+  // Sky, then the pavement and the road the names are written on.
+  --road: 46px;
+  --shift: 0px;
+  background:
+    linear-gradient(transparent calc(100% - var(--road)), #6d6a63 0 calc(100% - var(--road) + 5px), #34343a 0),
+    url($skyline) var(--shift) calc(100% - var(--road) + 2px) / auto 74% repeat-x,
+    radial-gradient(rgba(246, 241, 227, 0.09) 1.2px, transparent 1.6px) 0 0 / 8px 8px,
+    linear-gradient(#12151d, #39435a);
+  border-bottom: 3px solid var(--ink);
+
+  &:nth-child(2) {
+    --shift: 120px;
+  }
+
+  &:nth-child(3) {
+    --shift: 240px;
+  }
+
+  // The street's own plate, screwed to the wall.
+  h3 {
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    top: 0;
+    margin: 0;
+    padding: 4px 10px 4px 8px;
+    background: #1d5c3c;
+    border: solid var(--paper);
+    border-width: 0 2px 2px 0;
+    font: 800 0.8125rem/1.1 var(--label);
+    color: var(--paper);
+  }
+
+  // What each street has that the others do not.
+  &::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+  }
+
+  &.laundry::before {
+    inset: 2px 0 auto 38%;
+    height: 40px;
+    background: url($laundry) 0 0 repeat-x;
+    opacity: 0.75;
+  }
+
+  &.yards::before {
+    inset: auto 0 0;
+    height: 14px;
+    background: url($rails) 0 0 repeat-x;
+    opacity: 0.7;
+  }
+
+  &.avenue::before {
+    inset: auto 0 5px;
+    height: 3px;
+    background: repeating-linear-gradient(90deg, #e3ac2e 0 18px, transparent 18px 34px);
+    opacity: 0.7;
+  }
+}
+
+.hood-spots {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template: minmax(0, 1fr) / repeat(3, minmax(0, 1fr));
+}
+
+.hood .hood-spot {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) 40px / minmax(0, 1fr);
+  min-width: 0;
+  padding: 28px 2px 0;
+  text-align: center;
+
+  .hood-art {
+    position: relative;
+    display: block;
+    place-self: end center;
+    aspect-ratio: 200 / 160;
+    max-height: 100%;
+    max-width: calc(100% - 10px);
+    transition: transform 160ms var(--ease-out);
+    transform-origin: 50% 100%;
+  }
+
+  &:hover .hood-art,
+  &:focus-visible .hood-art {
+    transform: scale(1.07);
+  }
+
+  &:active .hood-art {
+    transform: scale(0.97);
+  }
+
+  // Asks for all the width there is; the height that is left decides.
+  .hood-art::before {
+    content: "";
+    display: block;
+    width: 100vw;
+  }
+
+  .hood-flag {
+    position: absolute;
+    left: -4px;
+    top: -10px;
+    transform-origin: 0 100%;
+  }
+
+  .hood-price {
+    position: absolute;
+    right: -4px;
+    bottom: -9px;
+    transform: rotate(-4deg);
+  }
+}
+
+.hood-name {
+  align-self: center;
+  padding: 7px 2px 0;
+  font: 700 0.8125rem/1.15 var(--label);
+  color: var(--paper);
+  text-wrap: balance;
+  text-shadow: 0 1px 0 var(--ink), 0 0 5px var(--ink), 0 0 5px var(--ink);
+}
+
+.hood-mark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  right: -2px;
+  top: -8px;
+  border: 2px solid var(--ink);
+  outline: 2px solid var(--paper);
+  border-radius: 50%;
+  font: 900 1rem/1 var(--label);
+  font-style: normal;
+
+  &.alarm {
+    background: var(--red);
+    color: var(--paper);
+    animation: hood-pulse 0.9s ease-in-out infinite;
+  }
+
+  &.goal {
+    background: #ffc62e;
+    color: var(--ink);
+    font-size: 0.8125rem;
+    animation: hood-bob 0.8s ease-in-out infinite alternate;
+  }
+}
+
+/* ── In front of a place ────────────────────────────────── */
+
+.hood-place {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.hood-scene {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    linear-gradient(transparent calc(100% - 34px), #8a867c 0 calc(100% - 29px), #55534f 0),
+    url($skyline) 0 calc(100% - 30px) / auto 70% repeat-x,
+    radial-gradient(rgba(246, 241, 227, 0.09) 1.4px, transparent 1.8px) 0 0 / 10px 10px,
+    linear-gradient(#12151d, #39435a);
+
+  .hood-holder,
+  .hood-price {
+    position: absolute;
+    z-index: 2;
+  }
+
+  .hood-holder {
+    left: 10px;
+    top: 10px;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    max-width: calc(100% - 20px);
+
+    > b {
+      padding: 6px 10px 6px 12px;
+      background: var(--ink);
+      font: 800 0.9375rem/1.1 var(--label);
+    }
+
+    .hood-flag {
+      position: relative;
+      z-index: 1;
+    }
+  }
+
+  .hood-price {
+    left: 10px;
+    bottom: 10px;
+    font-size: 1rem;
+    transform: rotate(-3deg);
+  }
+}
+
+.hood-view {
+  position: absolute;
+  inset: 0;
+
+  .hood-drawing {
+    inset: 46px 0 26px;
+  }
+
+  .walk & {
+    animation: hood-walk 340ms var(--ease-out);
+    transform-origin: var(--x) var(--y);
+  }
+}
+
+.hood-who {
+  position: absolute;
+  right: 2%;
+  bottom: -2px;
+  height: min(58%, 250px);
+  filter: drop-shadow(0 0 1px var(--paper)) drop-shadow(0 3px 6px rgba(18, 17, 16, 0.6));
+}
+
+.hood-low {
+  position: relative;
+  padding: 10px 10px 12px;
+  background: var(--ink);
+  border-top: 3px solid var(--paper);
+}
+
+.hood-line {
+  margin: 0 auto;
+  max-width: 60ch;
+  font: 400 1rem/1.3 var(--body);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.hood-say {
+  min-height: 34px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.hood-note {
+  margin: 0;
+  font: 700 0.875rem/1.2 var(--label);
+  color: #d9d0b8;
+
+  &.why {
+    color: #ffc62e;
+  }
+
+  i {
+    font-style: normal;
+    color: #ffc62e;
+    margin-right: 5px;
+  }
+}
+
+// Nothing to tap for a moment on arrival: the second tap of a double tap must not start a game.
+.hood .hood-tools {
+  max-width: 640px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  animation: hood-wake 320ms step-end !important;
+
+  &.own {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    max-width: 480px;
+    margin-top: 6px;
+  }
+}
+
+.hood .hood-tool {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 4px 2px;
+
+  b {
+    font: 900 0.9375rem/1.1 var(--label);
+  }
+
+  small {
+    max-width: 24ch;
+    font: 400 0.875rem/1.25 var(--body);
+    text-wrap: balance;
+  }
+
+  .hood-thing {
+    transition: transform 160ms var(--snap);
+  }
+
+  .hood-thing svg {
+    display: block;
+    width: 64px;
+    height: 58px;
+    overflow: visible;
+  }
+
+  &:hover:not([aria-disabled]) .hood-thing,
+  &:focus-visible:not([aria-disabled]) .hood-thing {
+    transform: translateY(-5px) rotate(-4deg) scale(1.08);
+  }
+
+  &:active:not([aria-disabled]) .hood-thing {
+    transform: scale(0.92);
+  }
+
+  &[aria-disabled] {
+    cursor: not-allowed;
+
+    &:active {
+      transform: none;
+    }
+
+    .hood-thing {
+      filter: grayscale(1) brightness(0.6);
+    }
+
+    b,
+    .hood-odds {
+      color: #a39c8c;
+    }
+  }
+
+  &.done .hood-thing {
+    filter: none;
+  }
+}
+
+.hood-odds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 6px;
+
+  em {
+    font: 900 1.25rem/1 var(--display);
+  }
+
+  .hood-cost {
+    font: 800 0.875rem/1.1 var(--label);
+    color: #ffd98a;
+  }
+
+  .hood-done {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #1d7a4a;
+    color: var(--paper);
+    font: 900 0.9375rem/1 var(--label);
+  }
+}
+
+.hood-tool[aria-disabled] .hood-cost {
+  color: inherit;
+}
+
+@keyframes hood-walk {
+  from { transform: scale(0.34); }
+}
+
+@keyframes hood-back {
+  from { transform: scale(1.7); }
+}
+
+@keyframes hood-wake {
+  from { visibility: hidden; }
+}
+
+@keyframes hood-pulse {
+  50% { transform: scale(1.18); }
+}
+
+@keyframes hood-bob {
+  to { transform: translateY(5px); }
+}
+
+/* ── Short and wide: a phone on its side ────────────────── */
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .hood {
+    inset: 0;
+    height: auto;
+    width: min(100% - 56px, 940px);
+    margin: 0 auto;
+    border-top: 0;
+
+    > header {
+      min-height: 46px;
+      padding-block: 0;
+    }
+  }
+
+  // The name goes beside the drawing.
+  .hood-row {
+    --road: 9px;
+
+    &.laundry::before,
+    &.avenue::before,
+    &.yards::before {
+      display: none;
+    }
+
+    h3 {
+      width: 94px;
+      padding: 5px 8px;
+    }
+  }
+
+  .hood-spots {
+    padding-left: 100px;
+  }
+
+  .hood .hood-spot {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 0.95fr);
+    padding: 12px 4px 5px 2px;
+    text-align: left;
+
+    .hood-price {
+      right: -6px;
+      bottom: -2px;
+    }
+  }
+
+  .hood-name {
+    padding: 0 0 0 8px;
+  }
+
+  .hood-place {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.05fr);
+
+    > header {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .game:has(> .hood) > .callout {
+    top: 54px;
+    max-width: 44vw;
+    left: 27vw;
+  }
+
+  .hood-low {
+    display: grid;
+    align-content: center;
+    border-top: 0;
+    border-left: 3px solid var(--paper);
+  }
+
+  .hood .hood-tools {
+    width: 100%;
+  }
+}
+
+/* ── A computer: a wide page over the map ───────────────── */
+
+@media (min-width: 820px) and (min-height: 521px) {
+  .hood {
+    inset: 0;
+    margin: auto;
+    width: min(1060px, 100% - 80px);
+    height: min(780px, 100dvh - 56px);
+    border: 3px solid var(--ink);
+    outline: 3px solid var(--paper);
+    padding-bottom: 0;
+
+    > header {
+      min-height: 58px;
+
+      h2 { font-size: 1.6rem; }
+    }
+
+    &.arrive { animation-name: hood-open; }
+  }
+
+  .game:has(> .hood) > .callout {
+    top: calc(max(28px, 50dvh - 390px) + 70px);
+  }
+
+  .hood-row h3 {
+    width: 132px;
+    padding: 8px 10px;
+    font-size: 1.0625rem;
+  }
+
+  .hood-spots { padding-left: 132px; }
+
+  .hood .hood-spot {
+    padding-top: 16px;
+
+    .hood-art { max-width: calc(100% - 44px); }
+    .hood-flag { left: 0; top: 0; }
+    .hood-price { right: 6px; font-size: 1rem; }
+  }
+
+  .hood-name { font-size: 1rem; }
+
+  .hood-who {
+    right: 9%;
+    height: min(66%, 330px);
+  }
+
+  .hood-low { padding: 14px 20px 18px; }
+
+  .hood-line { font-size: 1.125rem; }
+
+  .hood .hood-tool {
+    .hood-thing svg { width: 84px; height: 76px; }
+    b { font-size: 1.0625rem; }
+  }
+}
+
+@keyframes hood-open {
+  from { opacity: 0; transform: translateY(24px) scale(0.97); }
+}
+
+@media (max-height: 520px) and (max-width: 700px) and (orientation: landscape) {
+  .hood { width: 100%; }
+}
+
+// The narrowest phones: a long name takes three lines.
+@media (max-width: 345px) {
+  .hood .hood-spot { grid-template-rows: minmax(0, 1fr) 50px; }
+  .hood-row { --road: 56px; }
+}

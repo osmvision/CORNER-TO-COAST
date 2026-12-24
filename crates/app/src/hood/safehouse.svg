@@ -1,0 +1,5 @@
+<svg viewBox="0 0 80 72" aria-hidden="true">
+<path class="cut" d="M10 6H70V68H10Z"/>
+<g fill="none" stroke="#121110" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#4f5a6b" d="M12 8H68V62H12Z"/><path fill="#2c3340" d="M17 62H27V68H17ZM53 62H63V68H53Z"/><path fill="#6f7c90" d="M19 15H61V55H19Z"/><circle cx="36" cy="35" r="12" fill="#f6f1e3"/><circle cx="36" cy="35" r="4" fill="#c8201a"/><path stroke-width="2.400" d="M36 23V27M36 43V47M24 35H28M44 35H48"/><path stroke="#121110" stroke-width="6" d="M54 27V43"/><path stroke="#e3ac2e" stroke-width="2.600" d="M54 27V43"/><path stroke-width="4" d="M15 22V28M15 42V48"/>
+</g></svg>

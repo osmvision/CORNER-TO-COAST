@@ -1,0 +1,7 @@
+<svg viewBox="0 0 80 72" aria-hidden="true">
+<path class="cut" d="M18 14H60Q75 20 75 38T60 62H18Q5 56 5 38T18 14Z"/>
+<g fill="none" stroke="#121110" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#7fa05e" d="M18 14H60q15 6 15 24T60 62H18Z"/><path stroke-width="2.200" stroke-opacity=".55" d="M34 20H62M34 56H62M66 25q4 5 4 13t-4 13"/>
+<ellipse cx="18" cy="38" rx="13" ry="24" fill="#a9c283"/><path stroke-width="2.400" d="M18 38q-2-3 0-6 5 0 5 7t-5 9q-7-1-7-11t7-14q9 2 9 15"/>
+<path fill="#c8201a" d="M37 14H46Q53 38 46 62H37Q44 38 37 14Z"/><circle cx="59" cy="38" r="8.500" fill="#f6f1e3" stroke-width="2.400"/><text x="59" y="43.500" class="ink" font-size="15">$</text>
+</g></svg>

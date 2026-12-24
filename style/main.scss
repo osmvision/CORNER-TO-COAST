@@ -2575,7 +2575,7 @@ button.primary {
   }
 }
 
-// The neighbourhood: a bottom sheet on a phone, a column on the right on a wide screen.
+// A place's sheet: at the bottom on a phone, a column on the right on a wide screen.
 .corner-sheet {
   position: fixed;
   z-index: 23;
@@ -2625,181 +2625,6 @@ button.primary {
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 4px 16px 18px;
-  }
-
-  .district {
-    padding-top: 12px;
-
-    h3 {
-      margin: 0;
-      font: 900 0.85rem/1.2 var(--label);
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--red-text);
-    }
-
-    .district-line {
-      margin: 2px 0 6px;
-      font: italic 400 0.9rem/1.3 var(--body);
-      color: var(--ink-2);
-    }
-
-    ul {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-  }
-
-  .corner {
-    border-bottom: 1px solid var(--paper-shade);
-
-    &.contested .corner-row .corner-who { color: var(--red-text); }
-  }
-
-  .corner-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 48px;
-    padding: 8px 2px;
-    background: none;
-    border: 0;
-    box-shadow: none;
-    color: inherit;
-    text-align: left;
-    text-transform: none;
-    letter-spacing: 0;
-
-    &:hover, &:focus-visible { background: var(--paper-shade); transform: none; }
-  }
-
-  .chip {
-    flex: none;
-    width: 14px;
-    height: 14px;
-    background: var(--ink);
-    border: 2px solid var(--ink);
-    transform: rotate(45deg);
-
-    &.holder-you { background: var(--red); }
-    &.holder-open { background: var(--paper); }
-    &.holder-owner, &.holder-rival { background: var(--holder, var(--ink-2)); }
-  }
-
-  .corner-name {
-    flex: 1;
-    font: 700 1rem/1.2 var(--body);
-  }
-
-  .corner-who {
-    font: 700 0.8125rem/1.2 var(--label);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ink-2);
-    text-align: right;
-  }
-
-  .corner-detail {
-    padding: 0 0 14px 24px;
-
-    > p {
-      margin: 0 0 8px;
-      font: 400 0.92rem/1.4 var(--body);
-    }
-  }
-
-  .corner-income {
-    font-weight: 700;
-  }
-
-  .corner-warn {
-    display: flex;
-    gap: 8px;
-    align-items: baseline;
-    color: var(--red-text);
-    font-weight: 700;
-
-    b {
-      display: inline-grid;
-      place-items: center;
-      width: 20px;
-      height: 20px;
-      flex: none;
-      background: var(--red);
-      color: var(--paper);
-      font: 900 0.875rem/1 var(--label);
-    }
-  }
-
-  .approaches,
-  .spends {
-    display: grid;
-    gap: 8px;
-  }
-
-  .spends {
-    margin-bottom: 12px;
-
-    &:empty { display: none; }
-  }
-
-  .corner-built {
-    font-weight: 700;
-    color: var(--ink);
-  }
-
-  .spend {
-    background: var(--paper-shade);
-  }
-
-  .approach,
-  .spend {
-    display: grid;
-    gap: 4px;
-    min-height: 48px;
-    padding: 10px 12px;
-    text-align: left;
-    text-transform: none;
-    letter-spacing: 0;
-    box-shadow: 4px 4px 0 var(--ink);
-
-    &:hover:not(:disabled) {
-      transform: translate(-2px, -2px);
-      box-shadow: 6px 6px 0 var(--red);
-    }
-
-    &:disabled { opacity: 0.55; }
-
-    small {
-      font: 400 0.875rem/1.3 var(--body);
-    }
-  }
-
-  .approach-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-
-    b { font: 900 1rem/1.1 var(--label); text-transform: uppercase; letter-spacing: 0.06em; }
-    .chance,
-    .price { font: 900 1.25rem/1 var(--display); font-style: normal; }
-  }
-
-  .approach-stats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-    font: 700 0.85rem/1.2 var(--label);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--ink-2);
-  }
-
-  .approach-why {
-    font: 700 0.85rem/1.2 var(--label);
-    color: var(--red-text);
   }
 
   @media (min-width: 820px) {
@@ -4973,10 +4798,6 @@ button.goal {
   }
 }
 
-.corner-row:hover:not(:disabled) {
-  color: var(--ink);
-}
-
 .map-status.failed {
   color: var(--paper);
 }
@@ -5537,3 +5358,4 @@ body:has(.celebrate) .callout {
 @include meta.load-css("law");
 @include meta.load-css("crew");
 @include meta.load-css("runs");
+@include meta.load-css("hood");

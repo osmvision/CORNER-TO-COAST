@@ -1,0 +1,11 @@
+<svg viewBox="0 0 200 160" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<path class="cut" d="M22 151V34H40V20H160V34H178V151ZM86 40V3H114V40ZM8 102V66H192V102Z"/>
+<g fill="none" stroke="#121110" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#6b2230" d="M24 150V36H42V22H158V36H176V150Z"/><path stroke-width="2.200" stroke-opacity=".6" d="M50 28V64M60 28V64M70 28V64M130 28V64M140 28V64M150 28V64"/><path fill="#d9caa4" d="M20 33H42V41H20ZM158 33H180V41H158Z"/>
+<path class="lit" d="M29 48H39V62H29ZM161 48H171V62H161Z"/>
+<rect x="84" y="3" width="32" height="64" fill="#c8201a"/><path fill="#e3ac2e" stroke-width="2.600" d="M100 9l3.500 7 7.700 1-5.600 5.400 1.400 7.600-7-3.700-7 3.700 1.400-7.600-5.600-5.400 7.700-1Z"/><path stroke="#ffe7a3" stroke-width="3.400" stroke-dasharray="0 7" d="M89 36V64M111 36V64"/><path stroke="#f6f1e3" stroke-width="4" d="M100 38V60"/>
+<path class="lit" d="M34 108H166V150H34Z"/><path stroke-width="3" d="M34 108V150M56 108V150M78 108V150M122 108V150M144 108V150M166 108V150"/><path stroke-width="2.600" d="M53 126V134M59 126V134M141 126V134M147 126V134"/>
+<path fill="#d9caa4" d="M84 150V118H116V150Z"/><path fill="#c8201a" d="M80 118L88 108H112L120 118Z"/><path class="lit" d="M90 123H110V136H90Z"/><path fill="#121110" stroke="none" d="M95 136q0-5 5-5t5 5ZM97 128a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/>
+<path fill="#f6f1e3" d="M8 66H192L186 102H14Z"/><path fill="#c8201a" d="M8 66H192V74H8Z"/><path stroke="#ffe7a3" stroke-width="4.600" stroke-dasharray="0 8.600" d="M13 70H188"/><path stroke="#c8201a" stroke-width="2" d="M18 98H182"/>
+<text x="100" y="95" class="ink" textLength="146" lengthAdjust="spacingAndGlyphs" font-size="21">RIALTO</text>
+</g></svg>

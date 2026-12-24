@@ -1,0 +1,6 @@
+<svg viewBox="0 0 80 72" aria-hidden="true">
+<path class="cut" d="M8 50L14 9H66L72 50A15 15 0 0 1 42 58H38A15 15 0 0 1 8 50Z"/>
+<g fill="none" stroke="#121110" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#4a4540" d="M34 24H46V46H34Z"/><path fill="#6b635a" d="M8 48L17 18H35L38 48ZM72 48L63 18H45L42 48Z"/><path fill="#2c2825" d="M16 9H36V20H16ZM44 9H64V20H44Z"/>
+<circle cx="23" cy="51" r="15" fill="#2c2825"/><circle cx="57" cy="51" r="15" fill="#2c2825"/><circle cx="23" cy="51" r="9.500" fill="#7fb2c8"/><circle cx="57" cy="51" r="9.500" fill="#7fb2c8"/><path stroke="#f6f1e3" d="M18 50q1-4 5-5M52 50q1-4 5-5"/><path stroke-width="2.200" d="M20 27L15 40M60 27L65 40"/><circle cx="40" cy="34" r="3.500" fill="#e3ac2e"/>
+</g></svg>

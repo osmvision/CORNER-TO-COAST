@@ -1,0 +1,14 @@
+<svg viewBox="0 0 200 160" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<path class="cut" d="M24 151V22H176V151ZM12 151V122H188V151ZM16 88L24 62H176L184 88Z"/>
+<g fill="none" stroke="#121110" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#c9b88f" d="M26 150V24H174V150Z"/><path fill="#7d6b4b" d="M21 18H179V28H21Z"/>
+<path class="lit" d="M38 34H60V54H38ZM140 34H162V54H140Z"/><path stroke-width="2.400" d="M49 34V54M151 34V54"/>
+<rect x="68" y="31" width="64" height="27" fill="#1d5c3c"/><text x="100" y="52" textLength="54" lengthAdjust="spacingAndGlyphs">KIM'S</text>
+<path class="lit" d="M34 88H88V128H34ZM126 88H166V128H126Z"/><path stroke-width="2.200" d="M34 104H88M126 104H166M52 88V128M70 88V128M146 88V128"/>
+<path fill="#121110" stroke-width="1.600" d="M38 103V95h5v8ZM46 103V92h4v11ZM56 103V96h6v7ZM74 103V93h4v10ZM81 103V96h4v7ZM130 103V95h5v8ZM138 103V92h4v11ZM150 103V96h5v7ZM158 103V93h4v10Z"/>
+<path fill="#1d5c3c" d="M95 150V88H119V150Z"/><path class="lit" d="M99 94H115V122H99Z"/><circle cx="114" cy="131" r="1.500"/>
+<path fill="#f6f1e3" d="M24 62H176L186 84q-8.500 9-17 0q-8.500 9-17 0q-8.700 9-17.300 0q-8.700 9-17.400 0q-8.600 9-17.300 0q-8.700 9-17.400 0q-8.600 9-17.300 0q-8.700 9-17.300 0q-8.700 9-17.400 0q-8.500 9-18 0Z"/>
+<path fill="#1d7a4a" stroke-width="2.400" d="M41 62H58L48.500 84q-8.500 9-17.300 0ZM74 62H91L83 84q-8.600 9-17.300 0ZM108 62H125L117.700 84q-8.700 9-17.400 0ZM142 62H159L152 84q-8.700 9-17.300 0Z" transform="translate(1.500 0)"/>
+<path fill="#a87a43" d="M14 132H52V150H14ZM56 132H90V150H56ZM128 132H186V150H128Z"/><path stroke-width="2" d="M14 141H52M56 141H90M128 141H186M157 132V150"/>
+<g stroke-width="2.200"><path fill="#e08a24" d="M17 131a5 5 0 0 1 10 0ZM27 131a5 5 0 0 1 10 0ZM37 131a5 5 0 0 1 10 0ZM22 124a5 5 0 0 1 10 0ZM32 124a5 5 0 0 1 10 0Z"/><path fill="#c8201a" d="M59 131a5 5 0 0 1 10 0ZM68 131a5 5 0 0 1 10 0ZM77 131a5 5 0 0 1 10 0ZM131 131a5 5 0 0 1 10 0ZM141 131a5 5 0 0 1 10 0Z"/><path fill="#5d9a3c" d="M158 131q2-12 8-6 4-8 8 0 7-4 9 6Z"/></g>
+</g></svg>

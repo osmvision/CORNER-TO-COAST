@@ -1,0 +1,12 @@
+<svg viewBox="0 0 200 160" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<path class="cut" d="M10 151V38L46 18V38L82 18V38L118 18V38L154 18V38H190V151Z"/>
+<g fill="none" stroke="#121110" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#6f7a78" d="M12 150V40L48 20V40L84 20V40L120 20V40L156 20V40H188V150Z"/><path class="lit" stroke-width="2.600" d="M20 40L44 26V40ZM56 40L80 26V40ZM92 40L116 26V40ZM128 40L152 26V40Z"/>
+<path stroke-width="2" stroke-opacity=".45" d="M12 48H188M22 52V148M178 52V148M172 52V148M28 52V148"/>
+<circle cx="50" cy="82" r="23" fill="#f6f1e3"/><text x="50" y="96" class="ink" font-size="40">9</text>
+<path fill="#2c2620" d="M84 134V60H172V134Z"/><path class="lit" d="M90 134V84H166V134Z"/>
+<path fill="#c9b88f" d="M84 56H172V86H84Z"/><path stroke-width="2.200" d="M84 64H172M84 71H172M84 78H172"/><path stroke-width="4" d="M128 86V92"/>
+<path fill="#a87a43" d="M98 134V106H128V134ZM128 134V114H152V134ZM106 106V90H124V106Z"/><path stroke-width="2.200" d="M98 106L128 134M128 106L98 134M128 124H152M106 98H124"/>
+<path fill="#b9a884" d="M12 134H188V150H12Z"/><path stroke="#f3b81e" stroke-width="7" stroke-linecap="butt" stroke-dasharray="10 9" d="M14 142H187"/><path stroke-width="3" d="M12 134H188M12 150H188"/>
+<path fill="#121110" d="M88 139H100V150H88ZM156 139H168V150H156Z"/><path stroke-width="3" d="M50 105V116"/><path class="lit" stroke-width="2.400" d="M42 122a8 8 0 0 1 16 0Z"/>
+</g></svg>
