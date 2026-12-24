@@ -415,12 +415,7 @@ mod tests {
     }
 
     fn mate(trait_: Trait) -> CrewMember {
-        CrewMember {
-            name: format!("{trait_:?}"),
-            trait_,
-            loyalty: 60,
-            hurt: false,
-        }
+        CrewMember::new(format!("{trait_:?}"), trait_, 60)
     }
 
     #[test]

@@ -265,6 +265,7 @@ pub fn PlaceScene(
                     {precinct}
                     {wall}
                     {spend}
+                    {(id == "precinct" && mine).then(|| crate::crew::bail_door(l, me, on_spend))}
                     {lay_low}
                     <button class="scene-out" on:click=move |_| place.set(None)>{t(l, Key::StepOutside)}</button>
                 </section>

@@ -184,7 +184,7 @@ pub fn desk(
                 .into_any()
             }
             None => {
-                let free: Vec<_> = p.crew.iter().filter(|m| !m.hurt).cloned().collect();
+                let free: Vec<_> = p.crew.iter().filter(|m| m.up()).cloned().collect();
                 let none = free.is_empty();
                 view! {
                     <p class="war-note">{if none {
@@ -366,7 +366,7 @@ pub fn desk(
             )
             .replace("{n}", &count(l, settling as i64)),
         )
-    } else if !p.crew.iter().any(|m| !m.hurt) {
+    } else if !p.crew.iter().any(|m| m.up()) {
         Some(
             l.of(
                 "You need someone to lead it. Recruit first.",
@@ -384,7 +384,7 @@ pub fn desk(
     // Planning it.
     let how = plan.get();
     let pace = |m: &engine::CrewMember| t.forecast(p, city, how, m).map_or(i64::MIN, |f| f.pace);
-    let free: Vec<_> = p.crew.iter().filter(|m| !m.hurt).collect();
+    let free: Vec<_> = p.crew.iter().filter(|m| m.up()).collect();
     let picked = lead.get();
     let chosen = (free.iter().find(|m| Some(&m.name) == picked.as_ref()))
         .or_else(|| free.iter().max_by_key(|m| pace(m)))?;
@@ -527,7 +527,7 @@ pub fn line(l: Lang, w: &WorldView, m: &PlayerView) -> Option<Line> {
     if p.empire.crowned || !p.empire.holds.is_empty() {
         return None;
     }
-    let lead = p.crew.iter().find(|m| !m.hurt)?;
+    let lead = p.crew.iter().find(|m| m.up())?;
     let f = t.forecast(p, &p.city, Plan::Inside, lead)?;
     (p.cash >= f.cost).then(|| Line {
         city: p.city.clone(),

@@ -80,15 +80,12 @@ impl Player {
             return;
         }
         // Payday: every held corner pays its take, the crew has its cut, what cannot be hidden
-        // walks, and the hurt crew is back on its feet.
+        // walks. The hurt crew is back on its feet once the fights are over (see `crew`).
         let take = self.weekly_take();
         let cut = take - self.weekly_net();
         self.cash += take - cut;
         let walked = self.walks_off();
         self.cash -= walked;
-        for c in self.crew.iter_mut() {
-            c.hurt = false;
-        }
         self.settling = self.settling.saturating_sub(1);
         let changes: Vec<Change> = m
             .hood

@@ -317,7 +317,7 @@ impl Player {
     /// The people who would go inside for the player, the most loyal first.
     pub fn fall_guys(&self) -> Vec<&CrewMember> {
         let mut all: Vec<_> = (self.crew.iter())
-            .filter(|m| m.loyalty >= FALL_LOYALTY)
+            .filter(|m| m.away == 0 && m.loyalty >= FALL_LOYALTY)
             .collect();
         all.sort_by_key(|m| std::cmp::Reverse(m.loyalty));
         all.truncate(4);
@@ -328,7 +328,7 @@ impl Player {
     pub fn case_talker(&self, e: &Evidence) -> Option<&CrewMember> {
         let fits = e.kind.fits();
         (self.crew.iter())
-            .filter(|m| !m.hurt && m.name != e.who && fits.contains(&m.trait_))
+            .filter(|m| m.up() && m.name != e.who && fits.contains(&m.trait_))
             .max_by_key(|m| m.loyalty)
     }
 
@@ -410,7 +410,7 @@ impl Player {
                 let careful = self
                     .crew
                     .iter()
-                    .any(|m| m.trait_ == Trait::Careful && !m.hurt);
+                    .any(|m| m.trait_ == Trait::Careful && m.up());
                 let c = 62
                     + if careful { 10 } else { 0 }
                     + if temper == Temperament::Careful {
@@ -1149,12 +1149,7 @@ mod tests {
     const WEEK: u64 = TICKS_PER_WEEK;
 
     fn mate(name: &str, trait_: Trait, loyalty: u8) -> CrewMember {
-        CrewMember {
-            name: name.into(),
-            trait_,
-            loyalty,
-            hurt: false,
-        }
+        CrewMember::new(name, trait_, loyalty)
     }
 
     fn world(seed: u64) -> World {

@@ -2,6 +2,7 @@ mod act;
 mod almost;
 pub mod auth;
 mod cast;
+mod crew;
 mod cutin;
 mod empire;
 mod game;
@@ -504,18 +505,19 @@ pub async fn decide(
     .await
 }
 
-/// Goes after one named corner with Force, Pay or Talk.
+/// Goes after one named corner with Force, Pay or Talk. `crew` names who goes to a gang's place.
 #[server]
 pub async fn take_corner(
     id: String,
     corner: String,
     approach: String,
+    crew: String,
 ) -> Result<PlayerView, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
     let approach =
         engine::Approach::parse(&approach).ok_or_else(|| ServerFnError::new("unknown approach"))?;
     play(&id, |w| {
-        w.take_corner(&id, &corner, approach)?;
+        w.take_corner_with(&id, &corner, approach, &crew)?;
         view_for(w, &id)
     })
     .await
@@ -529,12 +531,16 @@ pub async fn play_open(
     act: String,
     corner: String,
     approach: String,
+    crew: String,
 ) -> Result<Option<engine::Opening>, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
     let act = engine::Act::parse(&act).ok_or_else(|| ServerFnError::new("unknown action"))?;
     let approach =
         engine::Approach::parse(&approach).ok_or_else(|| ServerFnError::new("unknown approach"))?;
-    play(&id, |w| w.play_open(&id, act, &corner, approach)).await
+    play(&id, |w| {
+        w.play_open_with(&id, act, &corner, approach, &crew)
+    })
+    .await
 }
 
 /// Pays out a game that was played: `result` is what the page says happened (`engine::Played`),
@@ -545,6 +551,7 @@ pub async fn play_act(
     act: String,
     corner: String,
     approach: String,
+    crew: String,
     result: String,
 ) -> Result<PlayerView, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
@@ -554,7 +561,7 @@ pub async fn play_act(
     let played: engine::Played =
         serde_json::from_str(&result).map_err(|_| ServerFnError::new("bad result"))?;
     play(&id, |w| {
-        w.play_act(&id, act, &corner, approach, &played)?;
+        w.play_act_with(&id, act, &corner, approach, &crew, &played)?;
         view_for(w, &id)
     })
     .await

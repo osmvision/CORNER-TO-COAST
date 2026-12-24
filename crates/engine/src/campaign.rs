@@ -2314,12 +2314,8 @@ mod tests {
         pl.start_life(t);
         pl.life.stage = Stage::LastChapter;
         pl.flags.extend(["married".into(), "kept_promise".into()]);
-        pl.crew.push(CrewMember {
-            name: "Robin".into(),
-            trait_: crate::Trait::Loyal,
-            loyalty: 60,
-            hurt: false,
-        });
+        pl.crew
+            .push(CrewMember::new("Robin", crate::Trait::Loyal, 60));
         pl.apply(t, &[PEffect::Prison(LIFE_SENTENCE_WEEKS)]);
         w.settle(ID).unwrap();
         let pl = p(&w);
@@ -2482,6 +2478,13 @@ mod tests {
         *law.entry("paid for cards").or_default() += way.cash;
     }
 
+    /// A careful player pays the bail of the ones the police took. `visit` sends a sensible team.
+    fn mind_the_crew(w: &mut World, careful: bool) {
+        if careful && p(w).bail_cost().is_some_and(|c| p(w).cash > c * 4) {
+            w.spend(ID, crate::Spend::Bail, "").unwrap();
+        }
+    }
+
     /// Runs the cities for a week: carefully, or by throwing dice.
     fn rule(w: &mut World, rng: &mut Rng, careful: bool) -> bool {
         use crate::{Order, Plan, Policy, Table};
@@ -2511,7 +2514,7 @@ mod tests {
                 }
             }
             if h.chief.is_none()
-                && let Some(m) = p(w).crew.iter().find(|m| !m.hurt).cloned()
+                && let Some(m) = p(w).crew.iter().find(|m| m.up()).cloned()
             {
                 let _ = w.order(
                     ID,
@@ -2533,7 +2536,7 @@ mod tests {
         let mut best: Option<(i64, Order)> = None;
         for c in t.targets(pl) {
             let road = t.on_the_road(&c.id);
-            for m in pl.crew.iter().filter(|m| !m.hurt) {
+            for m in pl.crew.iter().filter(|m| m.up()) {
                 for plan in Plan::ALL {
                     let Some(f) = t.forecast(pl, &c.id, plan, m) else {
                         continue;
@@ -2697,6 +2700,7 @@ mod tests {
                 t.wars += u32::from(rule(&mut w, &mut rng, seed % STYLES == 2));
                 let (n, ok) = visit(&mut w, seed % STYLES == 2);
                 tend_wall(&mut w, seed % STYLES == 2, &mut t.law);
+                mind_the_crew(&mut w, seed % STYLES == 2);
                 *t.causes.entry("visits").or_default() += n;
                 *t.causes.entry("visits that went well").or_default() += ok;
                 rob_by_hand(&mut w, &mut rng, seed % STYLES == 2);

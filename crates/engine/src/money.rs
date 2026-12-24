@@ -20,15 +20,18 @@ pub enum Spend {
     Lawyer,
     /// A doctor patches up the hurt crew.
     Doctor,
+    /// Bail for everybody in a cell.
+    Bail,
 }
 
 impl Spend {
-    pub const ALL: [Spend; 5] = [
+    pub const ALL: [Spend; 6] = [
         Spend::Scout,
         Spend::Front,
         Spend::Safehouse,
         Spend::Lawyer,
         Spend::Doctor,
+        Spend::Bail,
     ];
 
     pub fn parse(s: &str) -> Option<Spend> {
@@ -63,8 +66,9 @@ impl Player {
                 .threat
                 .is_some_and(|t| t.kind == ThreatKind::Raid)
                 .then_some(self.price(LAWYER_COST)),
+            Spend::Bail => self.bail_cost(),
             Spend::Doctor => {
-                let hurt = self.crew.iter().filter(|m| m.hurt).count() as i64;
+                let hurt = self.crew.iter().filter(|m| m.hurt || m.weak > 0).count() as i64;
                 let bills = hurt + self.life_hurt() as i64;
                 (bills > 0).then_some(bills * self.price(DOCTOR_COST))
             }
@@ -147,10 +151,14 @@ impl Player {
                     ),
                 )
             }
+            Spend::Bail => self.pay_bail(cost),
             Spend::Doctor => {
-                for m in self.crew.iter_mut().filter(|m| m.hurt) {
+                for m in self.crew.iter_mut().filter(|m| m.hurt || m.weak > 0) {
+                    if m.hurt {
+                        m.loyalty = (m.loyalty + 10).min(100);
+                    }
                     m.hurt = false;
-                    m.loyalty = (m.loyalty + 10).min(100);
+                    m.weak = 0;
                 }
                 if self.life_hurt() {
                     self.apply(tick, &[PEffect::Health(30)]);
@@ -237,10 +245,8 @@ mod tests {
         p.spend(1, Spend::Lawyer, "").unwrap();
         assert!(p.threat.is_none());
         p.crew.push(CrewMember {
-            name: "Tommy".into(),
-            trait_: Trait::Muscle,
-            loyalty: 40,
             hurt: true,
+            ..CrewMember::new("Tommy", Trait::Muscle, 40)
         });
         assert_eq!(p.spend_cost(Spend::Doctor, ""), Some(DOCTOR_COST));
         p.cash = 10;

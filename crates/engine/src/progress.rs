@@ -208,7 +208,9 @@ impl Player {
         } else {
             0
         };
-        self.price((60 - smooth - 15 * self.perks(Perk::RecruitDiscount) as i64).max(30))
+        // Past four mouths, everybody new asks for more.
+        let more = 40 * (self.crew.len() as i64 - 4).max(0);
+        self.price((60 + more - smooth - 15 * self.perks(Perk::RecruitDiscount) as i64).max(30))
     }
 
     pub fn crew_room(&self) -> usize {

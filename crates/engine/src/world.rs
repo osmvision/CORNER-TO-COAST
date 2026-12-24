@@ -217,7 +217,9 @@ impl World {
         for p in &mut self.players {
             p.tick(now, &mut rng);
         }
+        let beds = self.beds();
         self.empire_week();
+        self.crews_rest(&beds);
 
         TickReport {
             tick: now,
@@ -346,15 +348,17 @@ impl World {
     }
 
     /// Goes after a named corner of the neighbourhood with the chosen approach.
-    pub fn take_corner(
+    /// `crew` names who goes to a gang's place, `|` between them; empty for a sensible team.
+    pub fn take_corner_with(
         &mut self,
         id: &str,
         corner: &str,
         approach: Approach,
+        crew: &str,
     ) -> Result<Entry, GameError> {
         self.can_act(id, false)?;
         if crate::street::parse_spot(corner).is_some() {
-            return self.hit_spot(id, corner, approach, None);
+            return self.hit_spot(id, corner, approach, crew, None);
         }
         let (seed, tick) = (self.seed, self.tick);
         let p = self.player_mut(id)?;
@@ -366,16 +370,17 @@ impl World {
 
     /// Deals the short game of an action. Nothing changes and nothing is spent until it is played;
     /// `None` means there is nothing to play and `act` or `take_corner` has the answer.
-    pub fn play_open(
+    pub fn play_open_with(
         &self,
         id: &str,
         act: Act,
         corner: &str,
         approach: Approach,
+        crew: &str,
     ) -> Result<Option<Opening>, GameError> {
         self.can_act(id, act == Act::LayLow)?;
         if crate::street::parse_spot(corner).is_some() {
-            return self.street_open(id, corner, approach);
+            return self.street_open(id, corner, approach, crew);
         }
         if let Some(card) = crate::law::parse_case(corner) {
             return self.break_in_open(id, card);
@@ -385,17 +390,18 @@ impl World {
     }
 
     /// Pays out a game dealt by `play_open`.
-    pub fn play_act(
+    pub fn play_act_with(
         &mut self,
         id: &str,
         act: Act,
         corner: &str,
         approach: Approach,
+        crew: &str,
         played: &Played,
     ) -> Result<Entry, GameError> {
         self.can_act(id, act == Act::LayLow)?;
         if crate::street::parse_spot(corner).is_some() {
-            return self.hit_spot(id, corner, approach, Some(played));
+            return self.hit_spot(id, corner, approach, crew, Some(played));
         }
         if let Some(card) = crate::law::parse_case(corner) {
             return self.break_in(id, card, played);

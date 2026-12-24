@@ -162,12 +162,7 @@ mod tests {
         p.life.stage = Stage::CornerKid;
         p.hustle = 6;
         p.cash = 500;
-        p.crew = vec![CrewMember {
-            name: "Ox".into(),
-            trait_: Trait::Muscle,
-            loyalty: 70,
-            hurt: false,
-        }];
+        p.crew = vec![CrewMember::new("Ox", Trait::Muscle, 70)];
         w
     }
 

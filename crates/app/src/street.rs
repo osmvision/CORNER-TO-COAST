@@ -5,6 +5,7 @@ use engine::{Approach, BOSS_ROOM, Door, Order, Player, StreetOdds, Text, Trade, 
 use leptos::prelude::*;
 use serde::Serialize;
 
+use crate::crew::{Live, Pick, team_row};
 use crate::empire::table;
 use crate::i18n::{Key, Lang, money, t};
 use crate::map3d::fx;
@@ -148,7 +149,7 @@ fn hint(l: Lang, w: &WorldView, p: &Player, city: &str) -> String {
         return format!("{what} {hits}");
     }
     let odds: Vec<StreetOdds> = (0..BOSS_ROOM)
-        .filter_map(|s| tb.street_odds(p, &format!("{city}#{s}"), Approach::Force))
+        .filter_map(|s| door_odds(tb, p, &format!("{city}#{s}"), Approach::Force))
         .collect();
     if odds.iter().any(|o| o.block.is_none()) {
         let whole = p.empire_open() && tb.targets(p).iter().any(|c| c.id == city);
@@ -277,12 +278,20 @@ fn approach_line(l: Lang, a: Approach) -> &'static str {
     }
 }
 
+/// What stands in the way at a place whoever goes: as if anybody at all had been picked.
+fn door_odds(tb: engine::Table, p: &Player, id: &str, a: Approach) -> Option<StreetOdds> {
+    let any: Vec<&engine::CrewMember> = p.crew.iter().filter(|m| m.up()).take(1).collect();
+    tb.street_odds_with(p, id, a, &any)
+}
+
 /// The scene behind the door of one of the gang's places.
 #[allow(clippy::too_many_arguments)]
 fn spot_scene(
     l: Lang,
     w: &WorldView,
     m: &PlayerView,
+    live: impl Fn(&str, Approach) -> Live,
+    pick: Pick,
     city: &str,
     slot: u8,
     place: RwSignal<Option<String>>,
@@ -298,10 +307,12 @@ fn spot_scene(
     let trade: Option<Trade> = engine::spots(city).get(slot as usize).map(|s| s.0);
     let kind = trade.map_or("boss", Trade::id);
     let title = l.pick(&engine::spot_name(&id, Some(&gang))?).to_string();
-    let odds = tb.street_odds(p, &id, Approach::Force)?;
+    let odds = door_odds(tb, p, &id, Approach::Force)?;
     let yours = odds.door == Door::Yours;
     let (face, name) = keeper(city, slot);
     let locked = m.situation.is_some() || m.first_night;
+    pick.open(p, &id);
+    let force = live(&id, Approach::Force);
 
     let sign = trade.map_or_else(
         || l.of("The boss's room", "Chez le boss").to_string(),
@@ -358,19 +369,22 @@ fn spot_scene(
         }
         Door::Rob => {
             let id = id.clone();
-            let off = locked || odds.block.is_some();
+            let off = move || locked || force.blocked();
+            // The faces stay up when all that is wrong is that nobody was picked.
+            let team = (!boss && odds.block.is_none()).then(|| team_row(l, p, &id, pick, force));
             let whole = p.empire.war.is_none()
                 && p.empire_open()
                 && tb.targets(p).iter().any(|c| c.id == city);
             let to = city.to_owned();
             view! {
+                {team}
                 {(!boss).then(|| view! {
                     <button type="button" class="street-move" disabled=off on:click=move |_| {
                         place.set(None);
                         on_take.run((id.clone(), Approach::Force));
                     }>
                         <b>{l.of("Rob it", "Braquer")}</b>
-                        <em>{odds.chance}"\u{202f}%"</em>
+                        <em>{move || force.chance()}"\u{202f}%"</em>
                         <small>{l.of("In, out, gone. They may find out who did it.", "Entrer, sortir, filer. Ils peuvent finir par savoir qui c'était.")}</small>
                         <span>{l.of("{a} to {b}", "{a} à {b}").replace("{a}", &money(l, odds.loot.0)).replace("{b}", &money(l, odds.loot.1))}" · ⚡"{engine::HIT_COST}</span>
                     </button>
@@ -392,7 +406,7 @@ fn spot_scene(
         Door::Take => {
             let all: Vec<(Approach, StreetOdds)> = [Approach::Force, Approach::Pay, Approach::Talk]
                 .into_iter()
-                .filter_map(|a| Some((a, tb.street_odds(p, &id, a)?)))
+                .filter_map(|a| Some((a, door_odds(tb, p, &id, a)?)))
                 .collect();
             // What stops every way in is said once.
             let first = all.first().and_then(|(_, o)| o.block.clone());
@@ -401,27 +415,37 @@ fn spot_scene(
                 .into_iter()
                 .map(|(a, o)| {
                     let id = id.clone();
-                    let own = o.block.as_ref().filter(|_| shared.is_none());
+                    let now = live(&id, a);
+                    let own = o.block.clone().filter(|_| shared.is_none());
                     let cost = if o.cash > 0 {
                         format!("{} · ⚡{}", money(l, o.cash), engine::HIT_COST)
                     } else {
                         format!("⚡{}", engine::HIT_COST)
                     };
                     view! {
-                        <button type="button" class="street-move" disabled=locked || o.block.is_some()
+                        <button type="button" class="street-move" disabled=move || locked || now.blocked()
                             on:click=move |_| {
                                 place.set(None);
                                 on_take.run((id.clone(), a));
                             }>
                             <b>{approach_name(l, a, boss)}</b>
-                            <em>{o.chance}"\u{202f}%"</em>
-                            <small>{own.map_or_else(|| approach_line(l, a).to_string(), |b| l.pick(b).to_string())}</small>
+                            <em>{move || now.chance()}"\u{202f}%"</em>
+                            <small>{move || match &own {
+                                Some(b) => l.pick(b).to_string(),
+                                None if a == Approach::Talk => now.why(),
+                                None => approach_line(l, a).to_string(),
+                            }}</small>
                             <span>{cost}</span>
                         </button>
                     }
                 })
                 .collect_view();
+            let team = odds
+                .block
+                .is_none()
+                .then(|| team_row(l, p, &id, pick, force));
             view! {
+                {team}
                 {shared.clone().map(|b| view! { <p class="street-block">{l.pick(&b).to_string()}</p> })}
                 {rows}
             }
@@ -477,17 +501,24 @@ pub fn SpotScene(
     me: RwSignal<Option<PlayerView>>,
     lang: RwSignal<Lang>,
     inspect: RwSignal<Option<(String, String)>>,
+    team: Pick,
     on_take: Callback<(String, Approach)>,
     on_order: Callback<Order>,
 ) -> impl IntoView {
     move || {
-        let slot = slot_of(&place.get()?)?;
+        let Some(at) = place.get() else {
+            team.leave();
+            return None;
+        };
+        let slot = slot_of(&at)?;
         let (city, w) = (city.get()?, world.get()?);
         me.with(|m| {
             spot_scene(
                 lang.get(),
                 &w,
                 m.as_ref()?,
+                |id, a| Live::new(lang.get(), team, world, me, id, a),
+                team,
                 &city,
                 slot,
                 place,

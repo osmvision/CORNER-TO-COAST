@@ -80,6 +80,23 @@ pub struct Mate {
     pub name: String,
     #[serde(rename = "trait")]
     pub trait_: Trait,
+    /// How good they got: 0 for a rookie, 3 for a legend.
+    #[serde(default)]
+    pub level: u8,
+    /// A portrait id, or empty.
+    #[serde(default)]
+    pub face: String,
+}
+
+impl Mate {
+    pub(crate) fn of(m: &CrewMember) -> Mate {
+        Mate {
+            name: m.name.clone(),
+            trait_: m.trait_,
+            level: m.level() as u8,
+            face: m.face.clone(),
+        }
+    }
 }
 
 /// Somebody who wants in, as the player sees them.
@@ -155,7 +172,7 @@ fn hopefuls() -> &'static [Hopeful] {
 }
 
 /// Portraits nobody in the story uses, with the first names that go with them.
-const FACES: [(&str, bool); 7] = [
+pub(crate) const FACES: [(&str, bool); 7] = [
     ("p-dana", true),
     ("p-daria", true),
     ("p-helen", true),
@@ -164,7 +181,7 @@ const FACES: [(&str, bool); 7] = [
     ("p-glasses", false),
     ("p-larin", false),
 ];
-const WOMEN: [&str; 10] = [
+pub(crate) const WOMEN: [&str; 10] = [
     "Dee", "Toni", "Vera", "Tasha", "Kiki", "Rosa", "Lena", "Connie", "Nadia", "Faye",
 ];
 const MEN: [&str; 10] = [
@@ -196,7 +213,7 @@ impl Player {
     }
 
     fn has_trait_in_crew(&self, t: Trait) -> bool {
-        self.crew.iter().any(|m| m.trait_ == t)
+        self.crew.iter().any(|m| m.trait_ == t && m.away == 0)
     }
 
     fn dice_pays(&self) -> [i64; 6] {
@@ -328,15 +345,7 @@ impl Player {
                     approach,
                     held: self.holder(target),
                     odds: odds.chance,
-                    crew: self
-                        .crew
-                        .iter()
-                        .filter(|m| !m.hurt)
-                        .map(|m| Mate {
-                            name: m.name.clone(),
-                            trait_: m.trait_,
-                        })
-                        .collect(),
+                    crew: self.crew.iter().filter(|m| m.up()).map(Mate::of).collect(),
                 }
             }
         };
@@ -517,10 +526,8 @@ impl Player {
         let cost = self.recruit_cost();
         self.cash -= cost;
         self.crew.push(CrewMember {
-            name: who.name.clone(),
-            trait_: h.trait_,
-            loyalty: h.loyalty,
-            hurt: false,
+            face: who.face.clone(),
+            ..CrewMember::new(who.name.clone(), h.trait_, h.loyalty)
         });
         let met = format!("met:{}", h.id);
         if !self.flags.contains(&met) {
@@ -630,12 +637,10 @@ mod tests {
     }
 
     fn crew(w: &mut World, t: Trait) {
-        w.player_mut(ME).unwrap().crew.push(CrewMember {
-            name: "Lulu Reyes".into(),
-            trait_: t,
-            loyalty: 60,
-            hurt: false,
-        });
+        w.player_mut(ME)
+            .unwrap()
+            .crew
+            .push(CrewMember::new("Lulu Reyes", t, 60));
     }
 
     fn open(w: &World, act: Act) -> Opening {

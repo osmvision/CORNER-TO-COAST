@@ -413,11 +413,11 @@ impl Player {
     }
 
     fn foe_muscle(&self) -> i64 {
-        let up = self.crew.iter().filter(|m| !m.hurt).count() as i64;
+        let up = self.crew.iter().filter(|m| m.up()).count() as i64;
         let muscle = self
             .crew
             .iter()
-            .any(|m| m.trait_ == crate::Trait::Muscle && !m.hurt);
+            .any(|m| m.trait_ == crate::Trait::Muscle && m.up());
         5 * up.min(6) + if muscle { 5 } else { 0 } + (self.respect as i64 / 5).clamp(0, 15)
     }
 

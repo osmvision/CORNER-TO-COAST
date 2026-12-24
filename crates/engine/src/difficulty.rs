@@ -211,12 +211,7 @@ mod tests {
         }
         p.corners = corners as u32;
         p.crew = (0..crew)
-            .map(|i| CrewMember {
-                name: format!("N{i}"),
-                trait_: Trait::Loyal,
-                loyalty: 50,
-                hurt: false,
-            })
+            .map(|i| CrewMember::new(format!("N{i}"), Trait::Loyal, 50))
             .collect();
         p
     }
