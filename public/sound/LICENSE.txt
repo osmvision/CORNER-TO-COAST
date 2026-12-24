@@ -1,29 +1,60 @@
-Sound samples of Corner to Coast
-================================
+Music and sounds of Corner to Coast
+===================================
 
 Every recording here is in the public domain under Creative Commons Zero (CC0 1.0):
 https://creativecommons.org/publicdomain/zero/1.0/
-No credit is required; it is given with thanks. Each file was trimmed, faded, mixed to mono,
-resampled and levelled for the game. The grooves, bass lines, chords and melodies are the game's own.
+No credit is required; it is given with thanks. Checked on each page on 24 December 2026.
 
+
+MUSIC (folder music/)
+Written and produced by HoliznaCC0, from the Free Music Archive. Each track's own page says
+"licensed under a CC0 1.0 Universal License", "Instrumental: Yes" and "AI generated? No".
+Artist: https://freemusicarchive.org/music/holiznacc0/
+For the game: brought to one loudness (-17 LUFS), re-encoded to a small mp3, and the tracks longer than
+2:46 end there with a fade (all but Day Trips and Fresh Fit).
+
+  file                   title (album, year)                                    page
+  hooptie.mp3            Hooptie With The Windows Down (City Slacker, 2022)     https://freemusicarchive.org/music/holiznacc0/city-slacker/hooptie-with-the-windows-down/
+  coffee.mp3             Morning Coffee (Lo-fi And Chill, 2022)                 https://freemusicarchive.org/music/holiznacc0/lo-fi-and-chill/morning-coffee/
+  whatever.mp3           Whatever (Lo-fi And Chill, 2022)                       https://freemusicarchive.org/music/holiznacc0/lo-fi-and-chill/whatever-2/
+  day-trips.mp3          Day Trips (City Slacker, 2023)                         https://freemusicarchive.org/music/holiznacc0/city-slacker/day-trips/
+  fresh-fit.mp3          Fresh Fit (City Slacker, 2023)                         https://freemusicarchive.org/music/holiznacc0/city-slacker/fresh-fit/
+  make-money.mp3         Make Money (Bassic, 2022)                              https://freemusicarchive.org/music/holiznacc0/bassic/make-money/
+  never-giving-up.mp3    Never Giving Up (Left Overs, 2023)                     https://freemusicarchive.org/music/holiznacc0/left-overs/never-giving-up/
+  ugly-truth.mp3         Ugly Truth (Left Overs, 2022)                          https://freemusicarchive.org/music/holiznacc0/left-overs/ugly-truth/
+
+
+DICE, CHIPS AND CARDS
+Kenney (www.kenney.nl), "Casino Audio", CC0 1.0
+https://kenney.nl/assets/casino-audio
+https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+Each file was trimmed, faded, mixed to mono and levelled.
+
+  file          recording in the pack
+  chip-1.wav    chips-collide-1
+  chip-2.wav    chips-stack-3
+  chip-3.wav    chips-handle-3
+  chip-4.wav    chips-stack-6
+  pour.wav      chips-handle-5
+  shake.wav     dice-shake-3
+  throw-1.wav   dice-throw-1
+  throw-2.wav   dice-throw-2
+  die-1.wav     die-throw-1
+  die-2.wav     die-throw-4
+  card.wav      card-slide-3
+  bill.wav      card-place-1
+
+
+COINS
+  coins.wav     "Purchasing sound effect" by Spring Spring, CC0   https://opengameart.org/content/purchasing-sound-effect
+
+
+DRUMS AND RECORD
 From the Sonic Pi sample library, whose README places these samples under CC0
 https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples
 
   file              sample in Sonic Pi    author on Freesound   original
-  kick-808.wav      bd_fat                cubix                 http://freesound.org/people/cubix/sounds/124386/
   kick-dusty.wav    drum_heavy_kick       Zajo                  http://freesound.org/people/Zajo/sounds/4832/
-  snare-crack.wav   sn_dub                Adriak909             http://freesound.org/people/Adriak909/sounds/173142/
   snare-fat.wav     sn_dolf               Dolfeus               http://freesound.org/people/Dolfeus/sounds/57534/
-  hat.wav           hat_cab               cabled_mess           https://freesound.org/people/cabled_mess/sounds/363203/
-  hat-open.wav      drum_cymbal_open      menegass              http://www.freesound.org/people/menegass/sounds/100055/
-  scratch.wav       vinyl_scratch         hello_flowers         http://freesound.org/people/hello_flowers/sounds/28681/
-  backspin.wav      vinyl_backspin        il112                 http://freesound.org/people/il112/sounds/182316/
-  hiss.wav          vinyl_hiss            veezay                http://freesound.org/people/veezay/sounds/130393/
-  bass-c2.wav       bass_woodsy_c         ani_music             http://freesound.org/people/ani_music/sounds/165322/
 
-From the Versilian Community Sample Library (VCSL), "Upright Piano, Knight", CC0 1.0
-https://github.com/sgossner/VCSL  (Versilian Studios and contributors)
-
-  piano-f4.wav      Sustains/Player_vl1_rr1_F3.wav
-  piano-cs5.wav     Sustains/Player_vl1_rr1_C#4.wav
-  piano-a5.wav      Sustains/Player_vl1_rr1_A4.wav
+Every other sound (mallets, horns, wood knocks, swells, the street) is made by the game itself.

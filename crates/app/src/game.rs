@@ -386,6 +386,11 @@ pub fn GameScreen() -> impl IntoView {
         {
             year.set(Some(y.clone()));
         }
+        me.with_untracked(|m| {
+            if let Some(m) = m {
+                sound::fx::gains(&m.player, &v.player, lang.get_untracked());
+            }
+        });
         me.set(Some(v));
     };
 
@@ -587,9 +592,18 @@ pub fn GameScreen() -> impl IntoView {
         }
     });
 
-    // The groove follows the player: the table, a city's streets, or the world.
+    // The music follows the player: the table, a city's streets, the world, or trouble at the door.
+    let trouble = Memo::new(move |_| {
+        me.with(|m| {
+            m.as_ref().is_some_and(|m| {
+                m.player.heat >= 75 || crate::law::judge(Lang::En, &m.player).is_some()
+            })
+        })
+    });
     Effect::new(move |_| {
-        sound::fx::set_scene(if in_world.get() {
+        sound::fx::set_scene(if trouble.get() {
+            "tension"
+        } else if in_world.get() {
             "world"
         } else if dive.with(Option::is_some) {
             "street"

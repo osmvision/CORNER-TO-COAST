@@ -3580,6 +3580,29 @@ button.primary {
     }
   }
 
+  .sound-track {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    font: italic 600 0.875rem/1.25 var(--body);
+
+    button {
+      min-height: 44px;
+      padding: 0 10px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      box-shadow: none;
+      font: 800 0.8125rem/1.1 var(--label);
+
+      &:hover:not(:disabled) {
+        background: var(--ink);
+        color: var(--paper);
+      }
+    }
+  }
+
   .sound-volume {
     display: grid;
     gap: 4px;

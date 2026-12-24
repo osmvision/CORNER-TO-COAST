@@ -129,7 +129,10 @@ pub fn Celebration(
         };
         Some(match e.kind {
             EventKind::LevelUp { title, reward, .. } => big(
-                tx(Key::Promoted).into_any(),
+                {
+                    crate::sound::fx::payoff("rank", 0, lang.get_untracked());
+                    tx(Key::Promoted)
+                }.into_any(),
                 pick(title).into_any(),
                 view! { <p>{pick(reward)}</p> }.into_any(),
                 "level",

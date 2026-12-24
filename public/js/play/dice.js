@@ -41,7 +41,7 @@ const T = {
     toss: 'Throw', hold: 'Hold to shake, flick to throw', win: 'Pays!', bust: 'Busted', busted: 'You needed {n}.',
     kept: 'You walk away with {n}', sweep: 'Clean sweep!', knife: 'A knife comes out!', grab: 'Grab the pot',
     safe: 'You were faster.', cut: '30% of the pot is gone.', muscle: 'Your muscle puts it away.',
-    next: 'Next pot', now: 'Dice show {n}',
+    next: 'Next pot', now: 'Dice show {n}', run: '{n} in a row',
   },
   fr: {
     first: 'Fais le nombre ou plus : le pot grossit. En dessous, tout est perdu.',
@@ -49,7 +49,7 @@ const T = {
     toss: 'Lancer', hold: 'Maintiens pour secouer, lance d’un geste', win: 'Ça paie !', bust: 'Perdu', busted: 'Il fallait {n}.',
     kept: 'Tu repars avec {n}', sweep: 'Tout raflé !', knife: 'Un couteau !', grab: 'Attrape le pot',
     safe: 'Trop lent, le couteau !', cut: '30 % du pot s’envole.', muscle: 'Ton gros bras le calme.',
-    next: 'Pot suivant', now: 'Les dés font {n}',
+    next: 'Pot suivant', now: 'Les dés font {n}', run: '{n} d’affilée',
   },
 };
 
@@ -62,6 +62,8 @@ const CSS = `
 .pl-dice-steps{width:100%;display:flex;gap:6px;margin-top:8px}
 .pl-dice-steps i{flex:1;min-width:0;padding:5px 0;text-align:center;font:800 14px/1 var(--label,sans-serif);border:1.5px solid rgba(246,241,227,.35);color:rgba(246,241,227,.75)}
 .pl-dice-steps i.on{background:var(--paper,#f6f1e3);color:var(--ink,#121110);border-color:transparent}
+.pl-dice-steps i.hot{animation:pl-dice-pop .5s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pl-dice-pop{30%{transform:scale(1.22) rotate(-4deg);background:#f0c24b}}
 .pl-dice-steps i.next{border-color:#f0c24b;color:#f0c24b}
 .pl-dice-st{position:relative;background:linear-gradient(#4a4139 0 44%,#121110 44% 45%,#c9bb99 45%)}
 .pl-dice-wall{position:absolute;inset:0 0 55%;opacity:.5;background:repeating-linear-gradient(0deg,#16130f 0 2px,transparent 2px 22px),repeating-linear-gradient(90deg,#16130f 0 2px,transparent 2px 46px)}
@@ -79,8 +81,6 @@ const CSS = `
 .pl-dice-say.bad{background:var(--red,#c8201a);color:var(--paper,#f6f1e3)}
 .pl-dice-say.sum{top:auto;bottom:5%;left:auto;right:12px;transform:rotate(-5deg);font-size:52px;padding:4px 16px 8px;font-variant-numeric:lining-nums}
 @keyframes pl-dice-slam{from{opacity:0;scale:2.2}}
-.pl-dice-bill{position:absolute;top:34%;z-index:5;width:44px;height:24px;background:#9db183;border:2.5px solid var(--ink,#121110);box-shadow:inset 0 0 0 3px #dfe5c4;pointer-events:none;animation:pl-dice-fly .5s ease-in both}
-@keyframes pl-dice-fly{to{left:8%;top:-16%;transform:rotate(-200deg) scale(.5);opacity:.6}}
 .pl-dice-blade{display:block;width:150px;height:26px;margin:6px auto 0;animation:pl-dice-draw .3s cubic-bezier(.2,1.5,.4,1) .12s both}
 @keyframes pl-dice-draw{from{transform:translateX(90px) scaleX(.1)}}
 .pl-dice-bot{z-index:3;padding:12px 16px 14px;background:var(--paper,#f6f1e3);color:var(--ink,#121110);border-top:4px solid var(--ink,#121110)}
@@ -255,7 +255,7 @@ export function stop() {
 export function play(host, opts = {}) {
   stop();
   return new Promise((resolve) => {
-    const { lang = 'en', still = false, level = 'medium', seed = 1, first = false, stake = 60, hustler = false, muscle = false, cue, speed = 1 } = opts;
+    const { lang = 'en', still = false, level = 'medium', seed = 1, first = false, stake = 60, hustler = false, muscle = false, cue, sfx = {}, juice, speed = 1 } = opts;
     const t = T[lang] || T.en, say = (k, v = {}) => t[k].replace(/\{(\w+)\}/g, (_, x) => v[x]);
     const cash = (n) => (lang === 'fr' ? `${Math.round(n).toLocaleString('fr-FR')} $` : `$${Math.round(n).toLocaleString('en-US')}`);
     const pays = opts.pays || PAYS.map((x) => x * stake), plan = deal(seed, { level, hustler }), r = rng(seed ^ 0x5bd1e995);
@@ -296,7 +296,11 @@ export function play(host, opts = {}) {
     };
     let step = null;
     const wait = (ms) => new Promise((go) => waits.push({ at: clock + ms, go }));
-    const sound = (n) => { try { cue?.(n); } catch { /* sound is a bonus */ } };
+    const sound = (n, o) => { try { cue?.(n, o); } catch { /* sound is a bonus */ } };
+    // The richer sounds, when the page has them: they return a way to cut them short.
+    const fx = (n, ...a) => { try { return sfx[n]?.(...a); } catch { return null; } };
+    let hush = null;
+    const shower = (size, o = {}) => { if (!still) { try { juice?.({ size, host: g, print: (n) => `+${cash(n)}`, ...o }); } catch { /* so is this */ } } };
     const note = (x) => ($('[role=status]').textContent = x);
     const big = (text, sub = '', cls = '') => { const b = el('div', `pl-dice-say ${cls}`, `${text}${sub ? `<b>${sub}</b>` : ''}`); stg.append(b); return b; };
     const clear = () => stg.querySelectorAll('.pl-dice-say').forEach((x) => x.remove());
@@ -304,6 +308,7 @@ export function play(host, opts = {}) {
     const end = (result) => {
       if (dead) return;
       dead = true;
+      hush?.(); sound('shake', { on: false });
       cancelAnimationFrame(raf); size.disconnect();
       window.removeEventListener('keydown', key, true);
       g.remove();
@@ -313,17 +318,17 @@ export function play(host, opts = {}) {
     // Closing midway cannot undo a throw: what the dice already decided stands.
     live = { halt: () => end(sealed) };
 
-    const showPot = (n) => { shown = n; pot.textContent = cash(n); pot.classList.remove('pl-dice-grow'); void pot.offsetWidth; pot.classList.add('pl-dice-grow'); };
-    const steps = (won, next = -1) => g.querySelectorAll('.pl-dice-steps i').forEach((x, i) => { x.className = i < won ? 'on' : i === next ? 'next' : ''; });
-    const bills = () => {
-      if (still) return;
-      for (let i = 0; i < 5; i++) {
-        const b = el('i', 'pl-dice-bill');
-        b.style.cssText = `left:${14 + i * 16}%;animation-delay:${i * 45}ms`;
-        b.addEventListener('animationend', () => b.remove());
-        stg.append(b);
-      }
+    let tally = 0;
+    // The pot counts up to what it is now worth, `ms` long; losing it takes no time.
+    const showPot = (n, ms = 0) => {
+      const from = shown, me = ++tally, t0 = clock;
+      shown = n;
+      if (ms && !still) {
+        const tick = () => { if (me !== tally || dead) return; const p = Math.min(1, (clock - t0) / ms); pot.textContent = cash(from + (n - from) * p); if (p < 1) wait(30).then(tick); };
+        tick();
+      } else pot.textContent = cash(n); pot.classList.remove('pl-dice-grow'); void pot.offsetWidth; pot.classList.add('pl-dice-grow');
     };
+    const steps = (won, next = -1) => g.querySelectorAll('.pl-dice-steps i').forEach((x, i) => { x.className = i < won ? 'on' : i === next ? 'next' : ''; });
     const showNeed = () => {
       const n = plan.rounds[round].need, p = Math.round(odds(n) * 100);
       need.innerHTML = `<strong class="new">${n}+</strong><div><small>${t.need} ${n} ${t.plus}</small><em>${say('odds', { p })}</em><div class="pl-dice-bar${p < 60 ? ' hot' : ''}"><i style="transform:scaleX(${p / 100})"></i></div></div>`;
@@ -344,6 +349,7 @@ export function play(host, opts = {}) {
     async function toss(push = { x: 0, f: 1 }) {
       if (state !== 'hand' || dead) return;
       state = 'air'; hold = null; shake = 0;
+      sound('shake', { on: false }); sound('throw');
       row.querySelectorAll('button').forEach((b) => (b.disabled = true));
       clear();
       crowd.className = 'pl-dice-crowd lean';
@@ -357,9 +363,11 @@ export function play(host, opts = {}) {
         await new Promise((go) => {
           step = (dt) => {
             // The last tumbles run slower: that is where the money is.
-            const left = way.frames - s;
-            s += dt * 120 * (left > 30 ? 1.5 : odds(n) < 0.6 ? 0.6 : 0.95);
-            while (hits.length && hits[0][0] <= s) { const [, v] = hits.shift(); if (v > 0.5) { g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake'); } sound('dice'); }
+            const left = way.frames - s, slow = odds(n) < 0.6 ? 0.6 : 0.95;
+            s += dt * 120 * (left > 30 ? 1.5 : slow);
+            // The wait sounds the same whatever is coming.
+            if (!hush && left < 110) hush = fx('suspense', ((left - 30) / 180 + 30 / (120 * slow)) * 1000 / speed + 160) || (() => {});
+            while (hits.length && hits[0][0] <= s) { const [, v] = hits.shift(); if (v > 0.5) { g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake'); } sound('dice', { v }); }
             pose(Math.floor(s));
             if (s >= way.frames) { step = null; go(); }
           };
@@ -367,20 +375,26 @@ export function play(host, opts = {}) {
         await wait(140);
       }
       if (dead) return;
+      hush?.(); hush = null;
       note(say('now', { n: sum }));
       const ok = sum >= n;
-      big(sum, '', ok ? 'sum' : 'sum bad');
-      await wait(ok ? 420 : 520);
+      big(sum, ok && round ? say('run', { n: round + 1 }) : '', ok ? 'sum' : 'sum bad');
+      sound(ok ? 'stamp' : 'miss');
+      await wait(ok ? 260 : 420);
       if (dead) return;
       if (!ok) return bust();
       round++;
       crowd.className = 'pl-dice-crowd up';
-      bills(); steps(round); sound('cash');
-      await wait(still ? 0 : 240);
-      if (dead) return;
-      showPot(pays[round]);
-      if (round === 5) { await wait(450); return keep(); }
-      await wait(still ? 250 : 300);
+      // Each throw won in a row pays with a bigger, higher sound: the ladder is the pot's own.
+      const size = round === 5 ? 'huge' : round > 2 ? 'good' : 'small', ms = { small: 380, good: 640, huge: 1150 }[size];
+      steps(round); g.querySelectorAll('.pl-dice-steps i')[round - 1].classList.add('hot');
+      shower(size, { from: { x: stg.getBoundingClientRect().left + W / 2, y: stg.getBoundingClientRect().top + H * 0.55 }, to: pot });
+      fx('win', size, { step: round - 1 });
+      showPot(pays[round], ms);
+      if (round < 3) hush = fx('count', ms, { step: round - 1, bell: false, wait: 120 });
+      if (round === 5) { await wait(1500); return keep(); }
+      await wait(still ? 250 : 560);
+      hush = null;
       if (dead) return;
       ask();
     }
@@ -390,7 +404,7 @@ export function play(host, opts = {}) {
       crowd.className = 'pl-dice-crowd down';
       big(t.bust, say('busted', { n: plan.rounds[round].need }), 'bad'); showPot(0); steps(0); note(`${t.bust}. ${say('busted', { n: plan.rounds[round].need })}`); sound('bad');
       buttons([]);
-      await wait(1100);
+      await wait(1000);
       end({ rounds: round, bust: true, knife: false });
     }
 
@@ -405,8 +419,10 @@ export function play(host, opts = {}) {
       clear();
       const sub = knife ? (muscle ? t.muscle : t.cut) : say('kept', { n: cash(shown) });
       big(round === 5 && !knife ? t.sweep : knife && !muscle ? t.knife : cash(shown), sub, knife && !muscle ? 'bad' : '');
-      note(sub); buttons([]); sound(knife && !muscle ? 'bad' : 'good');
-      await wait(1100);
+      note(sub); buttons([]);
+      if (knife && !muscle) sound('bad');
+      else if (round < 5) { const size = round > 2 ? 'good' : 'small'; fx('win', size, { step: round }); shower(size, { from: stg, amount: shown }); }
+      await wait(round < 5 ? 1250 : 700);
       end({ rounds: round, bust: false, knife });
     }
 
@@ -442,6 +458,7 @@ export function play(host, opts = {}) {
       if (state !== 'hand' || hold) return;
       e.preventDefault();
       try { stg.setPointerCapture(e.pointerId); } catch { /* a made-up pointer */ }
+      sound('shake', { on: true });
       hold = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: clock, trail: [[e.clientX, e.clientY, performance.now()]] };
       crowd.classList.add('lean');
       if (still) return;
@@ -467,7 +484,7 @@ export function play(host, opts = {}) {
       const [a, b] = [hold.trail[0], hold.trail[hold.trail.length - 1]], ms = Math.max(16, b[2] - a[2]);
       const vx = (b[0] - a[0]) / ms, vy = (a[1] - b[1]) / ms;
       step = null; hold = null;
-      if (e.type === 'pointercancel') { dice = hand(); draw(); return; }
+      if (e.type === 'pointercancel') { sound('shake', { on: false }); dice = hand(); draw(); return; }
       toss({ x: Math.max(-1, Math.min(1, vx * 0.9)), f: Math.max(0.86, Math.min(1.16, 0.9 + vy * 0.14)) });
     };
     stg.addEventListener('pointerup', release);
