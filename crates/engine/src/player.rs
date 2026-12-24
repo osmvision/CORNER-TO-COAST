@@ -11,6 +11,8 @@ use crate::week::{WeekMark, WeekReport};
 use crate::world::Text;
 
 pub const HUSTLE_MAX: u8 = 6;
+/// Most energy a week can hand on to the next, on top of the usual maximum.
+pub const CARRY_MAX: u8 = 2;
 const LEDGER_KEEP: usize = 40;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -341,6 +343,9 @@ pub struct Player {
     /// The load on the road, the rumours and the last sale. See runs.rs.
     #[serde(default)]
     pub runs: crate::runs::Runs,
+    /// Out of town: only while the weeks of `World::fast_forward` play, never saved.
+    #[serde(skip)]
+    pub(crate) gone: Option<crate::campaign::Gone>,
 }
 
 /// A threat is announced a full week ahead, so there is always a turn to answer it in.
@@ -617,8 +622,9 @@ impl Player {
                 }
                 PEffect::Settle => self.settle(),
                 PEffect::Hustle(n) => {
-                    self.hustle =
-                        (self.hustle as i16 + *n as i16).clamp(0, self.hustle_max() as i16) as u8
+                    // Energy carried over the maximum is not lost to a good turn.
+                    let most = self.hustle_max().max(self.hustle) as i16;
+                    self.hustle = (self.hustle as i16 + *n as i16).clamp(0, most) as u8
                 }
                 PEffect::Recruit(name) => {
                     let m = first_night_member(name).unwrap_or(CrewMember::new(
@@ -899,7 +905,9 @@ impl Player {
             return;
         }
         self.ensure_hood();
-        self.hustle = (self.hustle + 1).min(self.hustle_max());
+        if self.hustle < self.hustle_max() {
+            self.hustle += 1;
+        }
         self.bank_night(tick);
         // Three points a week (24 ticks): what you did last month still counts.
         if tick.is_multiple_of(8) {
@@ -936,6 +944,7 @@ impl Player {
             && tick >= self.last_situation + 4
             && rng.range(1, 100) <= 30
             && let Some(id) = self.draw_storylet(tick, rng)
+            && !self.missed(tick, &id)
         {
             if crate::life::life_events().iter().any(|s| s.id == id) {
                 self.life.story_next = tick + self.story_gap(tick) * crate::TICKS_PER_WEEK;

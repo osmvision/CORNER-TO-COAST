@@ -295,12 +295,14 @@ An heir handover adds about 10–20 minutes. Early endings fall at 2 to 6 hours 
 - **Per year**: about 35–45 cards early, 25–35 later (bigger decisions, more weight each), 6 to 10 arc beats, 1 birthday, 4 seasonal beats, 1 Year in the Ledger.
 - **Content budget**: a full run shows about 600 cards. The 70 above are the backbone. Writing at least 250 Situations (with variables such as `{power}`, names and places) and up to 350 gives enough variety for a second life to feel different.
 
-### Fast-forward rules
+### The two time buttons
 
-- A **Skip to next event** button appears when no open card needs an answer. Skipped weeks use the player's standing plan (hold corners, collect the take, lie low if Heat > 60).
-- Fast-forward **always stops** for: a major card, an arc beat, a birthday, any threat to a held corner, Heat crossing 50 or 80, Health below 40, or a goal being reached.
-- Skipped weeks can't cause a major loss. A threat waits for a deliberate answer, as required by `CLAUDE.md` (no destructive offline timers).
-- A one-card **recap** lists what happened during the skip ("*6 weeks: +$1,140, Heat −12, Lulu's run is back*").
+- **End the week** (stay on the block): the full take comes in, and up to 2 unspent energy is carried over the usual maximum (8/6).
+- **Leave town**: the player is away until somebody needs them, 8 weeks at most. Each week: Heat −12 on top of the usual cooling, Health +4, the wounded mend twice as fast; in exchange 60% of the take, Respect −1, and no energy carried.
+- Leaving town **stops** for: a story card, a card that follows from the player's own moves, a threat, a truck in trouble, a lost corner, news of a city, Heat crossing 80, Health falling below 40, a promotion. Small business and birthdays pass and are written in the Ledger; the small cards come back later.
+- The button appears once childhood is over (its ten weeks each bring a card). In prison one button passes the weeks (no deal, no energy kept). In the last chapter one button lives a year.
+- Weeks away can't cause a major loss. A threat waits for a deliberate answer, as required by `CLAUDE.md` (no destructive offline timers).
+- The calendar's pages fall with the running total, then one line says what the trip brought and cost.
 
 ### When the big arcs land
 

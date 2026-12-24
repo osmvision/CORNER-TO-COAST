@@ -1310,7 +1310,7 @@ impl World {
             .map(|c| (c.id.clone(), c.name.clone()))
             .collect();
         let Ok(p) = self.player_mut(id) else { return };
-        p.cash += take;
+        p.cash += p.till(take, 0);
         p.empire.take = take;
         let old = p.life.stage == Stage::LastChapter;
         let (mut told, mut lost) = (Vec::new(), Vec::new());

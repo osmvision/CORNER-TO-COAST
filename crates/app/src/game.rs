@@ -16,7 +16,7 @@ use crate::empire::{self, CityList, EmpireBar};
 use crate::hood::CornerSheet;
 use crate::i18n::{self, Key, Lang, t};
 use crate::inspect::PlaceInspector;
-use crate::life::{LifeCards, LifePanel, Move, RetireButton, TimeBar};
+use crate::life::{LifeCards, LifePanel, Move, Passing, RetireButton, TimeBar, WeeksGoBy};
 use crate::lives::LivesMenu;
 use crate::map3d::{self, Hover, Map3D, MapMode, fx};
 use crate::modes::MapModes;
@@ -294,6 +294,8 @@ pub fn GameScreen() -> impl IntoView {
     let printed = Memo::new(move |_| year.with(Option::is_some));
     let show_end = RwSignal::new(false);
     let busy = RwSignal::new(false);
+    // Weeks skipped, shown going by before their news.
+    let passing = RwSignal::new(None::<Passing>);
     // On a phone the player's file is a strip that opens into the full dossier. On a wide
     // screen the file is always open, and this opens the second column.
     let dossier = RwSignal::new(false);
@@ -961,28 +963,28 @@ pub fn GameScreen() -> impl IntoView {
                 Move::Retire => retire(id).await,
                 Move::Heir(gender, portrait) => meet_heir(id, gender, portrait).await,
             };
-            busy.set(false);
             match answer {
                 Ok(v) => {
-                    turned.set_value(true);
-                    let skipped = v
-                        .player
-                        .life
-                        .skip
-                        .clone()
-                        .filter(|s| skipping && s.turns > 0 && v.situation.is_none());
-                    let old = v.player.life.stage == engine::Stage::LastChapter;
-                    apply(v);
-                    if let Some(s) = skipped {
-                        show(
-                            i18n::skipped(lang.get_untracked(), &s, old),
-                            Tone::Plain,
-                            "you",
-                        );
+                    let skip = (v.player.life.skip.clone()).filter(|s| skipping && s.turns > 0);
+                    let (line, tick) = (skip.clone(), v.tick);
+                    let then = Callback::new(move |()| {
+                        busy.set(false);
+                        turned.set_value(true);
+                        apply(v.clone());
+                        if let Some(s) = &line {
+                            show(i18n::skipped(lang.get_untracked(), s), Tone::Plain, "you");
+                        }
+                        ticks.update(|t| *t += 1);
+                    });
+                    match skip.filter(|_| !crate::cutin::reduced_motion()) {
+                        Some(skip) => passing.set(Some(Passing { skip, tick, then })),
+                        None => then.run(()),
                     }
-                    ticks.update(|t| *t += 1);
                 }
-                Err(e) => fail(e),
+                Err(e) => {
+                    busy.set(false);
+                    fail(e)
+                }
             }
         });
     });
@@ -1150,6 +1152,7 @@ pub fn GameScreen() -> impl IntoView {
             })}
             <RecapCard recap=away lang fill=fill_here weekly on_paper=Callback::new(move |_| paper.set(true))/>
             {move || (ready.get() && joined.get()).then(|| view! { <LifeCards me lang fill=fill_here year show_end show_lives busy on_move/> })}
+            <WeeksGoBy passing lang/>
             <Celebration queue=celebrations lang fill=fill_here/>
             <HoverCard hover world me lang/>
             <DiveBar dive place world me lang/>

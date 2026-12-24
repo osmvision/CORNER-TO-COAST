@@ -40,7 +40,7 @@ impl Player {
             return Err(GameError::NoNight);
         }
         self.nights -= 1;
-        self.hustle = self.hustle_max();
+        self.hustle = self.hustle.max(self.hustle_max());
         self.heat = self.heat.saturating_sub(3);
         let text = tx(
             "You call it a night. In the morning the crew is waiting on the stoop, coffee in hand, ready to go.",

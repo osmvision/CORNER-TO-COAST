@@ -1,0 +1,133 @@
+/* ── Two ways to let time run ───────────────────────────── */
+
+.time-bar button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+
+  small {
+    display: flex;
+    gap: 6px;
+    font: 700 0.8125rem/1 var(--label);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    color: inherit;
+  }
+
+  i {
+    font-style: normal;
+  }
+}
+
+// What a week out of town gives, and what it costs.
+.time-bar .skip-btn {
+  .gain {
+    color: var(--ink);
+  }
+
+  .cost {
+    color: var(--red-text);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) span {
+      color: var(--paper);
+    }
+  }
+
+  &:disabled span {
+    color: inherit;
+  }
+}
+
+// Both names on one line, down to the narrowest phones.
+@media (max-width: 760px), (max-height: 500px) {
+  .time-bar button {
+    max-width: 142px;
+  }
+}
+
+@media (max-width: 379px) {
+  .time-bar button {
+    max-width: 128px;
+
+    small {
+      gap: 4px;
+    }
+  }
+}
+
+/* ── The weeks go by ────────────────────────────────────── */
+
+.weeks-by {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  border: 0;
+  letter-spacing: 0;
+  text-transform: none;
+
+  // It covers the screen: under a mouse it must not turn to ink like other buttons.
+  &,
+  &:hover:not(:disabled),
+  &:active:not(:disabled) {
+    background: rgba(18, 17, 16, 0.45);
+    color: var(--ink);
+    transform: none;
+  }
+}
+
+.cal {
+  position: relative;
+  width: 168px;
+  height: 196px;
+  // The pages still to come, under the one on top.
+  background: var(--paper-shade);
+  border: 3px solid var(--ink);
+  box-shadow: var(--hard);
+  perspective: 700px;
+}
+
+.cal-page {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  justify-items: center;
+  padding-bottom: 12px;
+  background: var(--paper);
+  transform-origin: 50% 0;
+
+  span {
+    width: 100%;
+    padding: 9px 0;
+    background: var(--red);
+    color: var(--paper);
+    font: 700 0.875rem/1 var(--label);
+  }
+
+  b {
+    align-self: center;
+    font: 900 4.25rem/1 var(--display);
+  }
+
+  em {
+    font: 700 0.9375rem/1.3 var(--label);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &.falls {
+    animation: page-falls 380ms ease-in both;
+  }
+}
+
+@keyframes page-falls {
+  to {
+    opacity: 0;
+    transform: translate(26px, 230px) rotate(14deg) rotateX(35deg);
+  }
+}

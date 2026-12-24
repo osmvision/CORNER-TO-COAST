@@ -15,8 +15,8 @@ use crate::hood::{Holder, corners, districts};
 use crate::identity::Temperament;
 use crate::life::{Ending, endings, life_events};
 use crate::player::{
-    Choice, CrewMember, Entry, GameError, PEffect, Player, Situation, Stage, Stat, Tone, situation,
-    situations, tx,
+    CARRY_MAX, Choice, CrewMember, Entry, GameError, PEffect, Player, Situation, Stage, Stat, Tone,
+    situation, situations, tx,
 };
 use crate::rng::{Rng, fnv};
 use crate::world::{Text, World};
@@ -303,7 +303,7 @@ pub struct Headline {
     pub text: Text,
 }
 
-/// The recap card after a fast-forward.
+/// What a fast-forward passed over: what it brought, and what it cost.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Skip {
     /// Turns skipped: weeks, or years in the last chapter.
@@ -311,7 +311,46 @@ pub struct Skip {
     pub cash: i64,
     pub heat: i64,
     pub respect: i64,
+    #[serde(default)]
+    pub health: i64,
+    /// Out of town, not in a cell or in old age: the deal of `AWAY_TAKE` and the rest applied.
+    #[serde(default)]
+    pub gone: bool,
+    /// What nobody collected meanwhile.
+    #[serde(default)]
+    pub lost: i64,
+    /// The running total, turn by turn.
+    #[serde(default)]
+    pub weeks: Vec<WeekAway>,
 }
+
+/// Where things stood after one of the turns skipped, against the day it all began.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WeekAway {
+    pub cash: i64,
+    pub heat: i64,
+}
+
+/// Out of town for a week: see `World::fast_forward`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Gone {
+    /// What nobody was there to collect.
+    lost: i64,
+    /// Somebody already came by for nothing this week.
+    told: bool,
+}
+
+/// Each week out of town: heat and respect lost, health back, and the percent of the take that
+/// still comes in with nobody watching the till.
+pub const AWAY_COOL: u8 = 12;
+pub const AWAY_HEAL: u8 = 4;
+pub const AWAY_RESPECT: i32 = 1;
+pub const AWAY_TAKE: i64 = 60;
+/// The longest trip in one go, and the longest stretch of a sentence, in weeks.
+const TRIP_MOST: u32 = 8;
+const CELL_MOST: u32 = 26;
+/// Cards from this weight up will not wait for the player to come home.
+const SMALL_CARD: u32 = 12;
 
 /// An ending by id: from data/endings.ron, or one of the two built-in fallbacks.
 pub fn ending(id: &str) -> Option<&'static Ending> {
@@ -710,6 +749,69 @@ impl Player {
         } else {
             None
         }
+    }
+
+    // ── Two ways to let time run ──
+
+    /// The energy that ending the week now would hand on to the next one.
+    pub fn kept_energy(&self) -> u8 {
+        if self.in_prison() || self.life.stage == Stage::LastChapter {
+            return 0;
+        }
+        self.hustle.min(CARRY_MAX)
+    }
+
+    /// Whether there is any point in leaving town: not in the first weeks, when somebody needs
+    /// them every day, not from a cell, not in old age, when a turn is a year, and not once it is
+    /// over.
+    pub fn can_leave(&self) -> bool {
+        let settled = !matches!(self.life.stage, Stage::Childhood | Stage::LastChapter);
+        settled && !self.in_prison() && !self.campaign_over()
+    }
+
+    /// The most turns one fast-forward passes.
+    pub fn longest_skip(&self) -> u32 {
+        if self.can_leave() {
+            TRIP_MOST
+        } else {
+            CELL_MOST
+        }
+    }
+
+    /// What reaches the pocket of a week's take. `cut` is the percent the crew has of it.
+    pub(crate) fn till(&mut self, take: i64, cut: i64) -> i64 {
+        let Some(gone) = &mut self.gone else {
+            return take;
+        };
+        let got = take * AWAY_TAKE / 100;
+        let net = |n: i64| n - n * cut / 100;
+        gone.lost += net(take) - net(got);
+        got
+    }
+
+    /// Out of town, small business finds the door shut: a line in the Ledger, once a week, and
+    /// the card stays in the deck for another day. The story, and what follows from the player's
+    /// own moves, finds them anywhere.
+    pub(crate) fn missed(&mut self, tick: u64, id: &str) -> bool {
+        let Some(gone) = &mut self.gone else {
+            return false;
+        };
+        let told = std::mem::replace(&mut gone.told, true);
+        let Some(s) = situation(id) else { return false };
+        let small = s.weight <= SMALL_CARD
+            && (s.repeatable || situations().iter().any(|o| o.id == id))
+            && !s.id.starts_with("qy_");
+        if small && !told {
+            self.note(
+                tick,
+                tx(
+                    format!("Somebody came by: {}. You were out of town.", s.title.en),
+                    format!("On est passé te voir : {}. Tu étais au vert.", s.title.fr),
+                ),
+                Tone::Plain,
+            );
+        }
+        small
     }
 
     // ── Changing the life ──
@@ -1484,7 +1586,6 @@ impl Player {
 /// What a fast-forward watches to know when to stop.
 struct Watch {
     warned: bool,
-    year: i32,
     heat: u8,
     health: u8,
     inside: bool,
@@ -1513,7 +1614,12 @@ impl World {
     /// regent runs things (weeks go by on their own) until a young heir comes of age.
     pub(crate) fn settle(&mut self, id: &str) -> Result<(), GameError> {
         let tick = self.tick;
-        self.player_mut(id)?.settle_fall(tick, endings());
+        let p = self.player_mut(id)?;
+        p.settle_fall(tick, endings());
+        if p.life.regent.is_some() {
+            // The regent watches the till.
+            p.gone = None;
+        }
         let mut weeks = 0u32;
         while self
             .player(id)
@@ -1626,11 +1732,14 @@ impl World {
         Ok(())
     }
 
-    /// Skips turns (weeks, or years in the last chapter) until something needs the player:
-    /// a storylet or a threat at the door, a new warning, a birthday (weekly turns only), a
-    /// promotion offer, a succession, an ending, Heat crossing 50 or 80, Health under 40,
-    /// a release from prison, or a lost corner. Returns the turns skipped; 0 if something
-    /// already waits. Skipped weeks follow the standing plan: hold, collect, lie low if Heat > 60.
+    /// Skips turns (weeks, or years in the last chapter) until something needs the player: a
+    /// storylet or a threat at the door, a new warning, a truck in trouble, a promotion offer, a
+    /// succession, an ending, Heat crossing 80, Health under 40, a release from prison, a lost
+    /// corner, or news of a city. Birthdays and small business pass; they are in the Ledger.
+    /// Returns the turns skipped; 0 if something already waits.
+    ///
+    /// A player who can leave town is away for those weeks: heat falls, bodies mend faster, but
+    /// the till runs light, respect slips and no energy is carried over.
     pub fn fast_forward(&mut self, id: &str, max_weeks: u32) -> Result<u32, GameError> {
         let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
         if p.campaign_over() {
@@ -1639,16 +1748,22 @@ impl World {
         if p.in_first_night() {
             return Err(GameError::FirstNightFirst);
         }
+        if p.threat_at_door() {
+            return Err(GameError::AnswerFirst);
+        }
         if p.situation.is_some() || p.life.promotion.is_some() || p.life.succession.is_some() {
             return Ok(0);
         }
-        let (cash, heat, respect) = (p.cash, p.heat as i64, p.respect as i64);
-        let mut turns = 0;
-        while turns < max_weeks {
-            let p = self.player_mut(id)?;
+        let (cash, heat) = (p.cash, p.heat as i64);
+        let (respect, health) = (p.respect as i64, p.life.health as i64);
+        let mut skip = Skip {
+            gone: p.can_leave(),
+            ..Skip::default()
+        };
+        while skip.turns < max_weeks {
+            let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
             let w = Watch {
                 warned: p.foe_warned(),
-                year: p.life.year,
                 heat: p.heat,
                 health: p.life.health,
                 inside: p.in_prison(),
@@ -1658,7 +1773,12 @@ impl World {
             let old = p.life.stage == Stage::LastChapter;
             let alarm = self.empire_alarm(id);
             let p = self.player_mut(id)?;
-            if p.heat > 60 {
+            if skip.gone {
+                p.gone = Some(Gone::default());
+                p.heat = p.heat.saturating_sub(AWAY_COOL);
+                p.life.health = (p.life.health + AWAY_HEAL).min(100);
+                p.respect -= AWAY_RESPECT.min(p.respect.max(0));
+            } else if p.heat > 60 {
                 p.heat -= 12;
             }
             if old {
@@ -1666,23 +1786,27 @@ impl World {
             } else {
                 self.play_week(id)?;
             }
-            turns += 1;
+            skip.turns += 1;
             let now = self.empire_alarm(id);
             let p = self.player_mut(id)?;
             p.hustle = p.hustle_max();
+            skip.lost += p.gone.take().map_or(0, |g| g.lost);
+            skip.weeks.push(WeekAway {
+                cash: p.cash - cash,
+                heat: p.heat as i64 - heat,
+            });
             let crossed = |a: u8, b: u8, line: u8| a < line && b >= line;
             let stop = p.situation.is_some()
                 || p.run_waits()
                 || p.life.promotion.is_some()
                 || p.life.succession.is_some()
                 || p.campaign_over()
-                || (!old && p.life.year != w.year)
                 || (p.threat.is_some() && !w.threat)
                 || (p.foe_warned() && !w.warned)
-                || crossed(w.heat, p.heat, 50)
                 || crossed(w.heat, p.heat, 80)
                 || (w.health >= 40 && p.life.health < 40)
-                || (w.inside && !p.in_prison())
+                || w.inside != p.in_prison()
+                || old != (p.life.stage == Stage::LastChapter)
                 || p.corners < w.corners
                 || (now.0 && !alarm.0)
                 || (now.1 && !alarm.1)
@@ -1692,13 +1816,26 @@ impl World {
                 break;
             }
         }
+        let tick = self.tick;
         let p = self.player_mut(id)?;
-        p.life.skip = Some(Skip {
-            turns,
-            cash: p.cash - cash,
-            heat: p.heat as i64 - heat,
-            respect: p.respect as i64 - respect,
-        });
+        skip.cash = p.cash - cash;
+        skip.heat = p.heat as i64 - heat;
+        skip.respect = p.respect as i64 - respect;
+        skip.health = p.life.health as i64 - health;
+        let (turns, lost) = (skip.turns, skip.lost);
+        if skip.gone && !p.campaign_over() && p.life.succession.is_none() {
+            p.note(
+                tick,
+                tx(
+                    format!("Back on the block. Weeks out of town: {turns}. Never collected: ${lost}."),
+                    format!(
+                        "De retour dans le quartier. Semaines au vert : {turns}. Jamais encaissé : {lost} $."
+                    ),
+                ),
+                Tone::Plain,
+            );
+        }
+        p.life.skip = Some(skip);
         Ok(turns)
     }
 }
@@ -2381,6 +2518,8 @@ mod tests {
         empire_take: BTreeMap<i32, (i64, usize)>,
         /// The Law: raids at the door, raids that landed, lawyers, and cash gone to all of it.
         law: BTreeMap<&'static str, i64>,
+        /// Times out of town.
+        trips: u32,
     }
 
     /// Walks into the gang's places: takes the next one when the fight is on, robs one otherwise.
@@ -2456,7 +2595,8 @@ mod tests {
         let urgent = pl.case_left() <= 1;
         *law.entry("most cards").or_default() =
             (pl.law.board.len() as i64).max(law.get("most cards").copied().unwrap_or(0));
-        if !careful || pl.law.board.len() < 2 || pl.blocked().is_some() {
+        let down = pl.blocked().is_some() || pl.life.health < HURT_HEALTH;
+        if !careful || pl.law.board.len() < 2 || down {
             return;
         }
         let best = (pl.law.board.iter())
@@ -2585,6 +2725,8 @@ mod tests {
 
     /// Plays one life from the First Night to its ending, with random open choices and actions.
     fn careless_life(seed: u64, mode: crate::Difficulty) -> Tally {
+        let time = std::env::var("TIME").unwrap_or_default();
+        let time = time.as_str();
         let mut w = crate::starting_world(seed).unwrap();
         let city = w.cities[0].id.clone();
         w.join(ID, "Rosa Vance", "", &city).unwrap();
@@ -2727,11 +2869,23 @@ mod tests {
             }
             t.heat.push(p(&w).heat);
             t.echoed.extend(p(&w).life.echoed.iter().cloned());
-            // Half the lives skip ahead, half play every turn.
-            if (seed / STYLES).is_multiple_of(2) {
-                w.end_week(ID).unwrap();
-            } else {
+            // Half the lives never leave the block. Of the others, whoever plays to win goes when
+            // it is hot or somebody is hurt, and the rest go every time.
+            // TIME=stay, sense or leave makes everybody do the same, to weigh the two buttons.
+            let pl = p(&w);
+            let worn = pl.heat > 45 || pl.life.health < 45 || pl.crew.iter().any(|m| m.hurt);
+            let careful = seed % STYLES == 2;
+            let leave = match time {
+                "stay" => false,
+                "leave" => true,
+                "sense" => worn,
+                _ => !(seed / STYLES).is_multiple_of(2) && (worn || !careful),
+            };
+            t.trips += u32::from(leave && pl.can_leave());
+            if leave || pl.in_prison() {
                 assert!(w.fast_forward(ID, 4).unwrap() > 0, "seed {seed} stuck");
+            } else {
+                w.end_week(ID).unwrap();
             }
             let now = p(&w).empire.holds.len();
             t.won += now.saturating_sub(cities) as u32;
@@ -2957,7 +3111,9 @@ mod tests {
                 *why.entry(k).or_default() += n;
             }
             println!(
-                " {why:?}, wars {}, won {}, lost {}, most at once {} (best {}), first {}, coast {} of {} in {:?}",
+                " {why:?}, trips {} of {} turns, wars {}, won {}, lost {}, most at once {} (best {}), first {}, coast {} of {} in {:?}",
+                mid(mine().map(|t| t.trips as i64).collect()),
+                mid(mine().map(|t| t.turns as i64).collect()),
                 mid(mine().map(|t| t.wars as i64).collect()),
                 mid(mine().map(|t| t.won as i64).collect()),
                 mid(mine().map(|t| t.fell as i64).collect()),
@@ -3120,6 +3276,159 @@ mod tests {
         if !p(&w).campaign_over() {
             assert_eq!(date_at(w.tick).year, year + n as i32);
         }
+    }
+
+    /// A grown boss with four corners and a crew, on a week with nothing planned.
+    fn boss() -> World {
+        let mut w = world();
+        jump_to(&mut w, 1986);
+        let t = w.tick;
+        let pl = pm(&mut w);
+        pl.start_life(t);
+        pl.life.stage = Stage::Crew;
+        pl.life.story_next = t + 100 * TICKS_PER_WEEK;
+        pl.last_situation = t;
+        pl.respect = 80;
+        pl.hustle = pl.hustle_max();
+        pl.ensure_hood();
+        for s in &mut pl.hood {
+            if ["stoop", "kim", "shelter", "rialto"].contains(&s.id.as_str()) {
+                s.holder = Holder::You;
+            }
+        }
+        pl.corners = 4;
+        pl.crew = ["Ox", "Bea"]
+            .map(|n| CrewMember::new(n, crate::Trait::Loyal, 70))
+            .to_vec();
+        w
+    }
+
+    #[test]
+    fn energy_left_over_is_carried_into_the_next_week_up_to_two() {
+        for (left, next) in [(0, 6), (1, 7), (2, 8), (6, 8)] {
+            let mut w = boss();
+            pm(&mut w).hustle = left;
+            assert_eq!(p(&w).kept_energy(), left.min(CARRY_MAX));
+            w.end_week(ID).unwrap();
+            assert_eq!((p(&w).hustle, p(&w).hustle_max()), (next, 6));
+        }
+        // Eight never becomes ten, and a good turn does not cut it back to six.
+        let mut w = boss();
+        pm(&mut w).hustle = 8;
+        let t = w.tick;
+        pm(&mut w).apply(t, &[PEffect::Hustle(1)]);
+        assert_eq!(p(&w).hustle, 8);
+        pm(&mut w).apply(t, &[PEffect::Hustle(-1)]);
+        assert_eq!(p(&w).hustle, 7);
+        w.end_week(ID).unwrap();
+        assert_eq!(p(&w).hustle, 8);
+    }
+
+    #[test]
+    fn leaving_town_cools_and_heals_but_the_till_runs_light() {
+        let mut stay = boss();
+        for pl in &mut stay.players {
+            pl.heat = 60;
+            pl.life.health = 40;
+            pl.crew[0].hurt = true;
+        }
+        let mut away = stay.clone();
+        stay.end_week(ID).unwrap();
+        assert_eq!(away.fast_forward(ID, 1).unwrap(), 1);
+        let (s, a) = (p(&stay), p(&away));
+        let skip = a.life.skip.clone().unwrap();
+        assert!(a.heat + 10 <= s.heat, "{} against {}", a.heat, s.heat);
+        assert_eq!(a.life.health, s.life.health + AWAY_HEAL);
+        assert!(a.crew[0].weak < s.crew[0].weak);
+        assert!(!a.crew[0].hurt && !s.crew[0].hurt);
+        assert_eq!((a.hustle, s.hustle), (6, 8));
+        assert_eq!(a.respect, s.respect - AWAY_RESPECT);
+        let (full, light) = (s.weeks.last().unwrap(), a.weeks.last().unwrap());
+        assert_eq!(light.take, full.take * AWAY_TAKE / 100);
+        assert_eq!(s.cash - a.cash, skip.lost + (s.walks_off() - a.walks_off()));
+        assert!(skip.gone && skip.lost > 0 && skip.heat < 0 && skip.health > 0);
+        assert_eq!(a.gone, None, "home again");
+    }
+
+    #[test]
+    fn a_quiet_trip_lasts_and_small_business_goes_to_the_ledger() {
+        let mut weeks = Vec::new();
+        let mut turned_away = 0;
+        for seed in 0..20 {
+            let mut w = boss();
+            w.seed = seed;
+            let most = p(&w).longest_skip();
+            let turns = w.fast_forward(ID, most).unwrap();
+            let pl = p(&w);
+            let skip = pl.life.skip.as_ref().unwrap();
+            assert_eq!(skip.weeks.len() as u32, turns);
+            assert_eq!(skip.weeks.last().unwrap().cash, skip.cash);
+            turned_away += (pl.ledger.iter())
+                .filter(|e| e.text.en.starts_with("Somebody came by"))
+                .count();
+            // Whoever could not get through still can, once the player is home.
+            assert!(!pl.has_flag("seen:reporter"));
+            weeks.push(turns);
+        }
+        weeks.sort_unstable();
+        assert!(weeks[10] >= 4, "{weeks:?}");
+        assert!(turned_away > 0);
+    }
+
+    #[test]
+    fn no_trip_at_first_from_a_cell_in_old_age_or_with_somebody_at_the_door() {
+        // At sixteen somebody needs them every day of the first weeks.
+        assert!(!p(&world()).can_leave());
+        // Inside, time still passes, a few weeks at a time, under the old rules.
+        let mut w = boss();
+        let t = w.tick;
+        pm(&mut w).apply(t, &[PEffect::Prison(6)]);
+        assert!(!p(&w).can_leave());
+        assert_eq!(p(&w).kept_energy(), 0);
+        let (respect, most) = (p(&w).respect, p(&w).longest_skip());
+        assert!(w.fast_forward(ID, most).unwrap() > 0);
+        let skip = p(&w).life.skip.clone().unwrap();
+        assert!(!skip.gone && skip.lost == 0);
+        assert!(p(&w).respect >= respect);
+        let mut w = boss();
+        pm(&mut w).apply(t, &[PEffect::Prison(3)]);
+        w.end_week(ID).unwrap();
+        assert_eq!(p(&w).hustle, p(&w).hustle_max(), "nothing to carry");
+
+        // In the last chapter a turn is a year, and one button is enough.
+        let mut w = boss();
+        jump_to(&mut w, 2010);
+        pm(&mut w).life.stage = Stage::LastChapter;
+        assert!(!p(&w).can_leave());
+        assert_eq!(p(&w).kept_energy(), 0);
+
+        // A raid at the door is answered before anything else.
+        let mut w = boss();
+        pm(&mut w).situation = Some(crate::RAID_DOOR.into());
+        let before = w.tick;
+        assert_eq!(w.fast_forward(ID, 8).unwrap_err(), GameError::AnswerFirst);
+        assert_eq!(w.end_week(ID).unwrap_err(), GameError::AnswerFirst);
+        assert_eq!(w.tick, before);
+        // One announced while away brings the player home.
+        let mut w = boss();
+        pm(&mut w).threat = Some(crate::player::Threat {
+            kind: crate::player::ThreatKind::Rivals,
+            due: before + TICKS_PER_WEEK,
+        });
+        pm(&mut w).respect = 0;
+        assert_eq!(w.fast_forward(ID, 8).unwrap(), 1);
+        assert_eq!(p(&w).situation.as_deref(), Some(crate::player::RIVALS_DOOR));
+    }
+
+    #[test]
+    fn a_save_from_before_the_two_choices_opens() {
+        let old: Skip = ron::from_str("(turns: 3, cash: 40, heat: -9, respect: 0)").unwrap();
+        assert_eq!((old.turns, old.gone, old.weeks.len()), (3, false, 0));
+        let mut w = boss();
+        w.fast_forward(ID, 1).unwrap();
+        let saved = ron::to_string(p(&w)).unwrap();
+        assert!(!saved.contains("gone:Some"), "being away is never saved");
+        assert_eq!(&ron::from_str::<Player>(&saved).unwrap(), p(&w));
     }
 
     #[test]

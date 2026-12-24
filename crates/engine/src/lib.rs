@@ -32,10 +32,11 @@ pub use board::{Board, Leaderboard, Rank};
 pub use book::{BookSet, Page, book_sets, page, pages};
 pub use calendar::{Era, GameDate, TICKS_PER_WEEK, date_at, era_at, real_day};
 pub use campaign::{
-    CHILDHOOD_WEEKS, COMING_OF_AGE, COOLDOWN_WEEKS, Child, FALLBACK_EARLY_ENDING, FALLBACK_ENDING,
-    Fall, Forebear, HEIR_MIN_AGE, HURT_HEALTH, Headline, HeirKind, LIFE_SENTENCE_WEEKS, Life,
-    OLD_AGE_DEATH, OLD_AGE_YEAR, OLDEST, PANIC_NERVE, Regent, START_AGE, START_YEAR, Skip,
-    Succession, YearMark, YearReport, ending, stage_goal, stage_name,
+    AWAY_COOL, AWAY_HEAL, AWAY_TAKE, CHILDHOOD_WEEKS, COMING_OF_AGE, COOLDOWN_WEEKS, Child,
+    FALLBACK_EARLY_ENDING, FALLBACK_ENDING, Fall, Forebear, HEIR_MIN_AGE, HURT_HEALTH, Headline,
+    HeirKind, LIFE_SENTENCE_WEEKS, Life, OLD_AGE_DEATH, OLD_AGE_YEAR, OLDEST, PANIC_NERVE, Regent,
+    START_AGE, START_YEAR, Skip, Succession, WeekAway, YearMark, YearReport, ending, stage_goal,
+    stage_name,
 };
 pub use crew::{Down, Level, TEAM, TEAM_GONE, TEAM_HURT, TEAM_JAIL};
 pub use difficulty::Difficulty;
@@ -63,9 +64,9 @@ pub use nemesis::{
 pub use night::{NIGHT_EVERY, NIGHTS_MAX};
 pub use play::{Answers, Game, Mate, Opening, Outcome, Played, Someone};
 pub use player::{
-    Act, Choice, CrewMember, Entry, FIRST_NIGHT, GameError, HUSTLE_MAX, Player, RAID_DOOR,
-    RIVALS_DOOR, Rung, Situation, Stage, Stat, Threat, ThreatKind, Tone, Trait, situation,
-    situations, valid_id,
+    Act, CARRY_MAX, Choice, CrewMember, Entry, FIRST_NIGHT, GameError, HUSTLE_MAX, Player,
+    RAID_DOOR, RIVALS_DOOR, Rung, Situation, Stage, Stat, Threat, ThreatKind, Tone, Trait,
+    situation, situations, valid_id,
 };
 pub use progress::{
     Event, EventKind, Perk, Recap, SHIFT_CAP, ShiftPreview, Snapshot, Title, level_for, title,

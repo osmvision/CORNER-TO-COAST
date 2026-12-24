@@ -554,33 +554,62 @@ pub fn month_year(lang: Lang, month: u32, year: i32) -> String {
     }
 }
 
-/// What a fast-forward passed over, in one line.
-pub fn skipped(lang: Lang, s: &engine::Skip, years: bool) -> String {
-    let signed = |n: i64| {
-        if n > 0 {
-            format!("+{n}")
-        } else {
-            n.to_string()
-        }
+/// A change with its sign: "+4", "−12", "0".
+pub fn signed(n: i64) -> String {
+    match n {
+        1.. => format!("+{n}"),
+        0 => "0".into(),
+        _ => format!("−{}", n.unsigned_abs()),
+    }
+}
+
+/// The same for cash.
+pub fn gain(lang: Lang, cash: i64) -> String {
+    let sum = money(lang, cash.abs());
+    match cash {
+        1.. => format!("+{sum}"),
+        0 => sum,
+        _ => format!("−{sum}"),
+    }
+}
+
+/// What a fast-forward passed over, in one line: what it brought, then what it cost.
+pub fn skipped(lang: Lang, s: &engine::Skip) -> String {
+    let n = s.turns;
+    let time = match (s.gone, n) {
+        (true, 1) => lang
+            .of("1 week out of town: ", "1 semaine au vert\u{a0}: ")
+            .to_string(),
+        (true, _) => format!(
+            "{n} {}",
+            lang.of("weeks out of town: ", "semaines au vert\u{a0}: ")
+        ),
+        (false, 1) => lang
+            .of("1 week inside: ", "1 semaine en prison\u{a0}: ")
+            .to_string(),
+        (false, _) => format!(
+            "{n} {}",
+            lang.of("weeks inside: ", "semaines en prison\u{a0}: ")
+        ),
     };
-    let time = match (years, s.turns) {
-        (false, 1) => lang.of("1 week", "1 semaine").to_string(),
-        (true, 1) => lang.of("1 year", "1 an").to_string(),
-        (false, n) => format!("{n} {}", lang.of("weeks", "semaines")),
-        (true, n) => format!("{n} {}", lang.of("years", "ans")),
-    };
-    let cash = if s.cash > 0 {
-        format!("+{}", money(lang, s.cash))
-    } else {
-        money(lang, s.cash)
-    };
-    format!(
-        "{time} : {cash}, {} {}, {} {}.",
+    let mut line = format!(
+        "{time}{}, {} {}, {} {}, {} {}.",
+        gain(lang, s.cash),
         lang.of("heat", "pression"),
         signed(s.heat),
+        lang.of("health", "santé"),
+        signed(s.health),
         lang.of("respect", "respect"),
         signed(s.respect)
-    )
+    );
+    if s.lost > 0 {
+        let lost = money(lang, s.lost);
+        line.push_str(&match lang {
+            Lang::En => format!(" Nobody was there to collect {lost}."),
+            Lang::Fr => format!(" Personne n'était là pour encaisser {lost}."),
+        });
+    }
+    line
 }
 
 pub fn era(lang: Lang, era: Era) -> &'static str {
@@ -667,6 +696,34 @@ pub fn act_effect(lang: Lang, act: Act) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::Lang;
+
+    #[test]
+    fn a_trip_says_what_it_brought_and_what_it_cost() {
+        let s = engine::Skip {
+            turns: 3,
+            cash: 1_420,
+            heat: -34,
+            respect: -3,
+            health: 12,
+            gone: true,
+            lost: 280,
+            weeks: Vec::new(),
+        };
+        assert_eq!(
+            super::skipped(Lang::En, &s),
+            "3 weeks out of town: +$1,420, heat −34, health +12, respect −3. Nobody was there to collect $280."
+        );
+        let s = engine::Skip {
+            turns: 1,
+            cash: -20,
+            heat: 0,
+            ..engine::Skip::default()
+        };
+        assert_eq!(
+            super::skipped(Lang::Fr, &s),
+            "1 semaine en prison\u{a0}: −20\u{a0}$, pression 0, santé 0, respect 0."
+        );
+    }
 
     #[test]
     fn french_contracts_articles_in_gang_names() {

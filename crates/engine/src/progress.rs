@@ -251,7 +251,7 @@ impl Player {
         self.rep += amount;
         for level in before + 1..=self.level() {
             let t = title(level);
-            self.hustle = self.hustle_max();
+            self.hustle = self.hustle.max(self.hustle_max());
             self.note(
                 tick,
                 tx(
