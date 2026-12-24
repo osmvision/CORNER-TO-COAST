@@ -2,7 +2,7 @@
 // light of their eyes and the two hands come closer. When they speak, or a patrol car rolls by, hush.
 // Contract: play(host, opts) -> { outcome: 'won' | 'backed' | 'lost', edge: 0..3 } | null.
 
-import { figure } from './corner.js';
+import { P, cast, figure, mix, ready, spots, walk } from './puppet.js';
 
 // ── The rules, without any drawing: also played by the test's simulated players ──
 
@@ -188,20 +188,20 @@ const CSS = `
 `;
 
 const GOLD = '#ffd98a';
-const WIDE = 178, NEAR = 92; // between the two, when it is lost and when they shake hands
+const WIDE = 170, NEAR = 84; // between the two, when it is lost and when they shake hands
 const COLUMN = 34; // half of the air between them that belongs to the voice
 const Y = (v) => -72 - 86 * v;
 const lerp = (a, b, k) => a + (b - a) * k;
 const url = (dir, f, ext) => (/[/.]/.test(f) ? f : `/${dir}/${f}.${ext}`);
 
-// The same ten joints as the standoff, front hand held out. `k`: how close they are to shaking on it.
+// The same joints as the standoff, the far hand held out. `k`: how close they are to shaking on it.
 // nx, hx, hy: how the body leans. The last four: what the other arm says.
 function stand(k, [nx, hx, hy, ex, ey, ax, ay]) {
-  return [0, -47, nx, -79, hx, hy, nx + lerp(6, 21, k), lerp(-61, -63, k), lerp(16, 44, k), -50, ex, ey, ax, ay, 5, -24, 8, 0, -5, -24, -9, 0];
+  return [0, -47, nx, -79, hx, hy, ex, ey, ax, ay, nx + lerp(13, 27, k), lerp(-60, -70, k), lerp(27, 52, k), lerp(-56, -61, k), 6, -24, 9, 0, -5, -24, -9, 0, 0, 0, 0];
 }
 const BODY = {
-  calm: [1, 4, -92, -9, -63, -8, -47], more: [8, 14, -89, -13, -86, 5, -92], soft: [-8, -9, -92, 10, -78, 20, -90],
-  speak: [5, 9, -92, 17, -72, 28, -88], away: [-3, -3, -93, -11, -62, -5, -48], talk: [4, 8, -91, 10, -72, 22, -80], turned: [-9, -13, -92, -12, -63, -9, -47],
+  calm: [1, 4, -92, -9, -62, -5, -47], more: [7, 13, -90, -13, -70, -1, -95], soft: [-7, -8, -92, -4, -60, 14, -72],
+  speak: [4, 8, -92, -4, -62, 10, -84], away: [-3, -3, -93, -11, -62, -7, -47], talk: [3, 7, -91, -5, -58, 9, -67], turned: [-7, -11, -92, -13, -62, -9, -47],
 };
 
 let live = null;
@@ -251,7 +251,7 @@ export function play(host, opts = {}) {
 
     const c = cv.getContext('2d'), css = getComputedStyle(root), of = (n, d) => css.getPropertyValue(n).trim() || d;
     const INK = of('--ink', '#121110'), PAPER = of('--paper', '#f6f1e3'), RED = of('--red', '#c8201a'), LABEL = of('--label', 'sans-serif');
-    const COAT = { ink: INK, paper: PAPER, legs: '#2b2926', tail: 17, skin: '#d8b088' };
+    const people = cast(opts), mate = people.crew[(opts.crew || []).indexOf(helper)];
     let W = 0, H = 0, S = 1, floor = 0, roof = 0, street = null, raf = 0, last = 0, clock = 0, begun = false, paused = false, done = false, ended = 0, shake = 0, near = (s.p + 1) / 2;
     let mine = null, theirs = null, burst = null, bits = [], drop = 0, since = 9, timer = 0, bag = [], shown = '';
     const me = stand(near, BODY.calm), them = stand(near, BODY.calm);
@@ -334,14 +334,13 @@ export function play(host, opts = {}) {
       const bob = still ? 0 : Math.sin(clock * 3.6) * 0.01;
       const out = done && s.outcome !== 'won' ? Math.min(60, (clock - ended) * 34) : 0, turned = done && s.outcome === 'lost';
       const scared = hush(s) && car;
-      if (friend()) figure(c, -X - 48, -3, 0.84, 1, stand(0, BODY.calm), { ...COAT, coat: '#4a4640', skin: '#c9a27c', hat: 'cap', hatFill: '#2b2926', look: 1 });
+      const t = still ? 0 : clock * 1000, leaves = Math.min(1, out / 9), stride = out * 0.1;
+      if (friend()) figure(c, -X - 46, -3, 0.86, 1, P.idle, { who: mate, t, coat: RED });
       hands(X);
-      figure(c, X + (still ? 0 : out), 0, 1, -1, them, { ...COAT, coat: gang, hat: 'fedora', hatFill: '#2b2926', look: scared || turned ? -1 : 1 }, 1 + bob);
-      figure(c, -X - (still || turned ? 0 : out), 0, 1, 1, me, { ...COAT, coat: done && s.outcome === 'won' ? RED : '#b3261f', hat: 'cap', hatFill: INK, look: scared || (done && s.outcome === 'backed') ? -1 : 1 }, 1 - bob);
-      if (!scared) {
-        mouth(-X + me[4] + 5, me[5] + 4, s.talking && !done);
-        mouth(X - them[4] - 5, them[5] + 4, s.event?.kind === 'talk' && !done);
-      }
+      // Whoever has had enough turns round and walks.
+      const theyGo = !still && turned && out > 3, youGo = !still && !turned && out > 3;
+      figure(c, X + (theyGo ? out : 0), 0, 1, theyGo ? 1 : -1, theyGo ? mix(them, walk(stride), leaves) : them, { who: people.them, t, coat: gang, look: !theyGo && (scared || turned) ? -1 : 1, talk: s.event?.kind === 'talk' && !done && !scared }, 1 + bob);
+      figure(c, -X - (youGo ? out : 0), 0, 1, youGo ? -1 : 1, youGo ? mix(me, walk(stride), leaves) : me, { who: people.you, t, coat: RED, look: !youGo && (scared || (done && s.outcome === 'backed')) ? -1 : 1, talk: s.talking && !done && !scared }, 1 - bob);
       if (!done) voice(X);
       for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 3); c.fillStyle = b.good ? PAPER : '#ff7a6b'; c.beginPath(); c.arc(b.x, b.y, 1.9, 0, 7); c.fill(); }
       c.globalAlpha = 1;
@@ -352,23 +351,18 @@ export function play(host, opts = {}) {
       if (theirs) bubble(theirs, 1, X);
     }
 
-    function mouth(x, y, open) {
-      if (!open) return;
-      c.fillStyle = INK; c.beginPath(); c.ellipse(x, y, 2, still ? 2.4 : 1.4 + Math.abs(Math.sin(clock * 13)) * 2, 0, 0, 7); c.fill();
-    }
-
     // The two hands and what is left between them: a full line when it would be a deal, dots while it is not.
     function hands(X) {
-      const reach = lerp(16, 44, near) + 5, a = X - reach, col = s.p > 0 ? GOLD : s.p < -0.55 ? '#ff7a6b' : PAPER;
+      const [x1, y1] = spots(people.you, me).far, [x2, y2] = spots(people.them, them).far, a = X - Math.max(x1, x2), col = s.p > 0 ? GOLD : s.p < -0.55 ? '#ff7a6b' : PAPER;
       if (a < 5 || done) return;
       if (s.p <= 0) c.setLineDash([1, 7]);
-      line(6, INK, -a, -50, a, -50); line(3, col, -a, -50, a, -50);
+      line(6, INK, x1 - X, y1, X - x2, y2); line(3, col, x1 - X, y1, X - x2, y2);
       c.setLineDash([]);
     }
 
     // Where they look. Keep the voice in it.
     function light(X) {
-      const [a, b] = zone(s), px = X - them[4] - 7, py = them[5] - 1, y0 = Y(a), y1 = Y(b), inn = inside(s), far = Math.max(-COLUMN, -X + 18), k = (px - far) / px;
+      const [a, b] = zone(s), [ex, py] = spots(people.them, them).eyes, px = X - ex - 1, y0 = Y(a), y1 = Y(b), inn = inside(s), far = Math.max(-COLUMN, -X + 18), k = (px - far) / px;
       const at = (y) => py + (y - py) * k;
       c.beginPath(); c.moveTo(px, py); c.lineTo(far, at(y1)); c.lineTo(far, at(y0)); c.closePath();
       const beam = c.createLinearGradient(px, 0, far, 0);
@@ -384,7 +378,7 @@ export function play(host, opts = {}) {
 
     // Your voice: a red word on a thread. Out of the light it goes dark and prickly.
     function voice(X) {
-      const y = Y(s.v), inn = inside(s) && !(hush(s) && s.talking), mx = -X + me[4] + 9, my = me[5] + 4, n = 14;
+      const y = Y(s.v), inn = inside(s) && !(hush(s) && s.talking), [lx, my] = spots(people.you, me).mouth, mx = lx - X + 3, n = 14;
       const thread = (q, col) => {
         c.beginPath(); c.moveTo(mx, my);
         for (let i = 1; i <= n; i++) { const k = i / n, bend = Math.sin(k * Math.PI) * (s.talking && !still ? Math.sin(k * 15 - clock * 22) * 3 : 0); c.lineTo(lerp(mx, -8, k), lerp(my, y, k * k * (3 - 2 * k)) + bend); }
@@ -534,7 +528,7 @@ export function play(host, opts = {}) {
       near += (aim - near) * Math.min(1, dt * 9);
       const their = done ? (s.outcome === 'won' ? 'calm' : 'turned') : ev?.kind === 'talk' ? 'speak' : ev && ev.warn <= 0 ? 'away' : s.next || s.mood;
       const my = done ? (s.outcome === 'backed' ? 'away' : 'calm') : ev?.kind === 'car' && ev.warn <= 0 ? 'away' : s.talking ? 'talk' : 'calm';
-      const turn = (body, name, wave) => { const to = stand(near, BODY[name]); if (wave && !still) { to[12] += Math.sin(clock * 11) * 4; to[13] += Math.cos(clock * 9) * 6; } for (let i = 0; i < to.length; i++) body[i] += (to[i] - body[i]) * k; };
+      const turn = (body, name, wave) => { const to = stand(near, BODY[name]); if (wave && !still) { to[8] += Math.sin(clock * 11) * 4; to[9] += Math.cos(clock * 9) * 6; } for (let i = 0; i < to.length; i++) body[i] += (to[i] - body[i]) * k; };
       turn(them, their, their === 'speak');
       turn(me, my, my === 'talk');
     }
@@ -616,6 +610,7 @@ export function play(host, opts = {}) {
     }
     const game = (live = { finish, begun: () => begun, state: s });
     size();
+    ready([people.you, people.them, ...(mate ? [mate] : [])]).then(draw);
     raf = requestAnimationFrame(frame);
   });
 }

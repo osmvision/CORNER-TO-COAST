@@ -1,6 +1,8 @@
 // Collect: run the street, take the envelopes, be back in the car before the patrol turns the corner.
 // The more you carry, the slower you run. Contract: play(host, opts) -> { bags: 0..10, caught } | null.
 
+import { P as POSE, cast, figure, ready, walk } from './puppet.js';
+
 const L = 176; // the street's length, in units; the car waits at CAR, the patrol comes from L
 const CAR = { u: 9, v: 0 };
 const BEAM = 26; // how far ahead the patrol sees
@@ -142,7 +144,7 @@ export function play(host, opts = {}) {
       st.textContent = CSS;
       document.head.append(st);
     }
-    const L10 = T9N[opts.lang === 'fr' ? 'fr' : 'en'], still = !!opts.still, s = create(opts);
+    const L10 = T9N[opts.lang === 'fr' ? 'fr' : 'en'], still = !!opts.still, s = create(opts), { you } = cast(opts);
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
     const root = el('div', `pl-collect${still ? ' still' : ''}`), cv = el('canvas'), top = el('div', 'pl-collect-top');
     const how = el('p', '', still ? L10.howStill : L10.how), meter = el('div', 'pl-collect-m');
@@ -156,7 +158,7 @@ export function play(host, opts = {}) {
     root.append(cv, top, x, out);
     host.append(root);
     const g = cv.getContext('2d');
-    let W = 0, H = 0, wide = false, box, bg, k = 1, raf = 0, last = 0, begun = false, done = false, held = false, floats = [], flash = 0, clock = 0, shown = '', timer = 0;
+    let W = 0, H = 0, wide = false, box, bg, k = 1, raf = 0, last = 0, begun = false, done = false, held = false, floats = [], flash = 0, clock = 0, shown = '', timer = 0, was = [0, 0], ran = 0; // where you were, and how far you ran, on the screen
     const keys = new Set();
 
     const P = (u, v) => wide ? [box.x + (u / L) * box.w, box.y + box.h / 2 + (v / 50) * (box.h / 2)] : [box.x + box.w / 2 + (v / 50) * (box.w / 2), box.y + box.h - (u / L) * box.h];
@@ -240,28 +242,20 @@ export function play(host, opts = {}) {
       g.restore();
     }
 
-    // The runner: a cut-out with a cream edge, two strides, and a sack that grows.
+    // You, running, with a sack on your back that grows.
     function runner() {
-      const [a, b] = P(s.u, s.v), q = 1.38 * k, st = s.moving && !still ? Math.sin(clock * 21) : 0.5;
-      g.save(); g.translate(a, b - 4 * k - Math.abs(st) * 3 * k); g.scale(q * (s.face < 0 ? -1 : 1), q);
-      const shape = () => {
-        g.beginPath(); g.moveTo(-3, 6); g.lineTo(-3 - st * 8, 19); g.moveTo(3, 6); g.lineTo(3 + st * 8, 19); g.stroke();
-      };
-      const sack = 5 + s.bags * 0.85;
-      const blob = (grow, fill) => {
-        g.fillStyle = fill; g.strokeStyle = fill; g.lineCap = 'round'; g.lineJoin = 'round';
-        g.lineWidth = 5 + grow * 2; shape();
-        g.beginPath(); g.roundRect(-8 - grow, -9 - grow, 16 + grow * 2, 17 + grow * 2, 5); g.fill();
-        g.beginPath(); g.arc(1, -16, 7.5 + grow, 0, 7); g.fill();
-        if (s.bags) { g.beginPath(); g.arc(-11, 0, sack + grow, 0, 7); g.fill(); }
-      };
-      blob(4.5, '#f6f1e3'); blob(2, '#121110');
-      g.strokeStyle = '#3d3a35'; g.lineWidth = 5; shape();
-      g.fillStyle = '#c8201a'; g.beginPath(); g.roundRect(-8, -9, 16, 17, 5); g.fill();
-      g.fillStyle = '#d9a877'; g.beginPath(); g.arc(1, -16, 7, 0, 7); g.fill();
-      g.fillStyle = '#121110'; g.beginPath(); g.arc(1, -18, 7.5, Math.PI, 0); g.fill(); g.fillRect(1, -19, 12, 3);
-      if (s.bags) { g.fillStyle = '#b8860b'; g.beginPath(); g.arc(-11, 0, sack, 0, 7); g.fill(); g.fillStyle = '#121110'; g.font = '900 9px "Libre Franklin",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(-11, 0.5); if (s.face < 0) g.scale(-1, 1); g.fillText('$', 0, 0); g.restore(); }
-      g.restore();
+      const [a, b] = P(s.u, s.v), size = 0.76 * k, dir = s.face < 0 ? -1 : 1, r = (9 + s.bags * 1.5) * size, y = Math.max(b + 26 * k, box.y + 108 * size);
+      if (s.moving) ran += Math.hypot(a - was[0], b - was[1]);
+      was = [a, b];
+      // The ring on the ground says where you are, whatever you wear.
+      g.beginPath(); g.ellipse(a, y - 1, 25 * size, 8 * size, 0, 0, 7); g.lineWidth = 7 * k; g.strokeStyle = '#121110'; g.stroke(); g.lineWidth = 3.5 * k; g.strokeStyle = '#e8342a'; g.stroke();
+      const j = s.caught ? POSE.cheer : s.moving && !still ? walk(ran / (14 * size), 1.45) : POSE.idle;
+      if (s.bags) {
+        const x = a - (12 * size + r * 0.5) * dir, h = y - 58 * size;
+        for (const [grow, fill] of [[4, '#f6f1e3'], [2, '#121110'], [0, '#b8860b']]) { g.fillStyle = fill; g.beginPath(); g.arc(x, h, r + grow, 0, 7); g.fill(); }
+        g.fillStyle = '#121110'; g.font = `900 ${Math.max(9, r * 1.1)}px "Libre Franklin",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', x, h + 1);
+      }
+      figure(g, a, y, size, dir, j, { who: you, coat: '#c8201a', t: still ? 0 : clock * 1000 });
     }
 
     function draw() {
@@ -395,6 +389,7 @@ export function play(host, opts = {}) {
     }
     const me = (live = { finish, state: s });
     size(); hud();
+    ready([you]).then(draw);
     if (still) draw(); else raf = requestAnimationFrame((t) => { last = t; loop(t); });
   });
 }

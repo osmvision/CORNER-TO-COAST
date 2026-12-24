@@ -1,6 +1,8 @@
 // Lay low: the lights are off, the Law is in the building. Hold to move, let go to freeze, cross three
 // floors from shadow to shadow and reach the roof. Contract: play(host, opts) -> { seen: 0..3 } | null.
 
+import { P, cast, figure, ready, walk } from './puppet.js';
+
 const FLOORS = 3;
 const EDGE = 13; // the stairwells at both ends of a floor are safe
 const HALF = 9; // half the width of the thing you hide behind
@@ -117,6 +119,10 @@ const CSS = `
 @media (max-height:480px){.pl-hide-m{margin:6px 150px 0 0}.pl-hide-foot{bottom:8px}.pl-hide-foot button{min-height:48px}}
 `;
 
+// Low behind a crate, or flat in the open.
+const SIZE = 0.88;
+const CROUCH = [-5, -25, 8, -52, 18, -62, 10, -35, 22, -19, 24, -40, 34, -26, 20, -24, 15, 0, 2, -14, -15, 0, 0, 0, 0];
+
 let live = null;
 export function stop() { live?.finish(null); }
 
@@ -129,7 +135,7 @@ export function play(host, opts = {}) {
       st.textContent = CSS;
       document.head.append(st);
     }
-    const L10 = T9N[opts.lang === 'fr' ? 'fr' : 'en'], still = !!opts.still, s = create(opts);
+    const L10 = T9N[opts.lang === 'fr' ? 'fr' : 'en'], still = !!opts.still, s = create(opts), { you } = cast(opts);
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
     const root = el('div', `pl-hide${still ? ' still' : ''}`), cv = el('canvas'), top = el('div', 'pl-hide-top'), foot = el('div', 'pl-hide-foot');
     const how = el('p', '', still ? L10.howStill : L10.how), meter = el('div', 'pl-hide-m'), bar = el('i');
@@ -144,7 +150,7 @@ export function play(host, opts = {}) {
     root.append(cv, top, x, foot);
     host.append(root);
     const g = cv.getContext('2d');
-    let W = 0, H = 0, box, fh = 0, art = null, k = 1, dpr = 1, raf = 0, last = 0, begun = false, done = false, hold = false, clock = 0, shout = 0, timer = 0, face = 1;
+    let W = 0, H = 0, box, fh = 0, art = null, k = 1, dpr = 1, raf = 0, last = 0, begun = false, done = false, hold = false, clock = 0, shout = 0, timer = 0;
 
     const X = (x) => box.x + (x / 100) * box.w;
     const ground = (f) => box.y + box.h - f * fh - 9; // the line you walk on
@@ -222,29 +228,17 @@ export function play(host, opts = {}) {
       }
     }
 
-    function figure() {
-      const climb = s.climb > 0 ? 1 - s.climb / 0.42 : 0, f = s.floor, dir = f % 2 ? -1 : 1, hid = covered(s) && !climb;
-      const a = X(xAt(s, clamp(s.q, 4, 96))) , b = ground(f) - climb * fh * 0.86, run = s.moving && !still, st = run ? Math.sin(clock * 17) : 0.35;
-      const low = !s.moving && !hid && begun; // flat against the floor, in the open
-      face = dir;
-      const bad = shout > 0 && !still ? Math.sin(clock * 50) * 3 : 0, q = 1.62 * k;
+    function person() {
+      const climb = s.climb > 0 ? 1 - s.climb / 0.42 : 0, f = s.floor, dir = f % 2 ? -1 : 1, down = begun && !s.moving && !climb;
+      // Down in the open, or ducked behind the thing in the middle of the floor.
+      const a = down && behind() ? X(xAt(s, s.mids[f])) - 9 * SIZE * k * dir : X(xAt(s, clamp(s.q, 5, 95))), b = ground(f) - climb * fh * 0.86;
+      const bad = shout > 0 && !still ? Math.sin(clock * 50) * 3 : 0;
       if (!begun) { g.fillStyle = '#ffd678'; for (let i = 0; i < 3; i++) { const u = a + (26 + i * 13) * k; g.globalAlpha = still ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(clock * 5 - i)); g.beginPath(); g.moveTo(u, b - 32 * k); g.lineTo(u + 8 * k, b - 24 * k); g.lineTo(u, b - 16 * k); g.fill(); } g.globalAlpha = 1; }
-      g.save(); g.translate(a + bad, b); g.scale(q * face, q * (low ? 0.62 : 1));
-      const legs = () => { g.beginPath(); g.moveTo(-2, -14); g.lineTo(-2 - st * 8, -1); g.moveTo(2, -14); g.lineTo(2 + st * 8, -1); g.stroke(); };
-      const body = (o, fill) => {
-        g.fillStyle = g.strokeStyle = fill; g.lineWidth = 5 + o * 2; g.lineCap = 'round'; legs();
-        g.beginPath(); g.roundRect(-7 - o, -31 - o, 14 + o * 2, 19 + o * 2, 5); g.fill();
-        g.beginPath(); g.arc(2, -37, 6.5 + o, 0, 7); g.fill();
-      };
-      const cl = lightOn();
-      const plain = cl || shout > 0;
-      body(2.4, plain ? '#f6f1e3' : '#c9bfa6'); body(0, '#121110');
-      { g.fillStyle = plain ? '#c8201a' : '#8f1b16'; g.beginPath(); g.roundRect(-7, -31, 14, 19, 5); g.fill(); g.fillStyle = plain ? '#d9a877' : '#8a6b4c'; g.beginPath(); g.arc(2, -37, 6.2, 0, 7); g.fill(); }
-      g.fillStyle = '#121110'; g.beginPath(); g.arc(2, -39, 6.8, Math.PI, 0); g.fill(); g.fillRect(2, -40, 10, 2.6);
-      g.fillStyle = '#f6f1e3'; g.fillRect(4, -37.5, 3, 2.4);
-      g.restore();
+      const j = down && (behind() || !covered(s)) ? CROUCH : s.moving && !still ? walk((s.q / 100) * box.w / (13.7 * SIZE * k), 1.35) : P.idle;
+      figure(g, a + bad, b + 1, SIZE * k, dir, j, { who: you, t: still ? 0 : clock * 1000, shade: lightOn() || shout > 0 ? null : '#a59c86' });
     }
 
+    const behind = () => Math.abs(s.q - s.mids[s.floor]) <= HALF;
     const lightOn = () => !covered(s) && Math.abs(s.beam.y - s.floor) < 0.35 && Math.abs(s.beam.x - xAt(s)) < s.beam.r;
     const layer = (name) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(art[name], 0, 0); g.restore(); };
 
@@ -268,7 +262,7 @@ export function play(host, opts = {}) {
         g.save(); lamp(d); g.clip(); layer('roomLit'); g.fillStyle = 'rgba(255,214,120,.22)'; g.fillRect(d.x - d.rx, d.y - d.ry, d.rx * 2, d.ry * 2); g.restore();
       }
       if (s.raid) { g.save(); g.beginPath(); raided(); g.clip(); layer('roomLit'); g.restore(); }
-      if (!s.free || !done) figure();
+      if (!s.free || !done) person();
       layer('propDark');
       if (show) {
         g.save(); lamp(d); g.clip(); layer('propLit');
@@ -281,7 +275,7 @@ export function play(host, opts = {}) {
       if (s.raid) { g.save(); g.beginPath(); raided(); g.clip(); layer('propLit'); g.restore(); for (let f = 0; f < s.raid; f++) law(f); }
       coming();
       // Hiding: only your eyes.
-      if (covered(s) && s.climb <= 0 && !done && Math.abs(s.q - s.mids[s.floor]) <= HALF) {
+      if (behind() && s.climb <= 0 && !done) {
         const a = X(xAt(s)), b = ground(s.floor) - 42 * k, blink = still || clock % 2.4 > 0.12 ? 1 : 0.15;
         g.fillStyle = '#f6f1e3'; for (const o of [-5, 5]) { g.beginPath(); g.ellipse(a + o * k, b, 3.6 * k, 4.6 * k * blink, 0, 0, 7); g.fill(); }
         g.fillStyle = '#121110'; const look = clamp((s.beam.x - xAt(s)) / 16, -1, 1) * 1.6 * k; for (const o of [-5, 5]) { g.beginPath(); g.arc(a + o * k + look, b, 1.8 * k * blink, 0, 7); g.fill(); }
@@ -301,9 +295,9 @@ export function play(host, opts = {}) {
     // Two of them, in the light of a floor they've taken.
     function law(f) {
       const side = f % 2 ? 100 : 0;
-      for (const o of [17, 26]) {
-        const a = X(side ? side - o : o), b = ground(f), q = 1.5 * k;
-        g.save(); g.translate(a, b); g.scale(q, q); g.fillStyle = '#121110'; g.beginPath(); g.roundRect(-9, -36, 18, 36, 4); g.fill(); g.beginPath(); g.arc(0, -42, 6.5, 0, 7); g.fill(); g.fillRect(-9, -47, 18, 4); g.fillRect(-7, -51, 14, 5); g.fillStyle = '#ffd678'; g.fillRect(-2, -30, 4, 4); g.restore();
+      for (const o of [17, 27]) {
+        const a = X(side ? side - o : o);
+        figure(g, a, ground(f) + 1, 0.94 * k, side ? -1 : 1, o === 17 ? P.idle : P.reach, { who: o === 17 ? 'brody' : 'officer', t: still ? 0 : clock * 1000 });
       }
     }
 
@@ -402,6 +396,7 @@ export function play(host, opts = {}) {
     }
     const me = (live = { finish, state: s });
     size(); hud();
+    ready([you, 'brody', 'officer']).then(draw);
     if (!still) raf = requestAnimationFrame((t) => { last = t; loop(t); });
   });
 }

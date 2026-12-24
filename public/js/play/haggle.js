@@ -2,7 +2,8 @@
 // Their mouth can lie; their hand never does. Contract:
 // play(host, opts) -> { outcome: 'won' | 'backed' | 'lost', paid: 0 | 50..200, edge: 0..3 } | null.
 
-import { figure, mix } from './corner.js';
+import BODIES, { HAND } from '../../cast/body/parts.js';
+import { bodyOf, bust, cast, portrait, shapes } from './puppet.js';
 
 // ── The rules, without any drawing: also played by the test's simulated players ──
 
@@ -166,9 +167,6 @@ const CSS = `
 }
 `;
 
-// Behind the counter, both arms down: calm, and leaning over the money. Same joints as the standoff's people.
-const CALM = [0, -47, 1, -79, 4, -92, 6, -60, 8, -40, -10, -61, -11, -40, 5, -24, 8, 0, -5, -24, -9, 0];
-const KEEN = [3, -46, 11, -75, 19, -85, 15, -57, 14, -38, -3, -58, -8, -38, 5, -24, 8, 0, -5, -24, -9, 0];
 const BILLS = 60;
 const GRIP = 1.2; // how big the hands are: they are what you read
 const HOME = 98; // where their hand rests, right of the middle
@@ -228,21 +226,28 @@ export function play(host, opts = {}) {
       talk.classList.remove('pop');
       void talk.offsetWidth; // starts the pop again
       talk.classList.add('pop');
+      nod = 0;
     };
 
     // ── What the picture is drawn from ──
     let W = 0, H = 0, y0 = 0, y1 = 0, k = 1, cx = 0, yC = 0, yF = 0, wall = null;
     let clock = 0, last = 0, raf = 0, ending = 0, over = false;
     let count = 0, hand = 0, lean = 0, beat = 0, shake = 0, back = 9, dealt = 0, bill = 0;
-    let skin = '#d8b088', sleeve = gang, face = null;
+    let skin = 'rgb(216,176,136)', sleeve = gang, face = null, gone = false, hands = null, nod = 9;
     const r = mulberry((opts.seed | 0) ^ 0x51f);
     const bills = Array.from({ length: BILLS }, () => ({ x: (r() - 0.5) * 30, y: (r() - 0.5) * 9, a: (r() - 0.5) * 0.5 }));
 
-    if (opts.who?.face) {
-      const im = new Image();
-      im.onload = () => { face = im; dress(im); draw(); };
-      im.src = /[/.]/.test(opts.who.face) ? opts.who.face : `/cast/${opts.who.face}.webp`;
-    }
+    // Whoever asks for the money has a face. Without a name of their own, it is somebody from the street.
+    const people = cast(opts), rgb = (v) => `rgb(${v.join()})`, you = BODIES[people.you];
+    const url = opts.who?.face ? (/[/.]/.test(opts.who.face) ? opts.who.face : portrait(opts.who.face)) : portrait(people.them);
+    const show = (src, last) => {
+      const im = new Image(), own = BODIES[bodyOf(src)];
+      im.onload = () => { face = im; if (own) [skin, sleeve] = [rgb(own.skin), rgb(own.sleeve)]; else dress(im); draw(); };
+      im.onerror = () => { if (last) { gone = true; draw(); } else show(portrait(people.them), true); };
+      im.src = src;
+    };
+    show(url);
+    shapes('/cast/body/hand.webp').then((h) => { hands = h; draw(); });
     // The hand on the counter belongs to the portrait: same skin, same sleeve.
     function dress(im) {
       const n = 48, p = document.createElement('canvas');
@@ -309,31 +314,36 @@ export function play(host, opts = {}) {
       b.fillStyle = INK; b.fillRect(0, yC - 4, W, 5); b.fillRect(0, yF, W, H - yF);
     }
 
-    const line = (pts, wide, color) => {
-      c.strokeStyle = color; c.lineWidth = wide; c.beginPath(); c.moveTo(pts[0], pts[1]);
-      for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
-      c.stroke();
-    };
-
-    // A flat hand seen from across the counter. (x, y) is the tip of the middle finger; it points left, or right when dir is -1.
-    function palm(x, y, dir, from, lifts, cloth, tone) {
-      const f = [[8, -14, 32], [0, -5, 33], [1, 4, 33], [8, 13, 31]];
-      c.lineCap = c.lineJoin = 'round';
+    // A flat hand on the counter. (x, y) is the tip of the middle finger; it points left, or right when dir is -1.
+    function palm(x, y, dir, from, lifts, cloth, tone, band = PAPER) {
+      if (!hands) return;
       const sx = ((x - from[0]) * dir) / k / GRIP, sy = (from[1] - y) / k / GRIP; // the elbow, seen from the hand
+      const art = hands.dyed(tone);
       c.save();
       // Their arm comes over the far edge of the counter, yours stops at the near one: the words are below it.
       c.beginPath(); if (dir > 0) c.rect(-20, yC - 3, W + 40, H); else c.rect(-20, 0, W + 40, yF); c.clip();
       c.translate(x, y); c.scale(k * dir * GRIP, k * GRIP);
-      c.fillStyle = 'rgba(18,17,16,.2)'; c.beginPath(); c.ellipse(34, 15, 38, 10, 0, 0, 7); c.fill();
-      for (const [grow, only] of [[7, INK], [0, null]]) {
-        line([66, 0, -sx, sy], 27 + grow, only || cloth);
-        line([60, 0, 66, 0], 21 + grow, only || PAPER);
-        c.fillStyle = only || tone; c.beginPath(); c.ellipse(43, 0, 17 + grow / 2, 16 + grow / 2, 0, 0, 7); c.fill();
-        line([48, 12, 36, 24, 25, 25], 8 + grow, only || tone);
-        f.forEach(([a, b, q], i) => line([42, b * 0.75, q - 9, b * 1.1 - lifts[i], a + 4, b * 1.2 - lifts[i] * 0.35], 7.5 + grow, only || tone));
+      c.fillStyle = 'rgba(18,17,16,.2)'; c.beginPath(); c.ellipse(34, 13, 38, 11, 0, 0, 7); c.fill();
+      const piece = (im, name, pad, lift) => {
+        const q = HAND[name], w = q[2] + 2 * pad, h = q[3] + 2 * pad;
+        c.save();
+        // The drawing hangs down: here it lies on its side, thumb towards us.
+        c.transform(0, -0.4, -0.4, 0, 59, -3);
+        c.translate(q[6], q[7]); c.rotate(-lift * 0.034); c.scale(1, 1 - lift * 0.014);
+        c.drawImage(im, q[0] - pad, q[1] - pad, w, h, -q[4] - pad, -q[5] - pad, w, h);
+        c.restore();
+      };
+      for (const [im, pad] of [[hands.ink, 8], [art, 0]]) {
+        piece(im, 'palm', pad, 0);
+        for (let i = 0; i < 4; i++) piece(im, `f${i}`, pad, lifts[3 - i]);
       }
-      c.lineCap = 'butt';
-      f.slice(1).forEach(([, b]) => line([22, b * 1.1 - 4.6, 40, (b - 4.6) * 0.75], 1.6, 'rgba(18,17,16,.55)'));
+      // The sleeve: wider at the elbow, two folds, and the cuff.
+      const ax = -sx - 58, ay = sy + 4, len = Math.hypot(ax, ay) || 1;
+      c.translate(58, -4); c.rotate(Math.atan2(ay, ax));
+      c.lineJoin = c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = 3.4;
+      c.fillStyle = cloth; c.beginPath(); c.moveTo(7, -14); c.quadraticCurveTo(len * 0.4, -17, len, -19); c.lineTo(len, 19); c.quadraticCurveTo(len * 0.45, 18, 7, 14); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = band; c.beginPath(); c.moveTo(-1, -14.5); c.quadraticCurveTo(-3.5, 0, -1, 14.5); c.lineTo(8, 15.5); c.quadraticCurveTo(5.5, 0, 8, -15.5); c.closePath(); c.fill(); c.stroke();
+      c.lineWidth = 2; c.beginPath(); c.moveTo(21, 13); c.quadraticCurveTo(26, 6, 24, -1); c.moveTo(36, -15); c.quadraticCurveTo(41, -9, 39, -3); c.stroke();
       c.restore();
     }
 
@@ -353,14 +363,13 @@ export function play(host, opts = {}) {
       const x = cx + 84 * k, h = yC - y0;
       c.save(); c.beginPath(); c.rect(-20, 0, W + 40, yC - 3); c.clip();
       const breath = still ? 0 : Math.sin(clock * 2.4) * 0.8 * k;
+      // They nod on their own words.
+      const word = still || nod > 0.5 ? 0 : Math.sin((nod / 0.5) * Math.PI * 3) * (1 - nod / 0.5), ph = Math.min(h * 0.98, 230 * k);
       if (face) {
-        const ph = Math.min(h * 0.98, 230 * k), pw = (ph * face.width) / face.height;
-        c.translate(x - lean * 9 * k, yC + 5 * k + breath + lean * 3 * k); c.rotate(-0.06 * lean);
+        const pw = (ph * face.width) / face.height;
+        c.translate(x - lean * 9 * k, yC + 5 * k + breath + lean * 3 * k + Math.abs(word) * 2.4 * k); c.rotate(-0.06 * lean - 0.016 * word);
         c.drawImage(face, -pw / 2, -ph, pw, ph);
-      } else {
-        const z = Math.min((h - 6) / 66, 3.4 * k);
-        figure(c, x, yC + 44 * z + breath, z, -1, mix(CALM, KEEN, lean), { ink: INK, paper: PAPER, legs: '#2b2926', tail: 17, coat: gang, skin, hat: 'fedora', hatFill: '#2b2926', look: 1 });
-      }
+      } else if (gone) bust(c, x - lean * 9 * k, yC - ph * 0.7 + breath, ph / 38, people.them, { dir: -1, plain: true, deep: 40 }); // no picture: somebody, all the same
       c.restore();
     }
 
@@ -385,7 +394,7 @@ export function play(host, opts = {}) {
         heap(px + d * 60 * k, y - d * 16 * k, 0, n);
         const up = still ? 0 : Math.sin(Math.min(dealt, 0.9) * 21) * 4 * k * d, m = cx - 4 * k;
         palm(m + (tip * k + cx - m - 26 * k) * (1 - d) - 26 * k * d, y + 20 * k + up, 1, elbow, [0, 0, 0, 0], sleeve, skin);
-        palm(m + (cx + my[0] * k - m) * (1 - d) + 20 * k * d, y + 24 * k + up, -1, mine, [0, 0, 0, 0], RED, '#d8b088');
+        palm(m + (cx + my[0] * k - m) * (1 - d) + 20 * k * d, y + 24 * k + up, -1, mine, [0, 0, 0, 0], rgb(you.sleeve), rgb(you.skin), RED);
       } else if (end === 'won' || end === 'lost') {
         // They sweep it in: all of it, or the half that pays for their time.
         const keep = end === 'lost' ? n >> 1 : 0;
@@ -396,7 +405,7 @@ export function play(host, opts = {}) {
         const gone = end === 'backed' ? d * 190 * k : 0;
         heap(px - gone, y, 0, n);
         palm(cx + tip * k, y + 4 * k, 1, elbow, lifts, sleeve, skin);
-        if (s.begun) palm(cx + my[0] * k - gone, my[1], -1, mine, [0, 0, 0, 0], RED, '#d8b088');
+        if (s.begun) palm(cx + my[0] * k - gone, my[1], -1, mine, [0, 0, 0, 0], rgb(you.sleeve), rgb(you.skin), RED);
       }
       if (n && !end) amount(y);
       c.restore();
@@ -493,6 +502,7 @@ export function play(host, opts = {}) {
         else hud();
       }
       back += dt;
+      nod += dt;
       shake = Math.max(0, shake - dt * 3.2);
       // Their hand jumps home at a no, then comes back to where it wants to be.
       const to = back < 0.4 ? 0 : reach(s), near = clamp(1 - (s.figure - s.pile) / (s.far * 2), 0, 1);

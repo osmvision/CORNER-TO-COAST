@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
 
-PARTS, OUT = sys.argv[1], sys.argv[2]
+PARTS, OUT = (sys.argv + ["", ""])[1:3]
 INK = np.array([16, 14, 14], np.float32)
 
 # skin, hair: final colours. *_of: (colour in the art, tolerance). clothes: (colour in the art, tolerance, final colour).
@@ -328,9 +328,10 @@ def age(name, of, sample, tol, hair, box, lines):
     print(name, im.size)
 
 
-for name, c in CAST.items():
-    if len(sys.argv) < 4 or name in sys.argv[3:]:
-        build(name, c)
-for name, c in AGED.items():
-    if len(sys.argv) < 4 or name in sys.argv[3:]:
-        age(name, *c)
+if __name__ == "__main__":
+    for name, c in CAST.items():
+        if len(sys.argv) < 4 or name in sys.argv[3:]:
+            build(name, c)
+    for name, c in AGED.items():
+        if len(sys.argv) < 4 or name in sys.argv[3:]:
+            age(name, *c)

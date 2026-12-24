@@ -4,6 +4,7 @@
 // Contract: play(host, opts) -> { bag: 0..160, seen: 0..3, caught } | null.
 
 import { INK, PAPER, RED, GOLD, THINGS, pen, room, watcher, beam, beamAt, you, sticker } from './heist-art.js';
+import { cast, ready } from './puppet.js';
 
 // ── The places ── things: [what, x, y, gesture, share of an average haul, noise it makes anyway,
 // 'low' when its price hangs in front because something stands on top]
@@ -326,6 +327,7 @@ export function play(host, opts = {}) {
   const cue = (n) => { try { opts.cue?.(n); } catch { /* sound is a bonus */ } };
   const cash = (part) => { const n = Math.round(((opts.take || 100) * part) / 100).toLocaleString(fr ? 'fr-FR' : 'en-US'); return fr ? `${n}\u00a0$` : `$${n}`; };
   const crew = (opts.crew || []).filter((m) => HELP[m.trait]).slice(0, 3);
+  const people = cast({ ...opts, crew }), man = s.who === 'old' ? 'watchman' : people.them;
   const root = document.createElement('div');
   root.className = `pl-heist${still ? ' still' : ''}`;
   root.style.setProperty('--gang', opts.holder?.color || '#6d6a63');
@@ -345,7 +347,7 @@ export function play(host, opts = {}) {
     im.onerror = () => im.remove();
     $('.pl-heist-sign').prepend(im);
   }
-  const mates = crew.map((m, i) => ({ x: 14 + i * 15, goal: 14 + i * 15, pose: 'wait' }));
+  const mates = crew.map((m, i) => ({ who: people.crew[i], x: 14 + i * 15, goal: 14 + i * 15, pose: 'wait' }));
   crew.forEach((m, i) => {
     const b = document.createElement('button'), tx = document.createElement('span');
     b.type = 'button';
@@ -430,17 +432,17 @@ export function play(host, opts = {}) {
     c.save();
     c.translate(Math.sin(jolt * 80) * 5 * jolt, Math.cos(jolt * 66) * 3 * jolt);
     c.save(); c.translate(OX, FY); c.scale(K, K);
-    const eye = { who: s.who, x: look.at[0], y: look.at[1], stage: st, look: s.look, beam: s.beam, calm: s.calm, year: opts.year || 1980 };
+    const eye = { who: s.who, man, x: look.at[0], y: look.at[1], stage: st, look: s.look, beam: s.beam, calm: s.calm, year: opts.year || 1980 };
     if (s.who === 'camera' && !s.caught) beam(c, eye, s.watched);
     if (s.who === 'camera' || s.who === 'bouncer') watcher(c, eye, clock, still);
     c.restore();
     s.things.forEach((t, i) => { const a = art[i]?.[t.left > 0 ? 0 : 1]; if (a) c.drawImage(a.cv, X(t.x) + a.x * K, Y(t.y) + a.y * K, a.w * K, a.h * K); });
     c.save(); c.translate(OX, FY); c.scale(K, K);
     if (s.who === 'old' || s.who === 'dog') watcher(c, eye, clock, still);
-    for (const m of mates) if (!(done && !s.caught)) you(c, { x: m.x, dir: 1, pose: Math.abs(m.goal - m.x) > 2 ? 'walk' : m.pose }, clock, still, true);
+    for (const m of mates) if (!(done && !s.caught)) you(c, { who: m.who, x: m.x, dir: 1, pose: Math.abs(m.goal - m.x) > 2 ? 'walk' : m.pose }, clock, still, true);
     if (!done || s.caught) {
       const j = s.job, t = j && s.things[j.i];
-      you(c, { x: s.x, dir: s.dir, bag: s.bag, busy: s.busy > 0, pose: s.caught ? 'up' : s.walking ? 'walk' : t ? (t.y < -70 ? 'high' : 'low') : 'wait' }, clock, still);
+      you(c, { who: people.you, x: s.x, dir: s.dir, bag: s.bag, busy: s.busy > 0, pose: s.caught ? 'up' : s.walking ? 'walk' : t ? (t.y < -70 ? 'high' : 'low') : 'wait' }, clock, still);
     }
     c.restore();
     if (hot > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = Math.min(1, s.caught ? (still || (clock * 5) % 2 < 1 ? 1 : 0.45) : hot * (still || st < 3 ? 0.9 : 0.72 + 0.28 * Math.sin(clock * 12))); c.drawImage(glow, 0, 0); c.restore(); }
@@ -698,6 +700,7 @@ export function play(host, opts = {}) {
     on(document, 'visibilitychange', () => { last = 0; if (document.hidden && begun && !done) save(); });
     const ro = new ResizeObserver(size);
     ro.observe(scene);
+    ready([people.you, ...people.crew, ...(s.who === 'old' || s.who === 'bouncer' ? [man] : [])]);
     size(); hud();
     raf = requestAnimationFrame(tick);
   });
