@@ -2,8 +2,8 @@
 // what gives them away until its ring fills, let go when their man looks up.
 // Contract: play(host, opts) -> { found: 0..3 } | null (closed before the first look).
 
-import { P, figure, mix } from './corner.js';
 import { GOLD, INK, PAPER, RED, pen } from './heist-art.js';
+import { P, bust, cast, figure, mix, ready, spots, walk } from './puppet.js';
 
 const LEVELS = {
   easy: { time: 19, need: 1.6, shown: 3.4, every: 3.5, warn: 0.95, decoys: 1 },
@@ -138,8 +138,7 @@ export function step(s, dt, eye, spots) {
 
 // ── The drawing ──
 
-const DRED = '#8f1d16', WOOD = '#8a5a2b', PLANK = '#b07a3e', STEEL = '#b4bbc0', DARK = '#2b2926', PALE = '#ffd98a', ROOM = '#4a3a2c';
-const MAN = { ink: INK, paper: PAPER, legs: DARK, tail: 15, skin: '#d8b088', hat: 'fedora', hatFill: DARK, look: 1, coat: '#6b6355' };
+const WOOD = '#8a5a2b', PLANK = '#b07a3e', STEEL = '#b4bbc0', DARK = '#2b2926', PALE = '#ffd98a', ROOM = '#4a3a2c';
 const WALL = { stoop: '#a4523b', shop: '#c08a52', pawn: '#8b8a58', barber: '#6d929a', shelter: '#93788f', cinema: '#a1444e', cab: '#b8924a', dock: '#87909a', bridge: '#8c9a8c', club: '#7a698c' };
 
 const moon = (m) => [m.bx * 0.55, Math.max(26, m.top * 0.42)];
@@ -290,35 +289,37 @@ const fronts = {
 
 // ── What gives them away ──
 
+// Standing, with a long gun across the chest, a telephone at the ear, or a torch held out.
+const stand = (...arms) => P.idle.map((v, i) => (i > 5 && i < 14 ? arms[i - 6] : v));
+const AIM = stand(-8, -60, 8, -58, 14, -62, 30, -66), PHONE = stand(2, -62, -1, -86, 12, -61, 15, -47), SHINE = stand(-10, -61, -6, -47, 18, -63, 34, -64);
+SHINE[23] = 1;
+const GRAN = 'lulu_old'; // grey hair at the window
 const inWindow = (q, f, go) => { const { c } = q; c.save(); c.beginPath(); c.rect(-16, -24, 32, 48); c.clip(); q.r(-18, -26, 36, 52, f, 0, 0); go(); c.restore(); q.r(-17, -25, 34, 50, null, 0, 2.2); };
-function bust(q, x, y, s, coat = '#6b6355') {
-  q.at(x, y, 0, () => { q.c.scale(s, s); q.r(-11, 8, 22, 18, coat, 6, 2.4); q.o(0, 0, 8, '#d8b088', 2.2); q.r(-7, -12, 14, 8, DARK, 2, 2); q.l(3.6, INK, -12, -4, 12, -4); });
-}
 const bills = (q, x, y, n = 3) => { for (let i = 0; i < n; i++) { q.r(x + (i % 2), y - i * 4, 15, 6, '#9fbf8a', 0, 1.4); q.o(x + 7.5 + (i % 2), y + 3 - i * 4, 1.6, '#4f7a4a', 0); } };
 const ember = (q, x, y) => { q.l(2.6, PAPER, x - 6, y + 1, x, y); q.o(x + 1, y, 2.2, '#ff7a2a', 0); };
 const sack = (q, x, y) => { q.p('#c9a860', [x - 11, y + 8, x - 8, y - 6, x - 3, y - 9, x + 3, y - 9, x + 8, y - 6, x + 11, y + 8], 2.4); q.t('$', x, y + 1, 11, INK); };
 
-/** In the light: [drawing of it at (0, 0), how far out it is from 0 to 1, clock]. */
+/** In the light: the drawing of it at (0, 0), how far out it is from 0 to 1, the clock, and two people of the street. */
 const LIT = {
-  lookout: (q) => inWindow(q, ROOM, () => { bust(q, -3, -5, 1); q.r(-20, 16, 40, 12, WOOD, 0, 2.2); ember(q, 11, -1); }),
-  nap: (q, a, t) => inWindow(q, '#d9a94c', () => { q.at(-2, 4, 0.5, () => bust(q, 0, 0, 0.85)); q.r(-20, 13, 40, 14, WOOD, 0, 2.2); const z = (t * 0.7) % 1; q.t('z', 9, -4 - z * 5, 11, INK); q.t('z', 12, -14 - z * 5, 8, INK); }),
-  count: (q, a, t) => inWindow(q, '#e8b95a', () => { bust(q, 0, -7, 0.85, DRED); q.r(-20, 14, 40, 14, WOOD, 0, 2.2); bills(q, -15, 10, 3); bills(q, 2, 10, 1 + (Math.floor(t * 3) % 4)); }),
+  lookout: (q, a, t, [who]) => inWindow(q, ROOM, () => { bust(q.c, -2, -4, 1.15, who, { dir: 1 }); q.r(-20, 16, 40, 12, WOOD, 0, 2.2); ember(q, 11, -1); }),
+  nap: (q, a, t, [who]) => inWindow(q, '#d9a94c', () => { q.at(-2, 4, 0.5, () => bust(q.c, 0, 0, 1.1, who, { sleep: true })); q.r(-20, 13, 40, 14, WOOD, 0, 2.2); const z = (t * 0.7) % 1; q.t('z', 9, -4 - z * 5, 11, INK); q.t('z', 12, -14 - z * 5, 8, INK); }),
+  count: (q, a, t, [who]) => inWindow(q, '#e8b95a', () => { bust(q.c, 0, -6, 1.1, who); q.r(-20, 14, 40, 14, WOOD, 0, 2.2); bills(q, -15, 10, 3); bills(q, 2, 10, 1 + (Math.floor(t * 3) % 4)); }),
   // Down to the waist: the rest of him is behind the edge of the roof.
-  roof: (q) => { q.c.save(); q.c.beginPath(); q.c.rect(-40, -40, 80, 50); q.c.clip(); figure(q.c, 0, 36, 0.55, -1, P.idle, { ...MAN, coat: '#4f5a4d', hat: 'cap' }); q.c.restore(); q.l(5.5, INK, -24, -9, 11, 5); q.l(2.4, STEEL, -24, -9, -3, -0.6); },
-  door: (q, a) => { q.r(-18, -36, 36, 78, '#ffd98a', 0, 2.2); q.c.save(); q.c.beginPath(); q.c.rect(-18, -36, 36, 78); q.c.clip(); figure(q.c, 4, 42, 0.74, -1, P.shove, { ...MAN, hat: 'cap' }); q.c.restore(); q.p('#7d3b2c', [18, -36, 18 - 36 * (1 - a) - 8 * a, -36 - 5 * a, 18 - 36 * (1 - a) - 8 * a, 42 + 5 * a, 18, 42], 2.2); },
+  roof: (q, a, t, [who]) => { q.c.save(); q.c.beginPath(); q.c.rect(-40, -40, 80, 50); q.c.clip(); figure(q.c, 0, 36, 0.6, -1, AIM, { who }); q.c.restore(); q.l(5.5, INK, -24, -9, 11, 5); q.l(2.4, STEEL, -24, -9, -3, -0.6); },
+  door: (q, a, t, [who]) => { q.r(-18, -36, 36, 78, '#ffd98a', 0, 2.2); q.c.save(); q.c.beginPath(); q.c.rect(-18, -36, 36, 78); q.c.clip(); figure(q.c, 1, 41, 0.72, -1, walk(0.7, 0.8), { who }); q.c.restore(); q.p('#7d3b2c', [18, -36, 18 - 36 * (1 - a) - 8 * a, -36 - 5 * a, 18 - 36 * (1 - a) - 8 * a, 42 + 5 * a, 18, 42], 2.2); },
   crate: (q, a) => q.at(-14 * (1 - a), 5, 0, () => { q.l(9, INK, -30, 3, -14, 1); q.l(5.5, '#6b6355', -30, 3, -15, 1); q.o(-13, 1, 4.6, '#d8b088', 2); q.p(STEEL, [-11, -5, 17, -5, 17, 1, 1, 1, -2, 10, -9, 10, -7, 1, -11, 1], 2.2); }),
-  car: (q) => { q.p(ROOM, [-28, 4, -19, -11, 18, -11, 27, 4], 2.2); bust(q, -11, -3, 0.62, DRED); bust(q, 11, -3, 0.62); ember(q, 24, -1); q.r(-32, 4, 62, 13, '#3f5f73', 0, 0); q.l(2.2, INK, -32, 4, 31, 4); },
+  car: (q, a, t, [who, other]) => { q.p(ROOM, [-28, 4, -19, -11, 18, -11, 27, 4], 2.2); bust(q.c, -11, -4, 0.85, who, { deep: 10 }); bust(q.c, 11, -4, 0.85, other, { deep: 10 }); ember(q, 24, -1); q.r(-32, 4, 62, 13, '#3f5f73', 0, 0); q.l(2.2, INK, -32, 4, 31, 4); },
   stoop: (q, a) => { q.r(-20, -4, 40, 9, INK, 0, 0); q.at(0, 4 * a, 0, () => { bills(q, -16, 0, 2); bills(q, 1, 0, 3); }); },
-  shop: (q, a) => { bust(q, -14, -8, 0.9, '#d9d0b8'); q.at(8, 8 - a * 8, 0, () => { q.r(-14, -2, 28, 16, STEEL, 2, 2.4); q.p('#dfe3e4', [-14, -2, -10, -11, 18, -11, 14, -2], 2.2); bills(q, -6, -3, 1); }); },
-  shelter: (q) => { q.c.save(); q.c.beginPath(); q.c.rect(-15, -28, 30, 66); q.c.clip(); q.r(-16, -29, 32, 68, '#d9a94c', 0, 0); figure(q.c, -2, 46, 0.74, 1, mix(P.idle, P.call, 0.75), MAN); q.l(4.4, INK, 9, -24, 9, -10); q.c.restore(); q.r(-15, -28, 30, 66, null, 0, 2.2); },
-  cinema: (q, a) => { bust(q, 0, -2, 0.85, '#6e2430'); q.r(-16, 15, 32, 6, WOOD, 0, 2); q.at(18 - 14 * a, 14, -0.15, () => { q.r(-10, -7, 20, 13, PAPER, 0, 2.2); q.l(1.6, INK, -10, -7, 0, 0, 10, -7); q.r(2, -11, 10, 6, '#9fbf8a', 0, 1.4); }); },
+  shop: (q, a, t, [who]) => { bust(q.c, -14, -8, 1.1, who); q.at(8, 8 - a * 8, 0, () => { q.r(-14, -2, 28, 16, STEEL, 2, 2.4); q.p('#dfe3e4', [-14, -2, -10, -11, 18, -11, 14, -2], 2.2); bills(q, -6, -3, 1); }); },
+  shelter: (q, a, t, [who]) => { q.c.save(); q.c.beginPath(); q.c.rect(-15, -28, 30, 66); q.c.clip(); q.r(-16, -29, 32, 68, '#d9a94c', 0, 0); figure(q.c, -2, 45, 0.67, 1, PHONE, { who, talk: t > 0, t: t * 1000 }); const [x, y] = spots(who, PHONE).near; q.at(x * 0.67 - 2, 45 + y * 0.67, 0.12, () => q.l(3, INK, 0, -5, 0, 5)); q.c.restore(); q.r(-15, -28, 30, 66, null, 0, 2.2); },
+  cinema: (q, a, t, [who]) => { bust(q.c, 0, -4, 1.1, who, { deep: 18 }); q.r(-16, 15, 32, 6, WOOD, 0, 2); q.at(18 - 14 * a, 14, -0.15, () => { q.r(-10, -7, 20, 13, PAPER, 0, 2.2); q.l(1.6, INK, -10, -7, 0, 0, 10, -7); q.r(2, -11, 10, 6, '#9fbf8a', 0, 1.4); }); },
   cab: (q, a) => { q.r(-20, -2, 26, 7, INK, 0, 0); sack(q, -7, -3); q.at(6, -1, 0.95 * a, () => q.r(-28, -5, 28, 5, '#e2ac2c', 0, 2.4)); },
   dock: (q, a) => { q.r(-28, -46, 56, 70, ROOM, 0, 2.2); q.r(-20, 4, 22, 18, PLANK, 0, 2); q.r(0, -6, 22, 28, '#c08a4a', 0, 2); sack(q, -8, -5); q.p('#b9493a', [28, -46, 28 + 12 * a, -50, 28 + 12 * a, 28, 28, 24], 2.2); q.p('#b9493a', [-28, -46, -28 - 12 * a, -50, -28 - 12 * a, 28, -28, 24], 2.2); },
-  bridge: (q, a) => { q.p('#e0a94c', [-20 * a - 6, 22, 0, -18, 20 * a + 6, 22], 2.2); q.at(-2, 14, 1.35, () => bust(q, 0, 0, 0.55)); sack(q, 9, 12); },
+  bridge: (q, a, t, [who]) => { q.p('#e0a94c', [-20 * a - 6, 22, 0, -18, 20 * a + 6, 22], 2.2); q.at(-1, 11, 1.35, () => bust(q.c, 0, 0, 0.9, who, { sleep: true, deep: 11 })); sack(q, 9, 12); },
   club: (q) => { q.r(-10, -6, 20, 12, PALE, 0, 2); for (const x of [-4.5, 4.5]) { q.o(x, 0, 3.4, PAPER, 1.4); q.o(x, 0.4, 1.5, INK, 0); } q.l(2.4, INK, -9, -5, -2, -3); q.l(2.4, INK, 9, -5, 2, -3); },
   cat: (q) => { q.p(DARK, [-9, 13, -8, -2, -8, -13, -3, -8, 3, -8, 8, -13, 8, -2, 11, 13], 2.4); q.l(4, DARK, 10, 12, 18, 6, 17, -2); for (const x of [-3.6, 3.6]) { q.o(x, -3, 2.4, '#b8e05a', 0); q.o(x, -3, 0.9, INK, 0, null, 2.2); } },
   tv: (q) => inWindow(q, '#5b7fa8', () => { q.r(-12, -4, 24, 20, WOOD, 2, 2.2); q.r(-9, -1, 14, 13, '#d5ecff', 3, 1.8); q.l(1.8, INK, 0, -4, -6, -14); q.l(1.8, INK, 0, -4, 7, -13); }),
-  gran: (q) => inWindow(q, '#e8c987', () => { q.r(-10, 6, 20, 24, '#a86f8f', 7, 2.2); q.o(0, -4, 8, '#e3bd98', 2.2); for (const x of [-7, -2.4, 2.4, 7]) q.o(x, -11, 3.6, '#d9d5cc', 1.6); q.o(-3, -4, 2.3, null, 1.3); q.o(3, -4, 2.3, null, 1.3); }),
+  gran: (q) => inWindow(q, '#e8c987', () => bust(q.c, 0, -4, 1.15, GRAN)),
 };
 LIT.pawn = LIT.barber = LIT.shop;
 
@@ -408,7 +409,7 @@ export function play(host, opts = {}) {
       st.textContent = CSS;
       document.head.append(st);
     }
-    const w = T[opts.lang] || T.en, still = !!opts.still, s = create(opts), gang = opts.holder?.color || '#6d6a63';
+    const w = T[opts.lang] || T.en, still = !!opts.still, s = create(opts), gang = opts.holder?.color || '#6d6a63', people = cast(opts, 2);
     const cue = (n) => { try { opts.cue?.(n); } catch { /* sound is a bonus */ } };
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
     const root = el('div', `pl-watch${still ? ' still' : ''}`), top = el('div', 'pl-watch-top'), sign = el('div', 'pl-watch-sign'), words = el('div'), time = el('div', 'pl-watch-time'), bar = el('i');
@@ -457,9 +458,9 @@ export function play(host, opts = {}) {
 
     function man() {
       const { state, age } = s.guard, x = side(m.guard), y = m.G + 11, away = m.flip ? 1 : -1, turned = state !== 'away', u = still ? 1 : clamp(age / 0.16, 0, 1);
-      const j = state === 'turn' ? mix(P.idle, P.reach, u) : state === 'look' ? mix(P.reach, P.show, u) : P.idle;
+      const j = state === 'turn' ? mix(P.idle, P.reach, u) : state === 'look' ? mix(P.reach, SHINE, u) : P.idle;
       const breath = still ? 1 : 1 + 0.012 * Math.sin(clock * 2.4);
-      figure(g, x, y, 0.92, turned ? -away : away, j, { ...MAN, coat: gang, hidden: state === 'turn' }, breath);
+      figure(g, x, y, 0.92, turned ? -away : away, j, { who: people.them, coat: gang, hidden: state === 'turn', t: still ? 0 : clock * 1000 }, breath);
       return { x, y, dir: turned ? -away : away, u };
     }
 
@@ -467,7 +468,7 @@ export function play(host, opts = {}) {
     function glare(p) {
       const { state } = s.guard;
       if (state === 'away') return;
-      const look = state === 'look', x = p.x + p.dir * 33, y = p.y - 57;
+      const look = state === 'look', [hx, hy] = spots(people.them, SHINE).far, x = p.x + p.dir * hx * 0.92, y = p.y + hy * 0.92;
       if (look) {
         halo(g, x, y, m.W * 0.62 * (still ? 1 : 0.4 + 0.6 * p.u), '255,240,190', 0.75);
         g.fillStyle = 'rgba(255,240,190,.2)'; g.beginPath(); g.moveTo(x, y); g.lineTo(m.W + 40, m.H + 60); g.lineTo(-40, m.H + 60); g.fill();
@@ -489,7 +490,7 @@ export function play(host, opts = {}) {
         glasses(); g.lineWidth = 13; g.strokeStyle = INK; g.stroke(); g.lineWidth = 7; g.strokeStyle = hot ? RED : PAPER; g.stroke();
         g.save(); glasses(); g.clip();
         whole(art.lit);
-        for (const k of s.marks) if (k.show > 0 || k.noted) at(k, () => LIT[name(k)](q, k.noted ? 1 : k.show, still ? 0 : clock));
+        for (const k of s.marks) if (k.show > 0 || k.noted) at(k, () => LIT[name(k)](q, k.noted ? 1 : k.show, still ? 0 : clock, people.others));
         man();
         g.restore();
       } else if (aim && !done) {
@@ -622,6 +623,7 @@ export function play(host, opts = {}) {
     const finish = () => close({ found: s.found });
     const me = (live = { leave: () => close(begun ? { found: s.found } : null) });
     size();
+    ready([people.them, ...people.others, ...(s.marks.some((k) => k.what === 'gran') ? [GRAN] : [])]).then(draw);
     raf = requestAnimationFrame((t) => { last = t; loop(t); });
   });
 }

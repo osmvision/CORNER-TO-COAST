@@ -259,7 +259,7 @@ export function play(host, opts = {}) {
     const t = T[lang] || T.en, say = (k, v = {}) => t[k].replace(/\{(\w+)\}/g, (_, x) => v[x]);
     const cash = (n) => (lang === 'fr' ? `${Math.round(n).toLocaleString('fr-FR')} $` : `$${Math.round(n).toLocaleString('en-US')}`);
     const pays = opts.pays || PAYS.map((x) => x * stake), plan = deal(seed, { level, hustler }), r = rng(seed ^ 0x5bd1e995);
-    const faces = opts.faces || ['p-larin', 'soldier', 'p-dana'];
+    const faces = opts.faces || ['g-2', 'g-5', 'g-7'];
     if (!document.getElementById('pl-dice-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'pl-dice-css', textContent: CSS }));
     const el = (tag, cls, html = '') => Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
     const g = el('div', `pl-dice-g${still ? ' pl-dice-still' : ''}`, `

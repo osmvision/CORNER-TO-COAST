@@ -28,3 +28,4 @@ Story characters (mom, robin, grace, sol, marcus, junie, shaw, marsh, kim) are h
 pack, joined and recoloured by tools/cast/build_cast.py.
 The older portraits (*_old.webp) are the same art, greyed and with added lines. robin_kid.webp keeps the pack's
 hair and bust under a face drawn by that script.
+The street people (g-*.webp) and the jointed bodies (body/*.webp) are cut from the same pack by tools/cast/build_bodies.py.

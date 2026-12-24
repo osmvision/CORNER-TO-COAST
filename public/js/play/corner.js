@@ -2,6 +2,8 @@
 // push the chalk line to their end of the street. Their body can lie; their shadow never does.
 // Contract: play(host, opts) -> { outcome: 'won' | 'backed' | 'lost', edge: 0..3 } | null.
 
+import { P, cast, figure, mix, ready } from './puppet.js';
+
 // ── Rules ──
 
 export const INTENTS = ['step', 'reach', 'away', 'call'];
@@ -152,23 +154,8 @@ const ICON = {
 };
 const BEATS = { back: ['step'], bluff: ['reach'], push: ['away', 'call'] };
 
-// A figure is ten joints, feet at 0, facing right. Poses blend into each other.
-// hip neck head elbowF handF elbowB handB kneeF footF kneeB footB
-export const P = {
-  idle: [0, -47, 1, -79, 4, -92, 8, -63, 12, -48, -9, -63, -8, -47, 5, -24, 8, 0, -5, -24, -9, 0],
-  step: [10, -44, 23, -72, 31, -84, 38, -76, 54, -80, 9, -82, 2, -96, 28, -30, 38, 0, -4, -26, -24, 0],
-  reach: [0, -45, 2, -77, 7, -89, 24, -60, 6, -62, -17, -61, -7, -47, 11, -23, 16, 0, -10, -23, -17, 0],
-  away: [-4, -47, -9, -79, -14, -92, 4, -62, 7, -47, -27, -84, -19, -98, 2, -24, 6, 0, -9, -24, -11, 0],
-  call: [-2, -47, -3, -79, -1, -93, 17, -78, 8, -91, -16, -96, -22, -118, 5, -24, 9, 0, -7, -24, -12, 0],
-  hit: [-8, -44, -20, -72, -29, -82, -4, -84, 10, -92, -34, -76, -44, -88, 8, -28, 18, -6, -14, -22, -22, 0],
-  shove: [12, -45, 25, -73, 33, -84, 40, -76, 56, -78, 38, -68, 55, -70, 27, -29, 33, 0, -2, -25, -20, 0],
-  show: [2, -48, 1, -81, 2, -95, 22, -74, 36, -62, -20, -74, -33, -62, 9, -25, 14, 0, -9, -25, -15, 0],
-  dodge: [-12, -42, -21, -72, -20, -86, -4, -72, 8, -82, -30, -66, -20, -56, 2, -26, 10, 0, -22, -22, -30, 0],
-  cheer: [0, -48, 0, -80, 2, -93, 15, -94, 20, -114, -15, -94, -20, -114, 5, -24, 9, 0, -5, -24, -9, 0],
-};
 const MINE = { push: 'shove', bluff: 'show', back: 'dodge' };
 
-export const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const ease = (k) => 1 - (1 - k) ** 3;
 const snap = (k) => { const s = 1.7; const x = k - 1; return x * x * ((s + 1) * x + s) + 1; };
 
@@ -177,112 +164,6 @@ function limb(c, pts) {
   c.moveTo(pts[0], pts[1]);
   for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
   c.stroke();
-}
-
-// One pass of the body; `grow` fattens it for the outline passes.
-function body(c, j, o, grow, flat) {
-  const ink = flat || o.ink;
-  const cloth = flat || o.coat;
-  const [hx, hy, nx, ny, x, y, efx, efy, hfx, hfy, ebx, eby, hbx, hby, kfx, kfy, ffx, ffy, kbx, kby, fbx, fby] = j;
-  c.lineCap = c.lineJoin = 'round';
-  c.strokeStyle = flat || o.legs;
-  c.lineWidth = 10 + grow;
-  limb(c, [hx - 2, hy, kbx, kby, fbx, fby - 4]);
-  limb(c, [hx + 3, hy, kfx, kfy, ffx, ffy - 4]);
-  c.strokeStyle = ink;
-  c.lineWidth = 7 + grow;
-  limb(c, [fbx - 1, fby - 3, fbx + 8, fby - 3]);
-  limb(c, [ffx - 1, ffy - 3, ffx + 8, ffy - 3]);
-  const sx = nx - 1;
-  const sy = ny + 7;
-  c.strokeStyle = cloth;
-  c.lineWidth = 9 + grow;
-  limb(c, [sx - 6, sy, ebx, eby, hbx, hby]);
-  c.fillStyle = c.strokeStyle = cloth;
-  c.lineWidth = 5 + grow;
-  c.beginPath();
-  c.moveTo(nx - 11, ny + 4);
-  c.lineTo(nx + 9, ny + 4);
-  c.lineTo(hx + 11, hy + 2);
-  c.lineTo(hx + 14, hy + o.tail);
-  c.lineTo(hx - 13, hy + o.tail);
-  c.lineTo(hx - 10, hy);
-  c.closePath();
-  c.fill();
-  c.stroke();
-  if (!flat) {
-    c.strokeStyle = o.ink;
-    c.lineWidth = 1.8;
-    limb(c, [nx + 3, ny + 6, hx + 4, hy + o.tail - 1]);
-    c.strokeStyle = o.paper;
-    c.lineWidth = 3.4;
-    limb(c, [nx - 1, ny + 4, nx + 3, ny + 11, nx + 7, ny + 4]);
-  }
-  // The front arm crosses the coat, with its own ink edge so a hidden hand still reads.
-  if (!flat) {
-    c.strokeStyle = o.ink;
-    c.lineWidth = 13;
-    limb(c, [sx + 6, sy, efx, efy, hfx, hfy]);
-  }
-  if (o.carve) {
-    c.globalCompositeOperation = 'destination-out';
-    c.lineWidth = 15;
-    limb(c, [sx + 6, sy, efx, efy, hfx, hfy]);
-    c.globalCompositeOperation = 'source-over';
-  }
-  c.strokeStyle = cloth;
-  c.lineWidth = 9 + grow;
-  limb(c, [sx + 6, sy, efx, efy, hfx, hfy]);
-  c.fillStyle = c.strokeStyle = flat || o.skin;
-  c.lineWidth = grow;
-  for (const [px, py, hide] of [[hbx, hby, false], [hfx, hfy, o.hidden]]) {
-    if (hide && !flat) continue;
-    c.beginPath();
-    c.arc(px, py, 4.6 + grow / 2, 0, 7);
-    c.fill();
-  }
-  c.beginPath();
-  c.ellipse(x, y, 8 + grow / 2, 9.5 + grow / 2, 0, 0, 7);
-  c.fill();
-  const f = o.look;
-  c.beginPath();
-  c.moveTo(x + f * 6, y - 3 - grow / 3);
-  c.lineTo(x + f * (12 + grow / 2), y + 2);
-  c.lineTo(x + f * 6, y + 4 + grow / 3);
-  c.fill();
-  c.fillStyle = c.strokeStyle = flat || o.hatFill;
-  c.lineWidth = 3 + grow;
-  c.beginPath();
-  if (o.hat === 'cap') {
-    c.arc(x - f, y - 4, 8, Math.PI, 0);
-    c.lineTo(x + f * 14, y - 3);
-    c.lineTo(x - f * 8, y - 3);
-  } else {
-    c.moveTo(x - 14, y - 5);
-    c.lineTo(x + 14, y - 5);
-    c.moveTo(x - 8, y - 6);
-    c.lineTo(x - 7, y - 15);
-    c.quadraticCurveTo(x, y - 12, x + 7, y - 15);
-    c.lineTo(x + 8, y - 6);
-  }
-  c.fill();
-  c.stroke();
-  if (!flat) {
-    c.fillStyle = o.ink;
-    c.beginPath();
-    c.arc(x + f * 4, y, 1.5, 0, 7);
-    c.fill();
-  }
-}
-
-export function figure(c, x, y, s, dir, j, o, breath = 1) {
-  c.save();
-  c.translate(x, y);
-  c.scale(s * dir, s * breath);
-  body(c, j, o, 11, o.paper);
-  body(c, j, o, 5.5, o.ink);
-  body(c, j, o, 0, null);
-  c.restore();
 }
 
 const css = `
@@ -358,6 +239,9 @@ export function play(host, opts = {}) {
   const g = standoff(opts);
   const gang = opts.holder?.color || '#6d6a63';
   const crew = (opts.crew || []).filter((m) => HELP[m.trait]).slice(0, 3);
+  // Who is on the street: you, one of yours, their leader and two behind.
+  const people = cast({ ...opts, crew }, crew.length ? 2 : 3);
+  let mate = people.crew[0] || people.others[2];
   const css1 = (n, d) => getComputedStyle(host).getPropertyValue(n).trim() || d;
   const INK = css1('--ink', '#121110');
   const PAPER = css1('--paper', '#f6f1e3');
@@ -449,6 +333,7 @@ export function play(host, opts = {}) {
   let last = 0;
   let raf = 0;
   let clock = 0;
+  let ended = 0;
   let zoom = 1;
   let full = g.time;
   let leaving = false;
@@ -522,7 +407,6 @@ export function play(host, opts = {}) {
   // How far each side stands from the middle of the street.
   const side = () => Math.min(W * 0.3, 88 * scale());
 
-  const COAT = { ink: INK, paper: PAPER, legs: '#2b2926', tail: 17 };
   function draw() {
     if (!W) return;
     const s = scale();
@@ -559,9 +443,9 @@ export function play(host, opts = {}) {
       k.setTransform(d, 0, 0, d, 0, 0);
       k.clearRect(0, 0, W, H);
       k.translate(mid + 10 * s + line * step, y0 - 2 * s);
+      figure(k, 0, 0, s * 1.22, -1, now(shade), { who: people.them, flat: '#352f29', carve: true, look: shade.pose === 'away' ? -1 : 1 });
       k.scale(-s * 1.22, s * 1.22);
-      body(k, now(shade), { tail: 17, hat: 'fedora', look: shade.pose === 'away' ? -1 : 1, carve: true }, 2, '#352f29');
-      if (shade.pose === 'call') arcs(k, 18, -92, '#352f29');
+      if (shade.pose === 'call') arcs(k, 24, -96, '#352f29');
       c.globalAlpha = 0.9 * lamp;
       c.drawImage(dark, 0, 0, W, H);
       c.globalAlpha = 1;
@@ -623,14 +507,17 @@ export function play(host, opts = {}) {
     const tx = Math.min(W - 34 * s, mid + side() + line * step) + them.x * s;
     const px = Math.max(30 * s, mid - side() * 1.03 + line * step) + me.x * s;
     const breath = still ? 1 : 1 + Math.sin(clock / 260) * 0.011;
-    for (const [dx, hat, sc] of [[33, 'cap', 0.84], [54, 'fedora', 0.78]]) {
-      figure(c, tx + dx * s, y0 - 4, s * sc, -1, P[g.outcome === 'won' ? 'away' : 'idle'], { ...COAT, coat: '#4a4640', skin: '#b89a78', hat, hatFill: '#2b2926', look: g.outcome === 'won' ? -1 : 1 });
-    }
-    figure(c, px - 35 * s, y0 - 3, s * 0.84, 1, P.idle, { ...COAT, coat: '#4a4640', skin: '#c9a27c', hat: 'cap', hatFill: '#2b2926', look: 1 });
+    const t = still ? 0 : clock;
+    const beaten = g.outcome === 'won';
+    const joy = phase === 'end' ? (still ? 1 : snap(Math.min(1, (clock - ended) / 260))) : 0;
+    people.others.slice(0, 2).forEach((who, i) => {
+      figure(c, tx + [34, 57][i] * s, y0 - 4, s * [0.86, 0.8][i], -1, mix(P.idle, P[beaten ? 'away' : 'idle'], joy), { who, t, coat: gang, look: beaten && joy > 0.5 ? -1 : 1 });
+    });
+    figure(c, px - 36 * s, y0 - 3, s * 0.86, 1, mix(P.idle, P[beaten ? 'cheer' : 'idle'], joy), { who: mate, t, coat: RED });
     if (burst) drawBurst(burst);
-    figure(c, tx, y0, s, -1, now(them), { ...COAT, coat: gang, skin: '#d8b088', hat: 'fedora', hatFill: '#2b2926', look: them.pose === 'away' ? -1 : 1, hidden: them.pose === 'reach' }, breath);
-    if (them.pose === 'call' && phase !== 'hit') { c.save(); c.translate(tx, y0); c.scale(-s, s); arcs(c, 18, -92, PAPER); c.restore(); }
-    figure(c, px, y0 + 3, s, 1, now(me), { ...COAT, coat: RED, skin: '#d8b088', hat: 'cap', hatFill: INK, look: 1 }, 2 - breath);
+    figure(c, tx, y0, s, -1, now(them), { who: people.them, t, coat: gang, look: them.pose === 'away' ? -1 : 1, hidden: them.pose === 'reach', talk: them.pose === 'call' && phase === 'read' }, breath);
+    if (them.pose === 'call' && phase !== 'hit') { c.save(); c.translate(tx, y0); c.scale(-s, s); arcs(c, 24, -96, PAPER); c.restore(); }
+    figure(c, px, y0 + 3, s, 1, now(me), { who: people.you, t, coat: RED }, 2 - breath);
     if (burst) count(burst);
     if (shown && (phase === 'read' || phase === 'in')) bubble(tx - 4 * s, y0 - 128 * s, s);
     c.restore();
@@ -814,6 +701,7 @@ export function play(host, opts = {}) {
 
     function end(walked) {
       phase = 'end';
+      ended = clock;
       shown = null;
       lampTo = 1;
       $('.pl-corner-bar').remove();
@@ -841,6 +729,7 @@ export function play(host, opts = {}) {
       if (phase !== 'read' || used || !crew[i]) return;
       used = touched = true;
       helper = crew[i].trait;
+      mate = people.crew[i];
       const h = HELP[helper];
       crewBox.classList.add('used');
       crewBox.children[i].classList.add('in');
@@ -920,6 +809,7 @@ export function play(host, opts = {}) {
     };
     const ro = new ResizeObserver(() => { size(); draw(); });
     ro.observe(cv);
+    ready([people.you, people.them, ...people.others, ...people.crew]).then(() => { if (live === finish) draw(); });
     size();
     next();
     draw();

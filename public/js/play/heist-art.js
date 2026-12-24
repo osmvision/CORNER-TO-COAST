@@ -1,7 +1,7 @@
 // Everything the robbery draws: what can be taken, the eight rooms, and who is on watch.
 // Units: one is about a pixel on a small phone. A thing stands on (0, 0) and grows upwards, so y is negative.
 
-import { P, figure, mix } from './corner.js';
+import { P, bust, figure, mix, walk } from './puppet.js';
 
 export const INK = '#121110', PAPER = '#f6f1e3', RED = '#c8201a', GOLD = '#e3ac2e';
 const DRED = '#8f1d16', WOOD = '#8a5a2b', PLANK = '#b07a3e', STEEL = '#949ba0', DARK = '#2b2926', PALE = '#ffd98a';
@@ -293,8 +293,6 @@ export function room(c, trade, look, x0, x1, top, low) {
 
 // ── Who is on watch ── stage: 0 asleep, 1 stirring, 2 awake, 3 up and about to call
 
-const HE = { ink: INK, paper: PAPER, legs: '#2b2926', tail: 15, skin: '#d8b088', hat: 'fedora', hatFill: '#2b2926', look: 1 };
-
 function zzz(q, x, y, clock, still) {
   for (let i = 0; i < 3; i++) { const k = still ? (i + 0.6) / 3 : (clock * 0.45 + i / 3) % 1; q.c.globalAlpha = Math.min(1, (1 - k) * 2.2); q.at(x + k * 22, y - k * 34, -0.12, () => { q.c.lineWidth = 4; q.c.strokeStyle = INK; q.c.lineJoin = 'round'; q.c.font = `900 ${10 + k * 11}px "Libre Franklin",sans-serif`; q.c.textAlign = 'center'; q.c.strokeText('Z', 0, 0); q.c.fillStyle = PAPER; q.c.fillText('Z', 0, 0); }); }
   q.c.globalAlpha = 1;
@@ -325,27 +323,17 @@ function dogBody(q, stage, grow, flat, clock, still) {
   if (!flat) { if (o) { q.p('#7d1410', [-31, -46.5 + y, -45, -47 + y, -43, -40 + y, -30, -43.5 + y], 0); q.p(PAPER, [-44, -48 + y, -41, -48 + y, -42.4, -43.6 + y], 0); q.p(PAPER, [-41, -39.6 + y, -38, -40.6 + y, -39.4, -44 + y], 0); } q.o(-48, -51.5 + y - o / 2, 3, INK, 0); q.o(-31, -54 + y, 3, stage > 2 ? PALE : PAPER, 1.2); q.o(-32, -54 + y, 1.5, INK, 0); q.l(5, RED, -23, -39 + y, -13, -46 + y); q.o(-20, -38 + y, 2.6, GOLD, 1); }
 }
 
-// The old man's armchair, from the front, and the old man in it: hat down, hat up, eyes open.
+// The old man's armchair, from the side, and how he sits in it: chin on his chest, an ear up, wide awake.
 function armchair(q, g, flat) {
   const f = flat || '#7d2f28', r = (x, y, w, h, rad, fill) => q.r(x - g, y - g, w + g * 2, h + g * 2, flat || fill || f, rad + g, flat ? 0 : 2);
-  r(-19, -80, 38, 74, 12); r(-27, -40, 13, 38, 6, '#96392f'); r(14, -40, 13, 38, 6, '#96392f'); r(-15, -30, 30, 20, 3, '#96392f'); r(-23, -4, 7, 6, 0, WOOD); r(16, -4, 7, 6, 0, WOOD);
+  r(-17, -4, 6, 6, 0, WOOD); r(17, -4, 6, 6, 0, WOOD);
+  q.at(17, -10, 0.13, () => r(-8, -70, 17, 72, 8));
+  r(-20, -22, 42, 19, 4); r(-21, -31, 34, 11, 5, '#96392f');
 }
-function sleeper(q, stage, g, flat, br) {
-  const w = g * 2, coat = flat || '#6b6355', skin = flat || '#d9b79a', hat = flat || '#4a4640', legs = flat || DARK, up = stage > 1 ? 0 : stage ? 3 : 7;
-  q.l(9 + w, legs, -6, -24, -10, -11, -9, 0); q.l(9 + w, legs, 6, -24, 11, -11, 10, 0); q.l(7 + w, flat || INK, -9, 2, -14, 3); q.l(7 + w, flat || INK, 10, 2, 15, 3);
-  q.r(-14 - g, -52 - br - g, 28 + w, 32 + br + w, coat, 9 + g, 0);
-  if (!flat) { q.p(PAPER, [-5, -52 - br, 5, -52 - br, 0, -40], 1.4); q.l(3, RED, 0, -48 - br, 0, -36); q.l(1.4, INK, -13, -34, -4, -31); }
-  q.l(8 + w, coat, -12, -44 - br, -17, -31, -5, -29); q.l(8 + w, coat, 12, -44 - br, 17, -31, 5, -29); q.o(-3, -29, 4.4 + g, skin, 0); q.o(4, -30, 4.4 + g, skin, 0);
-  const y = -66 + up - br, a = stage ? 0 : 0.16;
-  q.at(0, y, a, () => {
-    q.o(0, 2, 9.5 + g, skin, 0, INK, 11 + g);
-    if (!flat) {
-      q.l(4.4, '#e9e4d6', -5, 6.6, 0, 5.4, 5, 6.6); q.l(1.8, INK, -2.6, 10, 2.6, 10); q.l(2.6, '#c98f74', 0, 1, 0, 3);
-      if (stage) { for (const x of [-4, 4]) { q.o(x, -1.6, 2.7, PAPER, 1); q.o(x - 0.8, -1.6, 1.3, INK, 0); } if (stage < 2) { q.l(3, '#d9b79a', -7, -3.6, -1.4, -3.6); q.l(3, '#d9b79a', 1.4, -3.6, 7, -3.6); } }
-    }
-    const h = stage ? -7 : -1.6; q.l(5 + w, hat, -14, h, 14, h); q.r(-8.5 - g, h - 12 - g, 17 + w, 12 + w, hat, 4 + g, 0); if (!flat) q.l(3, INK, -8, h - 2.6, 8, h - 2.6);
-  });
-}
+const armrest = (q) => { q.r(-19, -36, 35, 33, '#8a352c', 3, 2); q.r(-23, -43, 41, 10, '#a5443a', 5, 2); q.o(-18, -38, 5, '#a5443a', 2); q.o(-18, -38, 1.2, INK, 0); };
+const DOZE = [0, -30, -5, -62, 6, -71, -10, -42, 6, -33, 4, -42, 18, -34, 20, -34, 25, 0, 16, -32, 18, 0, 0, 0, 0];
+const STIR = [0, -30, -4, -62, -2, -77, -9, -42, 7, -35, 6, -42, 20, -39, 20, -34, 25, 0, 16, -32, 18, 0, 0, 0, 0];
+const AWAKE = [0, -30, 4, -62, 9, -76, -4, -42, 9, -52, 14, -43, 27, -53, 20, -34, 23, 0, 14, -32, 14, 0, 1, 1, 0];
 
 const LAMP = { camera(q, year) {
   if (year < 1990) { q.r(-22, -8, 36, 17, '#cfd3cd', 1, 2.4); q.r(14, -6, 9, 13, DARK, 0, 2); q.l(1.6, soft, -16, -3, 6, -3); q.l(1.6, soft, -16, 2, 6, 2); } else if (year < 2000) { q.r(-17, -6, 28, 13, '#e7e4d8', 3, 2.4); q.p('#cfcabb', [-20, -9, 15, -9, 12, -5, -18, -5], 2); q.o(12, 0.5, 5, DARK, 2); } else { q.r(-14, -11, 28, 8, '#e7e4d8', 2, 2.2); q.c.beginPath(); q.c.arc(0, -3, 12, 0, Math.PI); q.c.closePath(); q.c.fillStyle = 'rgba(20,24,30,.92)'; q.c.fill(); q.c.lineWidth = 2.4; q.c.strokeStyle = INK; q.c.stroke(); q.a(-3, -1, 6, 1.9, 2.8, 1.8, PAPER); }
@@ -363,23 +351,26 @@ export function watcher(c, w, clock, still) {
     if (!w.stage) zzz(q, -26, -30, clock, still);
     if (w.stage > 2) bark(q, -52, -48, -1, clock, still);
   } else if (w.who === 'old') {
-    if (w.stage > 2) { armchair(q, 0, null); figure(c, -14, 4, 0.92, -1, P.call, { ...HE, coat: '#6b6355', hatFill: '#4a4640', skin: '#d9b79a' }); bark(q, -44, -88, -1, clock, still); } else {
-      const br = still || w.stage > 1 ? 0 : Math.sin(clock * 2) * 0.8;
-      for (const [grow, flat] of [[4.4, PAPER], [2, INK], [0, null]]) { armchair(q, grow, flat); sleeper(q, w.stage, grow, flat, br); }
-      if (w.stage < 2) { if (w.calm) zzz(q, -16, -76, clock, still); else for (let k = 0; k < 3; k++) q.o(-20 - k * 8, -78 - k * 2, 2.8, PAPER, 1.8); }
+    const him = { who: w.man, t: still ? 0 : clock * 1000 }, up = w.stage > 2;
+    armchair(q, 4.4, PAPER);
+    if (!up) figure(c, 5, 1, 0.92, -1, [DOZE, STIR, AWAKE][w.stage], him);
+    armchair(q, 2, INK); armchair(q, 0, null);
+    if (up) { armrest(q); figure(c, -16, 4, 0.92, -1, P.call, { ...him, talk: !still }); bark(q, -48, -88, -1, clock, still); } else {
+      figure(c, 5, 1, 0.92, -1, [DOZE, STIR, AWAKE][w.stage], { ...him, plain: true, sleep: !w.stage }, still || w.stage > 1 ? 1 : 1 + 0.02 * Math.sin(clock * 2));
+      armrest(q);
+      if (w.stage < 2) { if (w.calm) zzz(q, -14, -84, clock, still); else for (let k = 0; k < 3; k++) q.o(-24 - k * 8, -80 - k * 2, 2.8, PAPER, 1.8); }
     }
   } else if (w.who === 'bouncer') {
     // A door with a round window: a back turned, then a face.
     const wide = w.stage > 2;
     q.r(-28, -122, 56, 122, DARK, 0, 2.6); q.r(-23, -117, 46, 117, wide ? '#0c0b0a' : '#6e2430', 0, 2.2);
-    if (wide) { q.p('#6e2430', [23, -117, 38, -122, 38, 5, 23, 0], 2.4); figure(c, 0, 0, 0.98, -1, P.step, { ...HE, coat: '#2f2c29', hat: 'cap', hatFill: INK, skin: '#a9764e' }); } else {
+    if (wide) { q.p('#6e2430', [23, -117, 38, -122, 38, 5, 23, 0], 2.4); figure(c, 0, 0, 0.98, -1, P.step, { who: w.man }); } else {
       const k = w.look;
       q.r(-15, -40, 30, 26, 'rgba(18,17,16,.25)', 0, 1.6); q.o(-16, -58, 2.8, GOLD, 1.4);
       q.o(0, -88, 17.5, GOLD, 2.4); c.save(); c.beginPath(); c.arc(0, -88, 14, 0, 7); c.clip();
       c.fillStyle = k > 0.05 ? '#ffe9b5' : '#5d4a52'; c.fillRect(-15, -104, 30, 32);
-      c.fillStyle = '#1c1a18'; c.beginPath(); c.ellipse(0, -68, 16, 9, 0, 0, 7); c.fill();
-      const fx = (1 - k) * 9; c.fillStyle = k > 0.5 ? '#a9764e' : '#1c1a18'; c.beginPath(); c.ellipse(fx, -87, 8, 10, 0, 0, 7); c.fill(); q.r(fx - 8.6, -99, 17, 6.6, '#1c1a18', 2, 0);
-      if (k > 0.5) { q.l(2.4, INK, fx - 6, -91.6, fx - 1.6, -90); q.l(2.4, INK, fx + 6, -91.6, fx + 1.6, -90); q.o(fx - 3.6, -87.4, 1.9, PAPER, 0); q.o(fx + 3.6, -87.4, 1.9, PAPER, 0); q.o(fx - 3.9, -87.4, 1, INK, 0); q.o(fx + 3.3, -87.4, 1, INK, 0); q.l(1.8, INK, fx - 3, -80.6, fx + 3, -80.6); }
+      if (k > 0.5) bust(c, (1 - k) * 9, -87, 1.25, w.man, { dir: -1, plain: true, t: still ? 0 : clock * 1000 });
+      else bust(c, (1 - k) * 7, -87, 1.25, w.man, { flat: '#1c1a18' });
       c.restore(); q.o(0, -88, 14, null, 2);
       if (w.stage > 0) { const sh = still ? 0 : Math.sin(clock * 30) * w.stage * 0.5; for (let i = 0; i < w.stage; i++) q.a(-33 - i * 6 + sh, -58, 7 + i * 4, 2.5, 3.8, 3, PAPER); }
     }
@@ -403,23 +394,21 @@ export function beam(c, w, hot) {
 
 // ── You, and the people who came along ──
 
-const W1 = [2, -47, 6, -78, 11, -91, 13, -61, 22, -50, -4, -63, -8, -49, 13, -26, 19, 0, -7, -25, -18, -4];
-const W2 = [0, -48, 4, -79, 8, -92, 6, -62, 10, -47, -2, -62, -2, -47, 3, -24, 2, 0, 3, -27, -5, -9];
-const LOW = [-6, -40, 8, -66, 17, -77, 22, -58, 35, -47, 14, -54, 30, -41, 9, -24, 6, 0, -14, -22, -18, 0];
-const HIGH = [0, -48, 4, -80, 6, -94, 18, -94, 26, -113, 13, -98, 19, -119, 6, -24, 9, 0, -5, -24, -9, 0];
+const LOW = [-6, -40, 8, -66, 17, -77, 11, -49, 25, -39, 20, -56, 36, -48, 9, -24, 6, 0, -14, -22, -18, 0];
+const HIGH = [0, -48, 4, -80, 6, -94, 13, -80, 24, -101, 21, -88, 27, -110, 6, -24, 9, 0, -5, -24, -9, 0];
 
-/** `m`: { x, dir, pose 'walk' | 'low' | 'high' | 'wait' | 'up', bag 0..160, busy } */
+/** `m`: { who, x, dir, pose 'walk' | 'low' | 'high' | 'wait' | 'up', bag 0..160, busy } */
 export function you(c, m, clock, still, mate) {
   const b = still ? 0 : clock;
-  const j = m.pose === 'walk' ? mix(W1, W2, 0.5 + 0.5 * Math.sin(b * 15)) : m.pose === 'low' ? mix(LOW, P.idle, m.busy && !still ? 0.06 + 0.06 * Math.sin(b * 18) : 0) : m.pose === 'high' ? mix(HIGH, P.idle, m.busy && !still ? 0.05 + 0.05 * Math.sin(b * 18) : 0) : m.pose === 'up' ? P.cheer : P.idle;
+  const j = m.pose === 'walk' ? walk((m.x * m.dir) / 11.5, 1.25) : m.pose === 'low' ? mix(LOW, P.idle, m.busy && !still ? 0.06 + 0.06 * Math.sin(b * 18) : 0) : m.pose === 'high' ? mix(HIGH, P.idle, m.busy && !still ? 0.05 + 0.05 * Math.sin(b * 18) : 0) : m.pose === 'up' ? P.cheer : P.idle;
   c.save();
-  c.translate(m.x, 7 - (m.pose === 'walk' && !still ? Math.abs(Math.cos(b * 15)) * 2.5 : 0));
+  c.translate(m.x, 7);
   if (!mate && m.bag > 0) {
     // The bag on the back: it grows with every handful.
     const r = 9 + m.bag * 0.085, q = pen(c), x = -13 * m.dir - r * 0.42 * m.dir, y = -50;
     q.o(x, y, r + 3.6, PAPER, 0); q.o(x, y, r + 1.4, INK, 0); q.o(x, y, r, '#b8860b', 0); q.a(x, y, r * 0.7, 2.2, 3.6, 2, PALE); q.t('$', x, y + 1, r * 1.05, INK);
   }
-  figure(c, 0, 0, mate ? 0.78 : 0.88, m.dir, j, { ...HE, coat: mate ? '#4a4640' : RED, hat: 'cap', hatFill: INK, skin: mate ? '#c9a27c' : '#d8b088', legs: DARK });
+  figure(c, 0, 0, mate ? 0.78 : 0.88, m.dir, j, { who: m.who, coat: mate ? null : RED, t: b * 1000 });
   c.restore();
 }
 
