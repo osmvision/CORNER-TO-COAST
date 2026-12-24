@@ -674,7 +674,7 @@ mod js {
         ) -> bool;
         pub fn update(states: &str, cities: &str, moves: &str, animate: bool);
         #[wasm_bindgen(js_name = setPlayer)]
-        pub fn set_player(city: &str, crew: u32, label: &str);
+        pub fn set_player(city: &str, crew: u32, label: &str, face: &str);
         #[wasm_bindgen(js_name = flyToCity)]
         pub fn fly_to_city(city: &str);
         pub fn pulse(city: &str, tone: &str);
@@ -705,11 +705,11 @@ mod js {
 /// Commands to the 3D map. They do nothing during server rendering.
 pub mod fx {
     /// The player's counter on the map: their city, the crew's size (the player included).
-    pub fn set_player(city: &str, crew: u32, label: &str) {
+    pub fn set_player(city: &str, crew: u32, label: &str, face: &str) {
         #[cfg(feature = "hydrate")]
-        super::js::set_player(city, crew, label);
+        super::js::set_player(city, crew, label, face);
         #[cfg(not(feature = "hydrate"))]
-        let _ = (city, crew, label);
+        let _ = (city, crew, label, face);
     }
 
     pub fn fly_to_city(city: &str) {

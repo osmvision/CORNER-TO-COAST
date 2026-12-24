@@ -447,11 +447,17 @@ pub fn GameScreen() -> impl IntoView {
         }
         let label = lang.get().of("YOU", "TOI");
         match me.with(|m| {
-            m.as_ref()
-                .map(|m| (m.player.city.clone(), m.player.crew.len() as u32 + 1))
+            m.as_ref().map(|m| {
+                let p = &m.player;
+                (
+                    p.city.clone(),
+                    p.crew.len() as u32 + 1,
+                    p.identity.portrait.clone(),
+                )
+            })
         }) {
-            Some((city, crew)) => {
-                fx::set_player(&city, crew, label);
+            Some((city, crew, face)) => {
+                fx::set_player(&city, crew, label, &face);
                 if !flown.get_value() {
                     flown.set_value(true);
                     fx::fly_to_city(&city);
