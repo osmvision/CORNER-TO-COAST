@@ -1,6 +1,6 @@
 //! The resource strip under the masthead: what the player has, always in sight, the way a
-//! strategy map keeps its resources along the top. Cash, pressure, respect, standing in the
-//! neighbourhood, corners and the energy left this week.
+//! strategy map keeps its resources along the top. Only the four that change what to do next: cash,
+//! pressure, corners and the energy left. Respect and standing are in the file.
 //!
 //! Phone first: one row of compact cells, a symbol and a number each; the word stays for screen
 //! readers and comes back on wider screens.
@@ -18,8 +18,6 @@ pub fn ResourceBar(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> im
     };
     let cash = get(|v| v.player.cash);
     let heat = get(|v| v.player.heat.into());
-    let respect = get(|v| v.player.respect.into());
-    let standing = get(|v| v.player.standing.into());
     let corners = get(|v| v.player.corners.into());
     let hustle = get(|v| v.player.hustle.into());
     let hustle_max = get(|v| v.player.hustle_max().into());
@@ -47,14 +45,6 @@ pub fn ResourceBar(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> im
                         }
                     }}
                 </dd>
-            </div>
-            <div class="res">
-                <dt><i aria-hidden="true">"★"</i><span>{move || word(Key::Respect)}</span></dt>
-                <dd><Ticker value=respect/></dd>
-            </div>
-            <div class="res">
-                <dt><i aria-hidden="true">"⌂"</i><span>{move || word(Key::Standing)}</span></dt>
-                <dd><Ticker value=standing/></dd>
             </div>
             <div class="res">
                 <dt><i aria-hidden="true">"⚑"</i><span>{move || word(Key::Corners)}</span></dt>

@@ -130,7 +130,6 @@ pub enum Key {
     TurfDeck,
     EnterCity,
     BackToMap,
-    DiveHint,
     DiveKicker,
     PlaceStoop,
     PlaceStore,
@@ -340,10 +339,6 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
         ),
         EnterCity => l.of("Enter {city} ▸", "Entrer à {city} ▸"),
         BackToMap => l.of("◂ Back to the map", "◂ Retour à la carte"),
-        DiveHint => l.of(
-            "Drag to look around. Pick a place to walk in.",
-            "Glisse pour regarder autour. Choisis un lieu pour entrer.",
-        ),
         DiveKicker => l.of("{power} territory", "Territoire : {power}"),
         PlaceStoop => l.of("The stoop", "Le perron"),
         PlaceStore => l.of("Pops' store", "L'épicerie de Pops"),
@@ -561,6 +556,15 @@ const MONTHS_FR: [&str; 12] = [
     "novembre",
     "décembre",
 ];
+
+/// The date alone, for the top of the screen: "February 19, 1980" / "19 février 1980".
+pub fn day(lang: Lang, d: &GameDate) -> String {
+    let mo = d.month as usize - 1;
+    match lang {
+        Lang::En => format!("{} {}, {}", MONTHS_EN[mo], d.day, d.year),
+        Lang::Fr => format!("{} {} {}", d.day, MONTHS_FR[mo], d.year),
+    }
+}
 
 pub fn dateline(lang: Lang, d: &GameDate) -> String {
     let (wd, mo) = (d.weekday as usize, d.month as usize - 1);

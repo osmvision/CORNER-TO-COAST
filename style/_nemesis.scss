@@ -4,13 +4,7 @@
 /* ── Almost finished ────────────────────────────────────── */
 
 .almost {
-  position: absolute;
-  z-index: 4;
-  left: 50%;
-  bottom: calc(132px + var(--safe-bottom, 0px));
   display: flex;
-  width: min(440px, calc(100% - 2 * var(--gap)));
-  translate: -50% 0;
   background: var(--paper);
   border: 2px solid var(--ink);
   box-shadow: 3px 3px 0 var(--ink);
@@ -97,41 +91,21 @@ button.almost-main:hover,
   display: none;
 }
 
-@media (max-width: 760px), (max-height: 500px) {
-  .almost {
-    bottom: calc(150px + var(--safe-bottom, 0px));
-  }
+// The map's own panel, or a phone held sideways, leaves no room for it.
+.deck:has(.map-modes.open) .almost {
+  display: none;
+}
 
+@media (max-height: 500px) {
+  .almost {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
   .almost-main {
     min-height: 48px;
     padding: 5px 10px 6px;
-  }
-}
-
-@media (max-width: 359px) {
-  .almost {
-    bottom: calc(200px + var(--safe-bottom, 0px));
-  }
-}
-
-// On a computer the map's modes sit above the moves: this line goes above them.
-@media (min-width: 761px) and (min-height: 501px) {
-  .almost {
-    bottom: 204px;
-  }
-
-  .game:has(.mode-before) .almost {
-    bottom: 238px;
-  }
-}
-
-// Held sideways: beside the file, not over the map's middle.
-@media (max-height: 500px) and (min-width: 600px) {
-  .almost {
-    right: var(--gap);
-    left: auto;
-    width: min(330px, 40vw);
-    translate: none;
   }
 }
 

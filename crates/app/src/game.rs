@@ -14,7 +14,7 @@ use crate::cutin::{Callout, Intro, LangPick, SituationStage};
 use crate::hood::CornerSheet;
 use crate::i18n::{self, Key, Lang, t};
 use crate::inspect::PlaceInspector;
-use crate::life::{LifeCards, LifePanel, Move, TimeButtons, WeekButton};
+use crate::life::{LifeCards, LifePanel, Move, RetireButton, TimeBar};
 use crate::lives::LivesMenu;
 use crate::map3d::{self, Hover, Map3D, MapMode, fx};
 use crate::modes::MapModes;
@@ -201,7 +201,6 @@ fn read_time(text: &str) -> u64 {
 }
 
 type Toast = (u64, String, Tone, &'static str);
-type Press = Option<(usize, Vec<WorldEvent>)>;
 
 #[component]
 pub fn GameScreen() -> impl IntoView {
@@ -272,15 +271,21 @@ pub fn GameScreen() -> impl IntoView {
     let in_world = RwSignal::new(false);
     let country = RwSignal::new(None::<(String, String)>);
     let toast = RwSignal::new(None::<Toast>);
+    // A turn just ended: a new scene says enough by itself, so small talk stays in the Ledger.
+    let turned = StoredValue::new(false);
+    // Headlines printed since the paper was last opened: a red dot on the menu.
+    let unread_news = RwSignal::new(false);
+    let menu = RwSignal::new(false);
     let toasts = StoredValue::new(0u64);
     let voice = StoredValue::new("pops");
     let last_seq = StoredValue::new(None::<u64>);
     let celebrations = RwSignal::new(VecDeque::<Event>::new());
-    let recalling = Memo::new(move |_| {
-        celebrations.with(|q| q.iter().any(|e| matches!(e.kind, EventKind::Echo { .. })))
-    });
+    // An old choice coming back, a job done: each has its moment before the next scene.
+    let celebrating = Memo::new(move |_| celebrations.with(|q| !q.is_empty()));
+    let speaking = Memo::new(move |_| toast.with(Option::is_some));
     let away = RwSignal::new(None::<Recap>);
     let year = RwSignal::new(None::<engine::YearReport>);
+    let printed = Memo::new(move |_| year.with(Option::is_some));
     let show_end = RwSignal::new(false);
     let busy = RwSignal::new(false);
     // On a phone the player's file is a strip that opens into the full dossier.
@@ -326,11 +331,16 @@ pub fn GameScreen() -> impl IntoView {
                 .is_some_and(|m| m.player.ledger != v.player.ledger)
         });
         let city = v.player.city.clone();
+        let turn = turned.get_value();
+        turned.set_value(false);
+        let hushed = |tone: Tone| turn && v.situation.is_some() && tone != Tone::Bad;
         if let Some(last) = v.player.ledger.last().filter(|_| changed) {
             let lang = lang.get_untracked();
             let text =
                 world_now.with_value(|w| fill(lang.pick(&last.text), lang, w.as_ref(), &city));
-            show(text, last.tone, voice.get_value());
+            if !hushed(last.tone) {
+                show(text, last.tone, voice.get_value());
+            }
             fx::pulse(&city, last.tone);
         }
         voice.set_value("pops");
@@ -607,7 +617,9 @@ pub fn GameScreen() -> impl IntoView {
         if e.key() != "Escape" {
             return;
         }
-        if show_lives.get_untracked() {
+        if menu.get_untracked() {
+            menu.set(false);
+        } else if show_lives.get_untracked() {
             show_lives.set(false);
         } else if paper.get_untracked() {
             paper.set(false);
@@ -836,12 +848,13 @@ pub fn GameScreen() -> impl IntoView {
             busy.set(false);
             match answer {
                 Ok(v) => {
+                    turned.set_value(true);
                     let skipped = v
                         .player
                         .life
                         .skip
                         .clone()
-                        .filter(|s| skipping && s.turns > 0);
+                        .filter(|s| skipping && s.turns > 0 && v.situation.is_none());
                     let old = v.player.life.stage == engine::Stage::LastChapter;
                     apply(v);
                     if let Some(s) = skipped {
@@ -897,6 +910,7 @@ pub fn GameScreen() -> impl IntoView {
         }
         let fresh = fresh[fresh.len().saturating_sub(PRESS_MAX)..].to_vec();
         recent.set(fresh.clone());
+        unread_news.set(true);
         let n = fresh.len();
         press.set(Some((0, fresh)));
         let h = set_interval_with_handle(
@@ -942,14 +956,13 @@ pub fn GameScreen() -> impl IntoView {
             <p class="sr-only" aria-live="polite">{move || toast.get().map(|(_, text, ..)| text)}</p>
             <Transition>
             <Map3D world=shown animate lang on_pick hover mounted/>
-            <PressStrip press world lang/>
-            <TopBar me world lang paper show_lives/>
+            <TopBar me world lang paper show_lives menu unread_news/>
             <LivesMenu open=show_lives lives pid playing=Signal::derive(move || joined.get()) lang/>
             <WorldCard country lang/>
             {move || ready.get().then(|| if joined.get() {
                 view! {
                     <div class="dossier" class:open=move || dossier.get()>
-                        <FilePanel me world lang fill=fill_here on_enter busy on_move show_end dossier sheet auto/>
+                        <FilePanel me world lang fill=fill_here busy on_move dossier sheet auto/>
                         <div class="rightcol">
                             <WantedPoster me lang fill=fill_here busy sheet on_move=on_rival/>
                             <JobsPanel me lang/>
@@ -957,13 +970,23 @@ pub fn GameScreen() -> impl IntoView {
                             <SignOut auth lang/>
                         </div>
                     </div>
-                    <ActionBar me lang on_act/>
-                    <AlmostBar me lang fill=fill_here sheet dossier/>
-                    <WeekButton me lang busy on_move show_end/>
-                    <MapModes mode me dive world on_pick lang before has_before/>
+                    // Everything under the thumb, stacked: no piece can lie over another.
+                    <div class="deck">
+                        <AlmostBar me lang fill=fill_here sheet dossier/>
+                        <div class="deck-row">
+                            <MapModes mode me dive world on_pick lang before has_before/>
+                            <TimeBar me lang busy on_move show_end/>
+                        </div>
+                        <ActionBar me lang on_act/>
+                    </div>
                     <PlaceInspector target=inspect world me lang on_enter/>
-                    // One thing at a time: an old choice that comes back has its say first.
-                    {move || situation.get().filter(|_| !recalling.get()).map(|s| {
+                    // One thing at a time: what is celebrated first, then what the last choice led to.
+                    // A tap anywhere moves on.
+                    {move || (situation.with(Option::is_some) && toast.with(Option::is_some)).then(|| view! {
+                        <button type="button" class="read-on" on:click=move |_| toast.set(None)
+                            aria-label=move || lang.get().of("Go on", "Continuer")></button>
+                    })}
+                    {move || situation.get().filter(|_| !celebrating.get() && !speaking.get() && !printed.get()).map(|s| {
                         let (cash, doors, year) = me.with_untracked(|m| {
                             m.as_ref().map_or((0, Vec::new(), 0), |m| {
                                 (m.player.cash, m.doors.clone(), m.player.life.year)
@@ -1079,7 +1102,6 @@ fn DiveBar(
                         <span>{format!("{} · {}", l.pick(&p.name), p.boss)}</span>
                     </div>
                 </div>
-                <p class="dive-hint">{t(l, Key::DiveHint)}</p>
                 <nav class="dive-places">{places}</nav>
             </div>
         })
@@ -1093,9 +1115,14 @@ fn TopBar(
     lang: RwSignal<Lang>,
     paper: RwSignal<bool>,
     show_lives: RwSignal<bool>,
+    menu: RwSignal<bool>,
+    unread_news: RwSignal<bool>,
 ) -> impl IntoView {
-    // One map: this flies back over America and closes a fogged country's card.
-    let country_view = move |_| fx::leave_world();
+    Effect::new(move |_| {
+        if paper.get() {
+            unread_news.set(false);
+        }
+    });
     view! {
         <header class="topbar">
             <span class="brand">"The Daily Ledger"</span>
@@ -1103,20 +1130,32 @@ fn TopBar(
                 {move || world.get().map(|w| {
                     let (date, era) = (w.date, w.era);
                     view! {
-                        <b class="stamp">{move || i18n::dateline(lang.get(), &date)}</b>
+                        <b class="stamp">{move || i18n::day(lang.get(), &date)}</b>
                         <span class="era">{move || i18n::era(lang.get(), era)}</span>
                     }
                 })}
             </div>
-            <nav class="topnav">
-                <button on:click=country_view>{move || t(lang.get(), Key::WholeCountry)}</button>
-                <button on:click=move |_| show_lives.set(true)>{move || lang.get().of("Lives", "Vies")}</button>
-                <button on:click=move |_| paper.update(|p| *p = !*p)>{move || t(lang.get(), Key::Paper)}</button>
-                <button on:click=move |_| lang.update(|l| *l = if *l == Lang::En { Lang::Fr } else { Lang::En })>
-                    {move || t(lang.get(), Key::SwitchLang)}
-                </button>
-            </nav>
             <SoundControl lang/>
+            <button type="button" class="menu-btn" class:unread=move || unread_news.get()
+                aria-expanded=move || menu.get().to_string()
+                on:click=move |_| menu.update(|m| *m = !*m)>
+                {move || if menu.get() { lang.get().of("Close", "Fermer") } else { "Menu" }}
+            </button>
+            <Show when=move || menu.get()>
+                <div class="menu-away" on:click=move |_| menu.set(false)></div>
+                // Any choice closes the menu.
+                <nav class="topnav" on:click=move |_| menu.set(false)>
+                    <button type="button" class:unread=move || unread_news.get() on:click=move |_| paper.set(true)>
+                        {move || t(lang.get(), Key::Paper)}
+                    </button>
+                    // One map: this flies back over America and closes a fogged country's card.
+                    <button type="button" on:click=move |_| fx::leave_world()>{move || t(lang.get(), Key::WholeCountry)}</button>
+                    <button type="button" on:click=move |_| show_lives.set(true)>{move || lang.get().of("Lives", "Vies")}</button>
+                    <button type="button" on:click=move |_| lang.update(|l| *l = if *l == Lang::En { Lang::Fr } else { Lang::En })>
+                        {move || t(lang.get(), Key::SwitchLang)}
+                    </button>
+                </nav>
+            </Show>
             <Show when=move || me.with(Option::is_some)>
                 <ResourceBar me lang/>
             </Show>
@@ -1352,10 +1391,8 @@ fn FilePanel(
     world: Signal<Option<WorldView>>,
     lang: RwSignal<Lang>,
     fill: Callback<String, String>,
-    on_enter: Callback<String>,
     busy: RwSignal<bool>,
     on_move: Callback<Move>,
-    show_end: RwSignal<bool>,
     dossier: RwSignal<bool>,
     sheet: RwSignal<Option<String>>,
     auto: RwSignal<bool>,
@@ -1364,9 +1401,9 @@ fn FilePanel(
     let get = move |f: fn(&PlayerView) -> i64| {
         Signal::derive(move || me.with(|m| m.as_ref().map_or(0, f)))
     };
-    // Cash, pressure, respect, standing and corners live in the resource strip at the top.
-    let hustle = get(|v| v.player.hustle.into());
-    let hustle_max = get(|v| v.player.hustle_max().into());
+    // Cash, pressure, corners and energy live in the resource strip at the top.
+    let respect = get(|v| v.player.respect.into());
+    let standing = get(|v| v.player.standing.into());
     let name = move || {
         me.with(|m| {
             m.as_ref()
@@ -1407,19 +1444,15 @@ fn FilePanel(
                     {move || if dossier.get() {
                         lang.get().of("Close", "Fermer")
                     } else {
-                        lang.get().of("My file", "Mon dossier")
+                        lang.get().of("File", "Dossier")
                     }}
                 </button>
             </header>
-            {move || me.with(|m| m.as_ref().map(|m| m.player.city.clone())).and_then(|id| {
-                let name = world.with(|w| w.as_ref()?.city(&id).map(|c| c.name.clone()))?;
-                Some(view! {
-                    <button class="enter-city" on:click=move |_| on_enter.run(id.clone())>
-                        {move || t(lang.get(), Key::EnterCity).replace("{city}", &name)}
-                    </button>
-                })
-            })}
             <LifePanel me lang fill/>
+            <dl class="esteem">
+                <dt>{tx(Key::Respect)}</dt><dd>{respect}</dd>
+                <dt>{tx(Key::Standing)}</dt><dd>{standing}</dd>
+            </dl>
             <RepBar me lang/>
             {move || {
                 let l = lang.get();
@@ -1457,17 +1490,8 @@ fn FilePanel(
                 });
                 Some(view! { <p class="threat"><b>"!"</b>{text}</p> })
             }}
-            <div class="hustle">
-                <span>{tx(Key::Hustle)}</span>
-                <div class="pips">
-                    {move || {
-                        let h = hustle.get();
-                        (0..hustle_max.get()).map(|i| view! { <i class:on={i < h} style=format!("--i: {i}")></i> }).collect_view()
-                    }}
-                </div>
-            </div>
             <play::ModeSwitch auto lang/>
-            <TimeButtons me lang busy on_move show_end/>
+            <RetireButton me lang busy on_move/>
             <h3>{tx(Key::Crew)}</h3>
             <Show when=move || crew.with(|c| !c.is_empty()) fallback=move || view! { <p class="empty">{tx(Key::NoCrew)}</p> }>
                 <ul class="crew">
@@ -1567,6 +1591,8 @@ fn ActionBar(
                 .is_none_or(|m| m.first_night || m.situation.is_some())
         })
     };
+    // Before the first corner, the moves that need one stay off the table.
+    let no_corner = move || me.with(|m| m.as_ref().is_none_or(|m| m.player.corners == 0));
     view! {
         <nav class="actions" class:locked=locked>
             {Act::ALL.into_iter().enumerate().map(|(i, act)| {
@@ -1577,14 +1603,16 @@ fn ActionBar(
                     _ => false,
                 }));
                 view! {
-                    <button style=format!("--i: {i}") disabled=move || locked() || hustle() < cost || empty() on:click=move |_| on_act.run(act)>
-                        <b>{move || i18n::act_name(lang.get(), act)}</b>
-                        <small>{move || if empty() {
+                    <button style=format!("--i: {i}") hidden=move || no_corner() && empty()
+                        disabled=move || locked() || hustle() < cost || empty()
+                        title=move || if empty() {
                             i18n::act_blocked(lang.get(), act)
                         } else {
                             i18n::act_hint(lang.get(), act)
-                        }}</small>
-                        <em class="effect" aria-hidden="true">{move || if empty() {
+                        }
+                        on:click=move |_| on_act.run(act)>
+                        <b>{move || i18n::act_name(lang.get(), act)}</b>
+                        <em class="effect">{move || if empty() {
                             i18n::act_blocked_short(lang.get(), act)
                         } else {
                             i18n::act_effect(lang.get(), act)
@@ -1655,30 +1683,6 @@ fn HoverCard(
                 <p class="style">{move || lang.get().pick(&style).to_string()}</p>
                 {mine.then(|| view! { <p class="mine">{move || t(lang.get(), Key::YouAreHere)}</p> })}
                 {moves.into_iter().map(|m| view! { <p class="moving">{m}</p> }).collect_view()}
-            </div>
-        })
-    }
-}
-
-#[component]
-fn PressStrip(
-    press: RwSignal<Press>,
-    world: Signal<Option<WorldView>>,
-    lang: RwSignal<Lang>,
-) -> impl IntoView {
-    move || {
-        let (i, n, news) = press.with(|p| {
-            let (i, evs) = p.as_ref()?;
-            Some((*i, evs.len(), evs.get(i.checked_sub(1)?)?.news.clone()))
-        })?;
-        let l = lang.get();
-        let text = world.with(|w| w.as_ref().map(|w| w.headline(l, &news)))?;
-        let took = matches!(news, News::Takeover { .. });
-        Some(view! {
-            <div class="press" class:took=took role="status">
-                <span class="press-tag">{t(l, Key::Extra)}</span>
-                <p>{text}</p>
-                <span class="press-count">{format!("{i}/{n}")}</span>
             </div>
         })
     }

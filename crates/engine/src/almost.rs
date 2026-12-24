@@ -141,6 +141,10 @@ impl Player {
         if self.crew.is_empty() || self.flags.iter().any(|f| f == CREW_WHOLE) {
             return None;
         }
+        // No room for another pair of hands yet: "recruit" would be advice nobody can follow.
+        if self.crew.len() >= self.crew_room() {
+            return None;
+        }
         let missing = HANDS
             .iter()
             .find(|t| !self.crew.iter().any(|m| m.trait_ == **t))?;
@@ -452,6 +456,9 @@ mod tests {
     fn a_crew_of_every_kind_is_a_set() {
         let mut p = street_player();
         p.crew = vec![mate(Trait::Muscle), mate(Trait::Smart)];
+        p.corners = 0;
+        assert!(p.almost_crew().is_none(), "no room to recruit yet");
+        p.corners = 1;
         let a = p.almost_crew().unwrap();
         assert_eq!((a.have, a.need), (2, 3));
         assert!(a.todo.en.contains("a driver"));

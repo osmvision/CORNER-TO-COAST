@@ -2176,55 +2176,6 @@ button.primary {
   }
 }
 
-.press {
-  position: absolute;
-  z-index: 12;
-  left: 50%;
-  bottom: 118px;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  width: min(620px, calc(100% - 24px));
-  padding: 10px 14px;
-  background: var(--ink);
-  color: var(--paper);
-  border: 2px solid var(--ink);
-  box-shadow: var(--hard);
-  transform: translateX(-50%) rotate(-1deg);
-  animation: press-in 420ms var(--snap) both;
-  pointer-events: none;
-
-  p {
-    flex: 1;
-    margin: 0;
-    font: 900 clamp(1rem, 2.2vw, 1.35rem)/1.15 var(--display);
-    text-transform: uppercase;
-  }
-
-  &.took {
-    background: var(--paper);
-    color: var(--ink);
-    border-left: 10px solid var(--red);
-  }
-}
-
-.press-tag {
-  flex: none;
-  padding: 3px 7px;
-  background: var(--red);
-  color: var(--paper);
-  font: 800 0.8125rem/1.2 var(--label);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  transform: rotate(-4deg);
-}
-
-.press-count {
-  flex: none;
-  font: 700 0.8125rem/1 var(--label);
-  opacity: 0.7;
-}
-
 @keyframes press-in {
   from {
     opacity: 0;
@@ -2553,7 +2504,6 @@ button.primary {
   }
 
   .rightcol,
-  .press,
   .hovercard,
   .join {
     display: none;
@@ -2967,12 +2917,6 @@ button.primary {
     }
   }
 
-  .dive-hint {
-    max-width: 200px;
-    margin: 0;
-    font: italic 0.85rem/1.25 var(--body);
-    color: var(--paper-shade);
-  }
 
   .dive-places {
     position: absolute;
@@ -3286,11 +3230,6 @@ button.primary {
 /* ── Phones ─────────────────────────────────────────────── */
 
 @media (max-width: 760px), (max-height: 500px) {
-  .game:has(.join) .press {
-    top: 92px;
-    bottom: auto;
-  }
-
   .divebar {
     top: 74px;
     left: 8px;
@@ -3298,9 +3237,6 @@ button.primary {
     transform: none;
     gap: 8px;
 
-    .dive-hint {
-      display: none;
-    }
 
     .dive-places {
       left: -2px;
@@ -4845,10 +4781,6 @@ button.back-ink {
 }
 
 .file-toggle,
-.week-btn {
-  display: none;
-}
-
 .enter-city,
 .map-enter,
 .back-ink {
@@ -5038,25 +4970,6 @@ button.back-ink {
 
   .mode-chips .mode-key {
     min-width: 36px;
-  }
-
-  .week-btn {
-    position: absolute;
-    z-index: 4;
-    right: var(--gap);
-    bottom: 84px;
-    display: block;
-    min-height: 48px;
-    max-width: 88px;
-    padding: 0 6px;
-    letter-spacing: 0.02em;
-    border-width: 2.5px;
-    box-shadow: 3px 3px 0 var(--ink);
-
-    &.urgent {
-      background: var(--red);
-      color: var(--paper);
-    }
   }
 
   .callout {
@@ -5261,10 +5174,6 @@ button.goal {
   }
 
   .map-modes,
-  .week-btn {
-    bottom: calc(94px + var(--safe-bottom));
-  }
-
   .callout {
     bottom: calc(154px + var(--safe-bottom));
   }
@@ -5362,10 +5271,6 @@ button.goal {
   .actions button b,
   .actions .effect {
     font-size: 0.8125rem;
-  }
-
-  .week-btn {
-    bottom: calc(144px + var(--safe-bottom));
   }
 
   .callout {
@@ -5608,12 +5513,6 @@ button.goal {
     text-transform: none;
   }
 
-  .week-btn {
-    max-width: 80px;
-    padding: 0 4px;
-    letter-spacing: 0;
-  }
-
   .langpick {
     gap: 14px;
     padding-top: 112px;
@@ -5800,26 +5699,9 @@ button.goal {
 }
 
 // One voice at a time: a moment being celebrated is not talked over.
-body:has(.celebrate) :is(.callout, .press) {
+body:has(.celebrate) .callout {
   visibility: hidden;
 }
 
-@media (max-width: 760px) {
-  // The banner never lies over the buttons of the open file.
-  body:has(.dossier.open) .press {
-    display: none;
-  }
-
-  .press {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 6px 12px;
-
-    p {
-      flex-basis: 100%;
-      order: 3;
-    }
-  }
-}
-
 @include meta.load-css("nemesis");
+@include meta.load-css("calm");

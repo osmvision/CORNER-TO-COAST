@@ -1,4 +1,4 @@
-//! One line above the moves: the thing closest to being finished, how close, and what to do.
+//! One line above the moves, only when something is nearly finished: how close, and what to do.
 //! A tap goes there; the arrow shows the next one.
 
 use engine::{Almost, GoalKind};
@@ -6,6 +6,9 @@ use leptos::prelude::*;
 
 use crate::PlayerView;
 use crate::i18n::Lang;
+
+/// From this share of the way, a goal earns its line on the screen.
+const NEAR: i64 = 60;
 
 #[component]
 pub fn AlmostBar(
@@ -23,6 +26,9 @@ pub fn AlmostBar(
                 .filter(|m| m.situation.is_none() && !m.first_night)
                 .map(|m| m.player.almost(m.tick))
                 .unwrap_or_default()
+                .into_iter()
+                .filter(|a| a.percent() >= NEAR)
+                .collect::<Vec<_>>()
         })
     });
     let turned = RwSignal::new(0usize);
@@ -64,7 +70,7 @@ pub fn AlmostBar(
             <span class="almost-todo">{todo}</span>
         };
         Some(view! {
-            <aside class="almost" class:close={percent >= 60}
+            <aside class="almost" class:close={percent >= 80}
                 aria-label=l.of("Almost finished", "Presque fini")>
                 {if place {
                     view! { <button type="button" class="almost-main" on:click=go>{inside}</button> }.into_any()

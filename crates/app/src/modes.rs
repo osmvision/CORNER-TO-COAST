@@ -208,7 +208,7 @@ pub fn MapModes(
             }
         })
     };
-    // The legend folds away so the map keeps the room; choosing a mode opens it.
+    // One button until it is wanted: the modes, what the marks mean, and the list of cities.
     let open = RwSignal::new(false);
     let chips = move || {
         let l = lang.get();
@@ -222,7 +222,6 @@ pub fn MapModes(
                         aria-pressed=move || (mode.get() == m).to_string()
                         on:click=move |_| {
                             mode.set(m);
-                            open.set(true);
                         }
                     >
                         {name(l, m)}
@@ -247,18 +246,25 @@ pub fn MapModes(
         .collect_view()
     };
     view! {
-        <section class="map-modes" aria-label=move || lang.get().of("Map", "Carte")>
-            {past}
+        <section class="map-modes" class:open=move || open.get() aria-label=move || lang.get().of("Map", "Carte")>
+            {move || open.get().then_some(past)}
             <div class="mode-chips" role="group">
-                {chips}
+                {move || open.get().then_some(chips)}
                 <button
                     type="button"
                     class="mode-key"
                     aria-expanded=move || open.get().to_string()
-                    aria-label=move || lang.get().of("Legend and cities", "Légende et villes")
+                    aria-label=move || lang.get().of("Map views, legend and cities", "Vues de la carte, légende et villes")
                     on:click=move |_| open.update(|o| *o = !*o)
                 >
-                    {move || if open.get() { "×".to_string() } else { "?".to_string() }}
+                    {move || {
+                        let l = lang.get();
+                        match (open.get(), mode.get()) {
+                            (true, _) => "×".to_string(),
+                            (_, MapMode::Control) => l.of("Map", "Carte").to_string(),
+                            (_, m) => format!("{} · {}", l.of("Map", "Carte"), name(l, m)),
+                        }
+                    }}
                 </button>
             </div>
             <Show when=move || open.get()>

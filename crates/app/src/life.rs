@@ -112,93 +112,41 @@ fn trait_word(l: Lang, t: &str) -> &str {
     }
 }
 
-/// The button that moves time: end the week (or live a year), or skip to the next event.
+/// Old age only: the way out of the game while still alive. Asked twice, it ends the story.
 #[component]
-pub fn TimeButtons(
+pub fn RetireButton(
     me: Me,
     lang: RwSignal<Lang>,
     busy: RwSignal<bool>,
     on_move: Callback<Move>,
-    show_end: RwSignal<bool>,
 ) -> impl IntoView {
     let retiring = RwSignal::new(false);
-    move || {
-        let l = lang.get();
-        let (left, first, old, over) = me.with(|m| {
-            m.as_ref().map_or((0, true, false, false), |m| {
-                (
-                    m.player.hustle,
-                    m.first_night,
-                    m.player.life.stage == Stage::LastChapter,
-                    m.ending.is_some(),
-                )
+    let old = Memo::new(move |_| {
+        me.with(|m| {
+            m.as_ref().is_some_and(|m| {
+                !m.first_night && m.ending.is_none() && m.player.life.stage == Stage::LastChapter
             })
-        });
-        if over {
-            return Some(
-                view! {
-                    <div class="sleep urgent">
-                        <button type="button" on:click=move |_| show_end.set(true)>{l.of("Read the last page", "Lire la dernière page")}</button>
-                    </div>
-                }
-                .into_any(),
-            );
-        }
-        if first {
-            return None;
-        }
-        let note = if old {
-            l.of(
-                "Old age: every turn is a year now.",
-                "La vieillesse : chaque tour dure maintenant un an.",
-            )
-            .to_string()
-        } else if left == 0 {
-            l.of(
-                "Out of hustle. End the week: the others make their moves, then you start fresh.",
-                "Plus d'énergie. Finis la semaine : les autres jouent leur coup, puis tu repars à fond.",
-            )
-            .to_string()
-        } else {
-            l.of(
-                "{n} hustle left this week. Ending it now lets the world move.",
-                "Encore {n} d'énergie cette semaine. La finir maintenant fait bouger le monde.",
-            )
-            .replace("{n}", &left.to_string())
-        };
-        let turn = if old {
-            l.of("Live a year", "Vivre une année")
-        } else {
-            l.of("End the week", "Finir la semaine")
-        };
-        Some(
-            view! {
-                <div class="sleep" class:urgent={left == 0 || old}>
-                    <button type="button" disabled=move || busy.get() on:click=move |_| on_move.run(Move::Turn)>{turn}</button>
-                    <button type="button" class="skip-time" disabled=move || busy.get() on:click=move |_| on_move.run(Move::Skip)>
-                        {l.of("Skip to the next event", "Passer au prochain événement")}
-                    </button>
-                    <small>{note}</small>
-                    {old.then(|| view! {
-                        <button type="button" class="retire" class:asking=move || retiring.get() disabled=move || busy.get()
-                            on:click=move |_| if retiring.get_untracked() { on_move.run(Move::Retire) } else { retiring.set(true) }>
-                            {move || if retiring.get() {
-                                lang.get().of("Sure? This ends the story", "Sûr ? L'histoire se termine ici")
-                            } else {
-                                lang.get().of("Retire for good", "Prendre ta retraite")
-                            }}
-                        </button>
-                    })}
-                </div>
-            }
-            .into_any(),
-        )
+        })
+    });
+    move || {
+        old.get().then(|| view! {
+            <div class="sleep">
+                <button type="button" class="retire" class:asking=move || retiring.get() disabled=move || busy.get()
+                    on:click=move |_| if retiring.get_untracked() { on_move.run(Move::Retire) } else { retiring.set(true) }>
+                    {move || if retiring.get() {
+                        lang.get().of("Sure? This ends the story", "Sûr ? L'histoire se termine ici")
+                    } else {
+                        lang.get().of("Retire for good", "Prendre ta retraite")
+                    }}
+                </button>
+            </div>
+        })
     }
 }
 
-/// The same move within thumb's reach on a phone, where the file is folded away.
+/// The two ways to let time run, always within thumb's reach: one week, or on to what happens next.
 #[component]
-pub fn WeekButton(
+pub fn TimeBar(
     me: Me,
     lang: RwSignal<Lang>,
     busy: RwSignal<bool>,
@@ -224,11 +172,19 @@ pub fn WeekButton(
             l.of("End the week", "Finir la semaine")
         };
         Some(view! {
-            <button type="button" class="week-btn" class:urgent={left == 0 || old || over}
-                disabled=move || busy.get()
-                on:click=move |_| if over { show_end.set(true) } else { on_move.run(Move::Turn) }>
-                {label}
-            </button>
+            <div class="time-bar">
+                {(!over).then(|| view! {
+                    <button type="button" class="skip-btn" disabled=move || busy.get()
+                        on:click=move |_| on_move.run(Move::Skip)>
+                        {l.of("Next event", "Prochain événement")}
+                    </button>
+                })}
+                <button type="button" class="week-btn" class:urgent={left == 0 || old || over}
+                    disabled=move || busy.get()
+                    on:click=move |_| if over { show_end.set(true) } else { on_move.run(Move::Turn) }>
+                    {label}
+                </button>
+            </div>
         })
     }
 }
