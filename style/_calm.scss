@@ -474,3 +474,18 @@
     width: 320px;
   }
 }
+
+/* The smallest phones: the four numbers stay on one line. The bolt says energy, as on the moves. */
+@media (max-width: 375px) {
+  .resbar {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .res-energy dt span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}

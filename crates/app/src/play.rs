@@ -320,4 +320,25 @@ mod tests {
             );
         }
     }
+
+    /// A life saved before the crew's levels, the case file and the goods runs still opens and plays on.
+    #[test]
+    fn an_older_save_still_opens() {
+        let mut w = world();
+        let p = w.players.iter_mut().find(|p| p.id == ID).unwrap();
+        (p.crew).push(engine::CrewMember::new("Ox", engine::Trait::Muscle, 60));
+        let mut old = serde_json::to_value(&w).unwrap();
+        let p = old["players"][0].as_object_mut().unwrap();
+        assert!(p.remove("law").is_some() && p.remove("runs").is_some());
+        for m in p["crew"].as_array_mut().unwrap() {
+            m.as_object_mut()
+                .unwrap()
+                .retain(|k, _| ["name", "trait_", "loyalty", "hurt"].contains(&k.as_str()));
+        }
+        let mut w: engine::World = serde_json::from_value(old).unwrap();
+        for _ in 0..24 * 8 {
+            w.tick();
+        }
+        assert_eq!(w.players[0].id, ID);
+    }
 }
