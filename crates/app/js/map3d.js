@@ -677,7 +677,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       const worth = Math.min(c.income, 4800) / 4800;
       const size = 19 + worth * 13;
       const tall = 4 + worth * 6;
-      const emblem = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture('table'), alphaTest: 0.03, depthWrite: false, fog: false, toneMapped: false }));
+      const emblem = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture('table'), alphaTest: 0.03, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
       emblem.scale.set(size * COUNTER, size, 1);
       emblem.position.y = tall + size / 2;
       emblem.userData = { kind: 'city', id: c.id };
