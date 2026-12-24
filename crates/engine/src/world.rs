@@ -179,6 +179,13 @@ impl World {
             .collect();
 
         for city in &mut self.cities {
+            if city.owner == crate::YOU {
+                // The player's cities pay the player, week by week (see `empire`).
+                if self.tick.is_multiple_of(6) {
+                    city.heat = city.heat.saturating_sub(1);
+                }
+                continue;
+            }
             let base = city.income / crate::calendar::TICKS_PER_WEEK as i64;
             let take = base + rng.range(-base / 10, base / 10);
             if let Some(&i) = index.get(&city.owner) {
@@ -210,6 +217,7 @@ impl World {
         for p in &mut self.players {
             p.tick(now, &mut rng);
         }
+        self.empire_week();
 
         TickReport {
             tick: now,

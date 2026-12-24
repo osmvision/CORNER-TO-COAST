@@ -1115,9 +1115,7 @@ impl Player {
             }
             Stage::CornerKid => self.respect >= 40 && self.corners >= 3 && self.life.age >= 18,
             Stage::Crew => self.districts_held() >= 2 && self.respect >= 60,
-            Stage::Boss => {
-                self.districts_held() >= districts().len() || self.has_flag("beat_power")
-            }
+            Stage::Boss => self.empire.crowned || self.has_flag("beat_power"),
             Stage::Kingpin | Stage::LastChapter => false,
         };
         if (earned || self.years_say_so()) && self.life.declined.is_none_or(|y| y < self.life.year)
@@ -1416,6 +1414,7 @@ impl Player {
         if inside {
             self.flags.push("forebear_inside".into());
         }
+        self.empire_inherits();
         self.threat = None;
         self.situation = match plan.regent {
             Some(_) => None,
@@ -1656,6 +1655,8 @@ impl World {
                 corners: p.corners,
             };
             let old = p.life.stage == Stage::LastChapter;
+            let alarm = self.empire_alarm(id);
+            let p = self.player_mut(id)?;
             if p.heat > 60 {
                 p.heat -= 12;
             }
@@ -1665,6 +1666,7 @@ impl World {
                 self.play_week(id)?;
             }
             turns += 1;
+            let now = self.empire_alarm(id);
             let p = self.player_mut(id)?;
             p.hustle = p.hustle_max();
             let crossed = |a: u8, b: u8, line: u8| a < line && b >= line;
@@ -1679,7 +1681,11 @@ impl World {
                 || crossed(w.heat, p.heat, 80)
                 || (w.health >= 40 && p.life.health < 40)
                 || (w.inside && !p.in_prison())
-                || p.corners < w.corners;
+                || p.corners < w.corners
+                || (now.0 && !alarm.0)
+                || (now.1 && !alarm.1)
+                || (now.2 && !alarm.2)
+                || now.3 < alarm.3;
             if stop {
                 break;
             }
@@ -2364,6 +2370,87 @@ mod tests {
         foe_took: u32,
         /// Goals finished: districts and crews.
         goals: usize,
+        /// The empire: wars started, cities won and lost, the most held at once, and the years of
+        /// the first city and of the road from ocean to ocean.
+        wars: u32,
+        won: u32,
+        fell: u32,
+        most: usize,
+        first: Option<i32>,
+        coast: Option<i32>,
+        /// How cities were lost, and attacks held off.
+        causes: BTreeMap<&'static str, u32>,
+        empire_take: BTreeMap<i32, (i64, usize)>,
+    }
+
+    /// Runs the empire for a week: carefully, or by throwing dice.
+    fn rule(w: &mut World, rng: &mut Rng, careful: bool) -> bool {
+        use crate::{Order, Plan, Policy, Table};
+        if !p(w).empire_open() {
+            return false;
+        }
+        if careful && let Some(i) = w.table().attack().cloned() {
+            let _ = w.order(ID, Order::DigIn { city: i.city });
+        }
+        for h in p(w).empire.holds.clone() {
+            let policy = match h.grip {
+                _ if !careful => Policy::ALL[rng.range(0, 2) as usize],
+                0..=45 => Policy::Protect,
+                _ if h.chief.as_ref().is_some_and(|c| c.loyalty < 45) => Policy::Protect,
+                46..=75 => h.policy,
+                _ => Policy::Squeeze,
+            };
+            if policy != h.policy && (careful || rng.range(1, 20) == 1) {
+                let city = h.city.clone();
+                let _ = w.order(ID, Order::Rule { city, policy });
+            }
+            if h.chief.is_none()
+                && let Some(m) = p(w).crew.iter().find(|m| !m.hurt).cloned()
+            {
+                let _ = w.order(
+                    ID,
+                    Order::Chief {
+                        city: h.city,
+                        name: m.name,
+                    },
+                );
+            }
+        }
+        if p(w).empire.war.is_some() {
+            if p(w).cash > w.table().push_cost(p(w)) * 4 {
+                let _ = w.order(ID, Order::Push);
+            }
+            return false;
+        }
+        let pl = p(w);
+        let t: Table = w.table();
+        let mut best: Option<(i64, Order)> = None;
+        for c in t.targets(pl) {
+            let road = t.on_the_road(&c.id);
+            for m in pl.crew.iter().filter(|m| !m.hurt) {
+                for plan in Plan::ALL {
+                    let Some(f) = t.forecast(pl, &c.id, plan, m) else {
+                        continue;
+                    };
+                    let score = if careful {
+                        f.pace * 100 + c.income / 50 + i64::from(road) * 2_000
+                    } else {
+                        rng.range(0, 1_000)
+                    };
+                    if (careful
+                        && (f.pace < if road { 0 } else { 5 }
+                            || pl.cash < f.cost * 3 / 2
+                            || pl.crew.len() < 3))
+                        || best.as_ref().is_some_and(|b| b.0 >= score)
+                    {
+                        continue;
+                    }
+                    let (city, lead) = (c.id.clone(), m.name.clone());
+                    best = Some((score, Order::War { city, plan, lead }));
+                }
+            }
+        }
+        best.is_some_and(|(_, o)| w.order(ID, o).is_ok())
     }
 
     /// What a sensible player buys with the week's money: a lawyer against a raid, a doctor for the
@@ -2489,6 +2576,13 @@ mod tests {
                 let _ = w.foe_move(ID, crate::FoeMove::HitMoney);
             }
             let before = mine(&w);
+            let (cities, was) = (p(&w).empire.holds.len(), w.tick);
+            t.empire_take
+                .entry(year)
+                .or_insert((p(&w).empire.take, cities));
+            if seed % STYLES == 2 || (seed % STYLES == 1 && rng.range(1, 6) == 1) {
+                t.wars += u32::from(rule(&mut w, &mut rng, seed % STYLES == 2));
+            }
             // A quarter of the lives are reckless, a quarter random, a quarter play to win, and the
             // last only answer cards.
             for _ in 0..if seed % STYLES == 3 { 0 } else { 3 } {
@@ -2513,6 +2607,28 @@ mod tests {
                 w.end_week(ID).unwrap();
             } else {
                 assert!(w.fast_forward(ID, 4).unwrap() > 0, "seed {seed} stuck");
+            }
+            let now = p(&w).empire.holds.len();
+            t.won += now.saturating_sub(cities) as u32;
+            t.fell += cities.saturating_sub(now) as u32;
+            for e in p(&w).ledger.iter().rev().take_while(|e| e.tick > was) {
+                for why in [
+                    "changes the locks",
+                    "rises. By",
+                    "is gone. They",
+                    "holds. They leave",
+                ] {
+                    if e.text.en.contains(why) {
+                        *t.causes.entry(why).or_default() += 1;
+                    }
+                }
+            }
+            t.most = t.most.max(now);
+            if now > 0 {
+                t.first.get_or_insert(year);
+            }
+            if p(&w).has_flag(crate::COAST_TO_COAST) {
+                t.coast.get_or_insert(year);
             }
             let after = mine(&w);
             t.lost += before.iter().filter(|c| !after.contains(c)).count();
@@ -2686,6 +2802,38 @@ mod tests {
                 mid(mine().flat_map(|t| &t.feuds).map(|f| f.1 as i64).collect()),
                 mine().map(|t| t.foe_wait).max().unwrap_or_default(),
                 mine().map(|t| t.goals).sum::<usize>() as f64 / mine().count().max(1) as f64
+            );
+        }
+        for style in [1, 2] {
+            let mine = || lives.iter().skip(style).step_by(STYLES as usize);
+            let mid = |mut v: Vec<i64>| {
+                v.sort_unstable();
+                v.get(v.len() / 2).copied().unwrap_or_default()
+            };
+            print!("empire, play style {style}:");
+            for y in [1986, 1988, 1990, 1993, 1996, 2000, 2004] {
+                let at: Vec<_> = mine().filter_map(|t| t.empire_take.get(&y)).collect();
+                print!(
+                    " {y} {}v +{}/wk;",
+                    mid(at.iter().map(|x| x.1 as i64).collect()),
+                    mid(at.iter().map(|x| x.0).collect())
+                );
+            }
+            let mut why = BTreeMap::<&str, u32>::new();
+            for (k, n) in mine().flat_map(|t| &t.causes) {
+                *why.entry(k).or_default() += n;
+            }
+            println!(
+                " {why:?}, wars {}, won {}, lost {}, most at once {} (best {}), first {}, coast {} of {} in {:?}",
+                mid(mine().map(|t| t.wars as i64).collect()),
+                mid(mine().map(|t| t.won as i64).collect()),
+                mid(mine().map(|t| t.fell as i64).collect()),
+                mid(mine().map(|t| t.most as i64).collect()),
+                mine().map(|t| t.most).max().unwrap_or_default(),
+                mid(mine().filter_map(|t| t.first).map(i64::from).collect()),
+                mine().filter(|t| t.coast.is_some()).count(),
+                mine().count(),
+                mine().filter_map(|t| t.coast).collect::<Vec<_>>()
             );
         }
         for style in 0..STYLES as usize {

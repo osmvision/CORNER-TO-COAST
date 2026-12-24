@@ -70,7 +70,7 @@ struct Who {
 }
 
 fn who(l: Lang, w: &WorldView, p: &Player, h: Holder) -> Who {
-    let owner = w.city(&p.city).and_then(|c| w.power(&c.owner));
+    let owner = w.gang(&p.city);
     let rival = rivals(w, &p.city).first().copied();
     match h {
         Holder::You => Who {

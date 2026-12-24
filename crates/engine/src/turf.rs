@@ -104,6 +104,10 @@ impl World {
             if defender == intent.power {
                 continue;
             }
+            if defender == crate::YOU {
+                self.defend(&intent, rng);
+                continue;
+            }
             let city = &self.cities[ci];
             let def = self.defence(city);
             let att = intent.stake * 4 / (4 + self.held(&intent.power));
@@ -137,10 +141,15 @@ impl World {
 
     pub(crate) fn plan_moves(&mut self, now: u64, rng: &mut Rng) {
         for pi in 0..self.powers.len() {
-            if self.intents.len() >= MAX_PENDING {
+            // Moves on the player's cities are announced apart, with more notice (see `empire`).
+            let pending = (self.intents.iter()).filter(|i| i.due <= now + WARNING_TICKS);
+            if pending.count() >= MAX_PENDING {
                 return;
             }
             let power = &self.powers[pi];
+            if power.id == crate::YOU {
+                continue;
+            }
             if power.cash < 1_500 || self.intents.iter().any(|i| i.power == power.id) {
                 continue;
             }
@@ -173,7 +182,9 @@ impl World {
                     targets.push((launch.unwrap_or(lost), lost));
                 }
             }
-            targets.retain(|(_, t)| !self.intents.iter().any(|i| i.city == t.id));
+            targets.retain(|(_, t)| {
+                t.owner != crate::YOU && !self.intents.iter().any(|i| i.city == t.id)
+            });
             if targets.is_empty() {
                 continue;
             }

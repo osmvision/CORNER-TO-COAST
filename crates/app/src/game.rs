@@ -11,6 +11,7 @@ use crate::almost::AlmostBar;
 use crate::auth::{Account, SignIn, SignOut, auth_status};
 use crate::cast;
 use crate::cutin::{Callout, Intro, LangPick, SituationStage};
+use crate::empire::{self, CityList, EmpireBar};
 use crate::hood::CornerSheet;
 use crate::i18n::{self, Key, Lang, t};
 use crate::inspect::PlaceInspector;
@@ -26,9 +27,9 @@ use crate::resbar::ResourceBar;
 use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar};
 use crate::sound::{self, SoundControl};
 use crate::{
-    JoinForm, Lives, Logo, PlayerView, WorldView, decide, end_week, fast_forward, get_me,
-    get_world, hustle, join_game, list_lives, meet_heir, move_on_rival, play_act, play_open,
-    promotion, recap, retire, spend_money, take_corner,
+    JoinForm, Lives, Logo, PlayerView, WorldView, decide, empire_order, end_week, fast_forward,
+    get_me, get_world, hustle, join_game, list_lives, meet_heir, move_on_rival, play_act,
+    play_open, promotion, recap, retire, spend_money, take_corner,
 };
 
 /// Fills {city}, {power}, {boss} and {rival} from the player's city.
@@ -38,7 +39,7 @@ fn fill(text: &str, lang: Lang, w: Option<&WorldView>, city: &str) -> String {
         return text.to_string();
     };
     let (power, boss) = w
-        .power(&c.owner)
+        .gang(city)
         .map(|p| (lang.pick(&p.name).to_string(), p.boss.clone()))
         .unwrap_or_default();
     let rival = map3d::rivals(w, city).first().map_or_else(
@@ -828,6 +829,41 @@ pub fn GameScreen() -> impl IntoView {
         });
     });
 
+    let on_order = Callback::new(move |order: engine::Order| {
+        let Some(id) = pid.get_untracked().filter(|_| !busy.get_untracked()) else {
+            return;
+        };
+        busy.set(true);
+        voice.set_value("you");
+        // A war is planned on the sheet and followed on the map; the rest stays on the sheet.
+        let leave = matches!(order, engine::Order::War { .. } | engine::Order::PullBack);
+        spawn_local(async move {
+            let order = serde_json::to_string(&order).unwrap_or_default();
+            let answer = empire_order(id, order).await;
+            busy.set(false);
+            match answer {
+                Ok(v) => {
+                    if leave {
+                        inspect.set(None);
+                    }
+                    apply(v);
+                    ticks.update(|t| *t += 1);
+                }
+                Err(e) => fail(e),
+            }
+        });
+    });
+    let empire_line = Memo::new(move |_| {
+        let l = lang.get();
+        world.with(|w| {
+            me.with(|m| {
+                w.as_ref()
+                    .zip(m.as_ref())
+                    .and_then(|(w, m)| empire::line(l, w, m))
+            })
+        })
+    });
+
     // Everything that moves the life on: a turn, a skip, a promotion, an heir, retirement.
     let on_move = Callback::new(move |what: Move| {
         let Some(id) = pid.get_untracked().filter(|_| !busy.get_untracked()) else {
@@ -908,7 +944,15 @@ pub fn GameScreen() -> impl IntoView {
         if fresh.is_empty() {
             return;
         }
-        let fresh = fresh[fresh.len().saturating_sub(PRESS_MAX)..].to_vec();
+        // The player's own cities first: that is what they are waiting to see.
+        let (mut mine, rest): (Vec<_>, Vec<_>) = fresh.into_iter().partition(|e| match &e.news {
+            News::Takeover { from, to, .. } => from == engine::YOU || to == engine::YOU,
+            News::Repelled { by, .. } => by == engine::YOU,
+        });
+        mine.truncate(PRESS_MAX);
+        let room = PRESS_MAX - mine.len();
+        mine.extend(rest[rest.len().saturating_sub(room)..].iter().cloned());
+        let fresh = mine;
         recent.set(fresh.clone());
         unread_news.set(true);
         let n = fresh.len();
@@ -928,6 +972,9 @@ pub fn GameScreen() -> impl IntoView {
                         *i = step;
                         if let Some(ev) = evs.get(step - 1) {
                             let (city, tone) = match &ev.news {
+                                News::Takeover { city, to, .. } if to == engine::YOU => {
+                                    (city, Tone::Good)
+                                }
                                 News::Takeover { city, .. } => (city, Tone::Bad),
                                 News::Repelled { city, .. } => (city, Tone::Plain),
                             };
@@ -962,9 +1009,10 @@ pub fn GameScreen() -> impl IntoView {
             {move || ready.get().then(|| if joined.get() {
                 view! {
                     <div class="dossier" class:open=move || dossier.get()>
-                        <FilePanel me world lang fill=fill_here busy on_move dossier sheet auto/>
+                        <FilePanel me world lang fill=fill_here busy on_move dossier sheet inspect auto/>
                         <div class="rightcol">
                             <WantedPoster me lang fill=fill_here busy sheet on_move=on_rival/>
+                            <CityList me world lang inspect dossier/>
                             <JobsPanel me lang/>
                             <LedgerPanel me world lang/>
                             <SignOut auth lang/>
@@ -972,14 +1020,17 @@ pub fn GameScreen() -> impl IntoView {
                     </div>
                     // Everything under the thumb, stacked: no piece can lie over another.
                     <div class="deck">
-                        <AlmostBar me lang fill=fill_here sheet dossier/>
+                        <EmpireBar line=empire_line inspect/>
+                        <Show when=move || empire_line.with(Option::is_none)>
+                            <AlmostBar me lang fill=fill_here sheet dossier/>
+                        </Show>
                         <div class="deck-row">
                             <MapModes mode me dive world on_pick lang before has_before/>
                             <TimeBar me lang busy on_move show_end/>
                         </div>
                         <ActionBar me lang on_act/>
                     </div>
-                    <PlaceInspector target=inspect world me lang on_enter/>
+                    <PlaceInspector target=inspect world me lang on_enter busy on_order/>
                     // One thing at a time: what is celebrated first, then what the last choice led to.
                     // A tap anywhere moves on.
                     {move || (situation.with(Option::is_some) && toast.with(Option::is_some)).then(|| view! {
@@ -1031,7 +1082,8 @@ pub fn GameScreen() -> impl IntoView {
             {move || paper.get().then(|| world.get().map(|w| {
                 let (week, goal) = me.with_untracked(|m| {
                     m.as_ref().map_or((None, None), |m| {
-                        (m.player.weeks.last().cloned(), Some(m.player.goal()))
+                        let (goal, _) = world_now.with_value(|w| empire::next_step(w.as_ref(), m));
+                        (m.player.weeks.last().cloned(), Some(goal))
                     })
                 });
                 match (week, goal) {
@@ -1395,6 +1447,7 @@ fn FilePanel(
     on_move: Callback<Move>,
     dossier: RwSignal<bool>,
     sheet: RwSignal<Option<String>>,
+    inspect: RwSignal<Option<(String, String)>>,
     auto: RwSignal<bool>,
 ) -> impl IntoView {
     let tx = move |k: Key| move || t(lang.get(), k);
@@ -1456,17 +1509,26 @@ fn FilePanel(
             <RepBar me lang/>
             {move || {
                 let l = lang.get();
-                let (text, city, corner) = me.with(|m| {
+                let (text, city, corner, target) = me.with(|m| {
                     m.as_ref().map(|m| {
+                        let (goal, target) = world.with(|w| empire::next_step(w.as_ref(), m));
                         (
-                            l.pick(&m.player.goal()).to_string(),
+                            l.pick(&goal).to_string(),
                             m.player.city.clone(),
                             m.player.goal_corner().map(|c| c.id.clone()),
+                            target,
                         )
                     })
                 })?;
                 let text = world.with(|w| crate::game::fill(&text, l, w.as_ref(), &city));
                 let next = l.of("Next", "Prochaine étape");
+                if let Some(id) = target {
+                    return Some(view! {
+                        <button type="button" class="goal" on:click=move |_| { dossier.set(false); inspect.set(Some(("city".into(), id.clone()))); }>
+                            <span>{next}</span>{text}
+                        </button>
+                    }.into_any());
+                }
                 Some(match corner {
                     Some(id) => view! {
                         <button type="button" class="goal" on:click=move |_| { dossier.set(false); sheet.set(Some(id.clone())); }>

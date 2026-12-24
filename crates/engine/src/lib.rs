@@ -5,6 +5,7 @@ pub mod calendar;
 mod campaign;
 mod difficulty;
 mod echo;
+mod empire;
 mod hood;
 mod identity;
 mod jobs;
@@ -32,6 +33,10 @@ pub use campaign::{
 };
 pub use difficulty::Difficulty;
 pub use echo::{Echo, Owed, echoes};
+pub use empire::{
+    COAST_TO_COAST, Empire, FRONT_START, Forecast, GRIP_LOW, Hold, Order, Pact, Plan, Policy,
+    Reason, SHAKY, Table, WAR_HUSTLE, War, YOU, next_door,
+};
 pub use hood::{
     Approach, Blocker, Corner, District, Holder, Odds, PUSHBACK, SCOUT_BONUS, Spot, TAKE_COST,
     Upgrade, corner, corners, districts,

@@ -1202,7 +1202,7 @@ export function update(statesJson, citiesJson, movesJson, animate = true) {
         pin.hit = now;
         pin.flip = now;
         pin.next = tex;
-        pulse(c.id, 'Bad');
+        pulse(c.id, c.owner === 'you' ? 'Good' : 'Bad');
       } else {
         pin.emblem.material.map = tex;
       }

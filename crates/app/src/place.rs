@@ -106,7 +106,7 @@ pub fn PlaceScene(
         let city_id = city.get()?;
         let w = world.get()?;
         let c = w.city(&city_id)?.clone();
-        let owner = w.power(&c.owner)?.clone();
+        let owner = w.gang(&city_id)?.clone();
         let rival = rivals(&w, &city_id).first().map(|p| (*p).clone());
         let gang = if id == "rival" {
             rival.clone()?

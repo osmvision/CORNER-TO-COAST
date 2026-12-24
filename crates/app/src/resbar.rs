@@ -18,7 +18,13 @@ pub fn ResourceBar(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> im
     };
     let cash = get(|v| v.player.cash);
     let heat = get(|v| v.player.heat.into());
+    // Once a city is won, cities are what counts.
+    let cities = get(|v| v.player.empire.holds.len() as i64);
     let corners = get(|v| v.player.corners.into());
+    let ground = Signal::derive(move || match cities.get() {
+        0 => corners.get(),
+        n => n,
+    });
     let hustle = get(|v| v.player.hustle.into());
     let hustle_max = get(|v| v.player.hustle_max().into());
     let prev_heat = StoredValue::new(heat.get_untracked());
@@ -47,8 +53,12 @@ pub fn ResourceBar(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> im
                 </dd>
             </div>
             <div class="res">
-                <dt><i aria-hidden="true">"⚑"</i><span>{move || word(Key::Corners)}</span></dt>
-                <dd><Ticker value=corners/></dd>
+                <dt><i aria-hidden="true">"⚑"</i><span>{move || if cities.get() > 0 {
+                    lang.get().of("Cities", "Villes")
+                } else {
+                    word(Key::Corners)
+                }}</span></dt>
+                <dd><Ticker value=ground/></dd>
             </div>
             <div class="res res-energy" class:empty=move || hustle.get() == 0>
                 <dt><i aria-hidden="true">"⚡"</i><span>{move || word(Key::Hustle)}</span></dt>

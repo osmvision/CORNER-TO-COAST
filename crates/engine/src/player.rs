@@ -306,6 +306,9 @@ pub struct Player {
     /// The boss who is after them. See nemesis.rs.
     #[serde(default)]
     pub nemesis: Option<crate::nemesis::Nemesis>,
+    /// The cities won, the war being fought, and the pacts.
+    #[serde(default)]
+    pub empire: crate::empire::Empire,
 }
 
 /// A threat is announced a full week ahead, so there is always a turn to answer it in.

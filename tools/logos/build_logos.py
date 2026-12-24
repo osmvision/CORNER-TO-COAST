@@ -204,6 +204,13 @@ def badge(name, color, kind, shape, symbol):
     return re.sub(r"(\.\d)00\b", r"\1", svg)
 
 
+# The player's own: the stoop where it started, a door, and one star.
+YOU = ("M12 12 H108 V84 L60 112 L12 84 Z",
+       fill("M43 38 H77 V72 H43 Z") + solid("M53 46 H67 V72 H53 Z", INK) + dot(63.5, 60, 2, GOLD)
+       + fill("M36 70 H84 V79 H36 Z M29 79 H91 V88 H29 Z", PAPER, 4)
+       + fill(star(60, 25, 11, 4.6, 5), GOLD, 3.5))
+
+
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "public/logos"
     out.mkdir(parents=True, exist_ok=True)
@@ -212,7 +219,8 @@ def main():
     assert {g[0] for g in gangs} == set(EMBLEMS), "every gang has one emblem"
     for gid, name, color, kind in gangs:
         (out / f"{gid}.svg").write_text(badge(name, color, kind, *EMBLEMS[gid]), encoding="utf-8", newline="\n")
-    print(len(gangs), "emblems")
+    (out / "you.svg").write_text(badge("Your crew", RED, "Solid", *YOU), encoding="utf-8", newline="\n")
+    print(len(gangs) + 1, "emblems")
 
 
 if __name__ == "__main__":

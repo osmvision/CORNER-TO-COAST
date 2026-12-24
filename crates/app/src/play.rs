@@ -121,7 +121,7 @@ pub fn options(
             v["name"] = json!(name.unwrap_or_default());
             v["holder"] = w.map_or(Value::Null, |w| {
                 let gang = match held {
-                    Holder::Owner => w.city(&p.city).and_then(|c| w.power(&c.owner)),
+                    Holder::Owner => w.gang(&p.city),
                     Holder::Rival => map3d::rivals(w, &p.city).first().copied(),
                     Holder::Open | Holder::You => None,
                 };

@@ -32,8 +32,17 @@ pub fn PlaceInspector(
     me: RwSignal<Option<PlayerView>>,
     lang: RwSignal<Lang>,
     on_enter: Callback<String>,
+    busy: RwSignal<bool>,
+    on_order: Callback<engine::Order>,
 ) -> impl IntoView {
     let close = move |_| target.set(None);
+    let plan = RwSignal::new(engine::Plan::Force);
+    let lead = RwSignal::new(None);
+    // Another city, another choice of who goes.
+    Effect::new(move |_| {
+        target.track();
+        lead.set(None);
+    });
     move || {
         let (kind, id) = target.get()?;
         let w = world.get()?;
@@ -107,7 +116,11 @@ pub fn PlaceInspector(
                 target.set(None);
                 on_enter.run(city_id.clone());
             };
+            let desk = me
+                .get()
+                .and_then(|m| crate::empire::desk(l, &w, &m, &c.id, plan, lead, busy, on_order));
             let body = view! {
+                {desk}
                 <section>
                     <h3>{l.of("Why it matters", "Pourquoi ça compte")}</h3>
                     <ul>{why.into_iter().map(|s| view! { <li>{s}</li> }).collect_view()}</ul>
@@ -117,9 +130,8 @@ pub fn PlaceInspector(
                     <ul>{changing.into_iter().map(|s| view! { <li>{s}</li> }).collect_view()}</ul>
                 </section>
                 <section>
-                    <h3>{l.of("What you can do", "Ce que tu peux faire")}</h3>
                     {mine.then(|| view! { <p class="inspect-mine">{l.of("Your corner is here.", "Ton coin est ici.")}</p> })}
-                    <button class="primary" on:click=enter>{t(l, Key::EnterCity).replace("{city}", &c.name)}</button>
+                    <button class="enter-city" on:click=enter>{t(l, Key::EnterCity).replace("{city}", &c.name)}</button>
                 </section>
             }
             .into_any();
@@ -128,7 +140,11 @@ pub fn PlaceInspector(
                 format!(
                     "{state} · {} {}",
                     l.of("held by", "tenue par"),
-                    l.pick(&p.name)
+                    if c.owner == engine::YOU {
+                        l.of("you", "toi")
+                    } else {
+                        l.pick(&p.name)
+                    }
                 ),
                 body,
             )

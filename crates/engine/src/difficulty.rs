@@ -101,6 +101,16 @@ impl Difficulty {
         self.of((10, 25), (15, 40), (25, 55))
     }
 
+    /// Added to the pace of every war, each week.
+    pub(crate) fn war(self) -> i64 {
+        self.of(3, 0, -2)
+    }
+
+    /// Weeks a city just won needs before the next war.
+    pub(crate) fn city_settles(self) -> u64 {
+        self.of(6, 10, 14)
+    }
+
     /// How much cash the operation can hide, in percent.
     pub(crate) fn hiding(self) -> i64 {
         self.of(140, 100, 75)
@@ -149,7 +159,10 @@ impl Player {
             Stage::Childhood | Stage::CornerKid | Stage::Crew => size * HIDE_SMALL_TIME / 100,
             Stage::Boss | Stage::Kingpin | Stage::LastChapter => size,
         };
-        (HIDE_BASE + known) * self.difficulty.hiding() / 100
+        // A boss keeps a war chest.
+        let chest = if self.empire_open() { HIDE_CHEST } else { 0 };
+        let cities: i64 = self.empire.holds.iter().map(|h| h.income * 2).sum();
+        (HIDE_BASE + known + cities + chest) * self.difficulty.hiding() / 100
     }
 
     /// What walks off at the end of a week: a quarter of what the operation cannot hide.
@@ -166,6 +179,7 @@ const CUT_PER_HEAD: i64 = 4;
 const CUT_PER_CORNER: i64 = 5;
 const CUT_MOST: i64 = 65;
 const HIDE_BASE: i64 = 2500;
+const HIDE_CHEST: i64 = 6000;
 const HIDE_CORNER: i64 = 750;
 const HIDE_FRONT: i64 = 1500;
 const HIDE_SAFEHOUSE: i64 = 4000;

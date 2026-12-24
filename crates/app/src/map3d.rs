@@ -86,6 +86,15 @@ struct Move<'a> {
 }
 
 fn moves_json(w: &WorldView) -> String {
+    let war = w.war.iter().filter_map(|(from, to)| {
+        Some(Move {
+            from,
+            to,
+            ink: "#c8201a",
+            power: engine::YOU,
+            holder: &w.city(to)?.owner,
+        })
+    });
     let list: Vec<Move> = w
         .intents
         .iter()
@@ -98,6 +107,7 @@ fn moves_json(w: &WorldView) -> String {
                 holder: &w.city(&i.city)?.owner,
             })
         })
+        .chain(war)
         .collect();
     serde_json::to_string(&list).unwrap_or_default()
 }
@@ -134,6 +144,8 @@ pub fn rivals<'a>(w: &'a WorldView, city: &str) -> Vec<&'a Power> {
         .chain(near.into_iter().map(|(_, o)| o))
     {
         if *id != c.owner
+            && *id != engine::YOU
+            && w.ousted.as_ref() != Some(id)
             && !out.iter().any(|p| p.id == *id)
             && let Some(p) = w.power(id)
         {
@@ -224,7 +236,7 @@ pub fn place_label(w: &WorldView, city: &str, place: &str, lang: Lang) -> String
         p.map(|p| lang.pick(&p.name).to_string())
             .unwrap_or_default()
     };
-    let owner = w.city(city).and_then(|c| w.power(&c.owner));
+    let owner = w.gang(city);
     match place {
         "stoop" => t(lang, Key::PlaceStoop).into(),
         "store" => t(lang, Key::PlaceStore).into(),
@@ -247,7 +259,7 @@ pub fn dive_json(
     corners: Vec<CornerPin>,
 ) -> Option<String> {
     let c = w.city(city)?;
-    let p = w.power(&c.owner)?;
+    let p = w.gang(city)?;
     let rivals = rivals(w, city);
     let places = PLACES
         .iter()

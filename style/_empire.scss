@@ -1,0 +1,177 @@
+// The empire: the war room and the ruled city, inside the city's sheet. Phone first: every choice is
+// a full thumb wide, three across, and nothing scrolls sideways.
+.inspect-sheet .war {
+  h3:not(:first-child) {
+    margin-top: 14px;
+  }
+
+  p {
+    margin: 6px 0;
+  }
+
+  .link {
+    min-height: 44px;
+    padding: 0 4px;
+    background: none;
+    border: 0;
+    color: var(--ink);
+    font: 700 0.9375rem/1.2 var(--body);
+    letter-spacing: 0;
+    text-transform: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.war-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.inspect-sheet .war-pick {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+
+  b {
+    font: 800 0.9375rem/1.1 var(--label);
+  }
+
+  span {
+    font: 700 0.875rem/1.2 var(--body);
+  }
+
+  small {
+    font: 500 0.8125rem/1.25 var(--body);
+    color: var(--ink-2);
+  }
+
+  &.on {
+    background: var(--ink);
+    color: var(--paper);
+    opacity: 1;
+
+    small {
+      color: inherit;
+    }
+  }
+
+  &:disabled:not(.on) {
+    opacity: 0.5;
+  }
+}
+
+.war-front {
+  height: 14px;
+  border: 2px solid var(--ink);
+  background: repeating-linear-gradient(45deg, var(--paper) 0 6px, rgba(18, 17, 16, 0.18) 6px 9px);
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--red);
+    transition: width 0.4s ease-out;
+  }
+
+  &.low i {
+    background: var(--ink);
+  }
+}
+
+.inspect-sheet .war-why {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+  font: 500 0.875rem/1.3 var(--body);
+
+  .minus b {
+    color: var(--red-text);
+  }
+}
+
+.war-verdict.minus b {
+  color: var(--red-text);
+}
+
+.war-note {
+  margin: 8px 0;
+  font: 500 0.9375rem/1.4 var(--body);
+  color: var(--ink-2);
+}
+
+.war-chief {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  &.shaky b {
+    color: var(--red-text);
+  }
+}
+
+.war-alarm {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 2px solid var(--red);
+
+  p {
+    margin: 0 0 8px;
+  }
+}
+
+.cities {
+  ul {
+    margin: 6px 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  button {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 8px;
+    text-align: left;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--ink);
+    font: 500 0.875rem/1.2 var(--body);
+  }
+
+  .trouble span:first-of-type {
+    color: var(--red-text);
+    font-weight: 800;
+  }
+
+  p {
+    margin: 8px 0 0;
+    font: 700 0.875rem/1.3 var(--body);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .war-front i {
+    transition: none;
+  }
+}

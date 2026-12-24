@@ -3,6 +3,7 @@ mod almost;
 pub mod auth;
 mod cast;
 mod cutin;
+mod empire;
 mod game;
 mod hood;
 pub mod i18n;
@@ -51,6 +52,12 @@ pub struct WorldView {
     /// The gang of the player's own rival, in the world of a life in play.
     #[serde(default)]
     pub foe: Option<String>,
+    /// The gang that ran the player's own city before they won it.
+    #[serde(default)]
+    pub ousted: Option<String>,
+    /// The player's war, as an arrow on the map: from, to.
+    #[serde(default)]
+    pub war: Option<(String, String)>,
 }
 
 impl WorldView {
@@ -65,6 +72,13 @@ impl WorldView {
 
     pub fn city(&self, id: &str) -> Option<&City> {
         self.cities.iter().find(|c| c.id == id)
+    }
+
+    /// The gang the street stories mean in `city`: its owner, or the one the player threw out.
+    pub fn gang(&self, city: &str) -> Option<&Power> {
+        let owner = &self.city(city)?.owner;
+        let old = self.ousted.as_ref().filter(|_| owner == engine::YOU);
+        self.power(old.unwrap_or(owner))
     }
 
     /// The map as it stood before `events`: takeovers undone, newest first.
@@ -199,6 +213,11 @@ pub fn view_of(w: &engine::World) -> WorldView {
         foe: (w.players.first())
             .and_then(|p| p.nemesis.as_ref())
             .map(|n| n.gang.clone()),
+        ousted: (w.players.first()).and_then(|p| p.empire.ousted.clone()),
+        war: (w.players.first())
+            .and_then(|p| p.empire.war.as_ref())
+            .filter(|w| w.from != w.city)
+            .map(|w| (w.from.clone(), w.city.clone())),
     }
 }
 
@@ -548,6 +567,19 @@ pub async fn spend_money(
     let what = engine::Spend::parse(&what).ok_or_else(|| ServerFnError::new("unknown spend"))?;
     play(&id, |w| {
         w.spend(&id, what, &corner)?;
+        view_for(w, &id)
+    })
+    .await
+}
+
+/// An order for the empire: a war, reinforcements, a policy, a lieutenant, a pact. JSON `Order`.
+#[server]
+pub async fn empire_order(id: String, order: String) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    let order: engine::Order =
+        serde_json::from_str(&order).map_err(|_| ServerFnError::new("unknown order"))?;
+    play(&id, |w| {
+        w.order(&id, order)?;
         view_for(w, &id)
     })
     .await

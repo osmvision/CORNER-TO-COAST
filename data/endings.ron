@@ -37,6 +37,24 @@
         ],
     ),
     (
+        id: "corner_to_coast",
+        priority: 95,
+        requires: ["corner_to_coast"],
+        lacks: ["flipped", "convicted"],
+        title: (en: "Corner to Coast", fr: "D'un océan à l'autre"),
+        body: (
+            en: "THE ROAD WITH ONE OWNER. This newspaper drove it: six days, two oceans, eleven motels, and the same quiet nod at every desk. Nobody asked us for money. Nobody asked us anything. In a diner in the middle of nowhere the cook looked at our plates, then at the map on our table, and put one finger on {city}. \"It starts there,\" the cook said. \"There was a stoop.\"",
+            fr: "UNE SEULE ROUTE, UN SEUL NOM. Ce journal l'a parcourue : six jours, deux océans, onze motels, et le même petit signe de tête à chaque comptoir. Personne ne nous a demandé d'argent. Personne ne nous a rien demandé. Dans un restaurant au milieu de nulle part, on a regardé nos assiettes, puis la carte sur la table, et un doigt s'est posé sur {city}. « Ça commence là, nous a-t-on dit. Il y avait un perron. »",
+        ),
+        epilogue: [
+            (en: "Truckers still say \"the Row\" for any place where the coffee is free and nobody asks your name.", fr: "Les routiers disent encore « la Rue » pour un endroit où le café est offert et où personne ne demande ton nom."),
+            (en: "Each city kept the lieutenant you sent. Some of them were loved. It surprised them most of all.", fr: "Chaque ville a gardé la personne que tu y avais envoyée. Certaines ont été aimées. Elles en ont été les premières surprises."),
+            (en: "There is a jar on the kitchen shelf at home: Atlantic sand, Pacific sand, one line between them.", fr: "À la maison, sur l'étagère de la cuisine, il y a un bocal : du sable de l'Atlantique, du sable du Pacifique, une ligne entre les deux."),
+            (en: "Hale drove it too, the year she retired. She paid for every coffee and kept the receipts.", fr: "Hale a fait la route, elle aussi, l'année de sa retraite. Elle a payé chaque café, et gardé les tickets."),
+            (en: "The road has a number. Nobody on it uses the number.", fr: "La route a un numéro. Personne, là-bas, ne s'en sert."),
+        ],
+    ),
+    (
         id: "dynasty",
         priority: 94,
         requires: ["generation:2", "family_name:2"],
