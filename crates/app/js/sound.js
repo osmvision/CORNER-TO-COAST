@@ -231,8 +231,10 @@ function change(wait, out = 0) {
 function lost(d) {
   broken.add(d.id);
   d.id = '';
-  if (d !== deck()) next = null;
-  else if (broken.size < 4) change(5000);
+  if (d !== deck()) { next = null; return; }
+  if (broken.size < 4) change(5000);
+  track = null;
+  dispatchEvent(new CustomEvent('ctc-track'));
 }
 
 function keepPlace(from) {

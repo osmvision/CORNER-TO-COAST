@@ -19,8 +19,8 @@ const T = {
 
 // The payoff you can see. Loaded with the first game; without it, the game is the same.
 let juice = null;
-const burst = (o) => juice?.burst(o);
 const juiced = () => import('/js/juice.js').then((m) => { juice = m; }).catch(() => {});
+const burst = (o) => { if (juice) juice.burst(o); else juiced().then(() => juice?.burst(o)); };
 
 /** How well it went, by game: 'small', 'good', 'huge', 'lost', or nothing worth a sound. */
 function verdict(game, r) {
@@ -53,7 +53,7 @@ export function payoff(kind, amount, lang) {
   const size = big || (kind === 'cash' && (amount >= 1000 ? 'good' : amount >= 50 ? 'small' : ''));
   if (!size) return;
   const print = (n) => (lang === 'fr' ? `+${n.toLocaleString('fr-FR')}\u00a0$` : `+$${n.toLocaleString('en-US')}`);
-  (juice ? Promise.resolve() : juiced()).then(() => burst({ size, print, amount: kind === 'cash' ? amount : 0, to: kind === 'cash' ? '.res-cash' : null }));
+  burst({ size, print, amount: kind === 'cash' ? amount : 0, to: kind === 'cash' ? '.res-cash' : null });
 }
 
 let live = null;
