@@ -317,7 +317,7 @@ impl Player {
     /// The people who would go inside for the player, the most loyal first.
     pub fn fall_guys(&self) -> Vec<&CrewMember> {
         let mut all: Vec<_> = (self.crew.iter())
-            .filter(|m| m.away == 0 && m.loyalty >= FALL_LOYALTY)
+            .filter(|m| m.away == 0 && !m.road && m.loyalty >= FALL_LOYALTY)
             .collect();
         all.sort_by_key(|m| std::cmp::Reverse(m.loyalty));
         all.truncate(4);

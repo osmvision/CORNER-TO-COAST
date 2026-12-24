@@ -1672,6 +1672,7 @@ impl World {
             p.hustle = p.hustle_max();
             let crossed = |a: u8, b: u8, line: u8| a < line && b >= line;
             let stop = p.situation.is_some()
+                || p.run_waits()
                 || p.life.promotion.is_some()
                 || p.life.succession.is_some()
                 || p.campaign_over()
@@ -2701,6 +2702,8 @@ mod tests {
                 let (n, ok) = visit(&mut w, seed % STYLES == 2);
                 tend_wall(&mut w, seed % STYLES == 2, &mut t.law);
                 mind_the_crew(&mut w, seed % STYLES == 2);
+                (0..i32::from(seed % STYLES == 2))
+                    .for_each(|_| crate::runs::tests::haul(&mut w, ID));
                 *t.causes.entry("visits").or_default() += n;
                 *t.causes.entry("visits that went well").or_default() += ok;
                 rob_by_hand(&mut w, &mut rng, seed % STYLES == 2);

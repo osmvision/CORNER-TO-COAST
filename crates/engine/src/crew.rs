@@ -82,6 +82,8 @@ pub enum Down {
     /// Weeks left in a cell.
     Jail(u8),
     Hurt,
+    /// Driving a load to another city.
+    Road,
     /// Up again, but still weak: hurt once more, they may never come back.
     Weak,
 }
@@ -128,6 +130,7 @@ impl CrewMember {
             away: 0,
             weak: 0,
             busy: false,
+            road: false,
             home: 0,
             last: None,
         }
@@ -148,7 +151,7 @@ impl CrewMember {
 
     /// Here and on their feet.
     pub fn up(&self) -> bool {
-        !self.hurt && self.away == 0
+        !self.hurt && self.away == 0 && !self.road
     }
 
     /// Free to fight for a city this week: nobody is in two places at once.
@@ -158,6 +161,7 @@ impl CrewMember {
 
     pub fn down(&self) -> Option<Down> {
         match (self.away, self.hurt, self.weak) {
+            (0, false, _) if self.road => Some(Down::Road),
             (0, false, 0) => None,
             (0, false, _) => Some(Down::Weak),
             (0, true, _) => Some(Down::Hurt),

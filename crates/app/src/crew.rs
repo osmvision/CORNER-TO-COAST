@@ -158,6 +158,7 @@ fn state(l: Lang, m: &CrewMember) -> Option<String> {
                 "en cellule, encore {n} semaines",
             )
             .replace("{n}", &n.to_string()),
+        Down::Road => l.of("on the road", "sur la route").into(),
         Down::Hurt => l.of("in hospital", "à l'hôpital").into(),
         Down::Weak => l.of("still weak", "encore faible").into(),
     })

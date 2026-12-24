@@ -22,6 +22,7 @@ mod play;
 mod privacy;
 mod resbar;
 mod rise;
+mod runs;
 #[cfg(feature = "ssr")]
 pub mod saves;
 mod shapes;

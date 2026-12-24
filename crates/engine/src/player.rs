@@ -47,6 +47,9 @@ pub struct CrewMember {
     /// Out on a hit this week: not free to fight for a city too.
     #[serde(default)]
     pub busy: bool,
+    /// At the wheel of a load, until it lands (see `runs`).
+    #[serde(default)]
+    pub road: bool,
     /// Hits in a row that went without them.
     #[serde(default)]
     pub home: u8,
@@ -335,6 +338,9 @@ pub struct Player {
     /// What the police can prove, and who is inside for it. See law.rs.
     #[serde(default)]
     pub law: crate::law::CaseFile,
+    /// The load on the road, the rumours and the last sale. See runs.rs.
+    #[serde(default)]
+    pub runs: crate::runs::Runs,
 }
 
 /// A threat is announced a full week ahead, so there is always a turn to answer it in.
