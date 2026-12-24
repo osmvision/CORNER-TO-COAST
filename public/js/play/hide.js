@@ -138,7 +138,7 @@ export function play(host, opts = {}) {
     cv.setAttribute('role', 'img');
     cv.setAttribute('aria-label', still ? L10.howStill : L10.how);
     meter.append(el('span', '', L10.law), bar, el('span', '', L10.here));
-    top.append(el('b', '', L10.kicker), how, meter);
+    top.append(el('b', '', opts.where || L10.kicker), how, meter);
     if (wait) foot.append(wait);
     foot.append(go);
     root.append(cv, top, x, foot);

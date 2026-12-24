@@ -1,0 +1,232 @@
+// The Law's wall: what gets pinned to it, and what the person who runs it says.
+// clues: `causes` says what can leave it; `who` lists the people it can name ({who}). Titles start small: they are
+// also read in the middle of a sentence.
+// lines: `state` and `mood` are optional (None means any), `years` is from and to.
+(
+    clues: [
+        (
+            kind: Witness, causes: [Rob, Botched],
+            who: ["Loretta Boone", "Ines Duarte", "Peggy Lund"],
+            title: (en: "a waitress, {who}", fr: "une serveuse, {who}"),
+            text: (
+                en: "She poured you a drink the week before. She knew your eyes over the scarf.",
+                fr: "Elle t'avait servi un verre la semaine d'avant. Elle a reconnu tes yeux au-dessus du foulard.",
+            ),
+        ),
+        (
+            kind: Witness, causes: [Rob, Botched, Hit],
+            who: ["Walter Pym", "Otis Bell", "Leo Sands"],
+            title: (en: "a night watchman, {who}", fr: "un veilleur de nuit, {who}"),
+            text: (
+                en: "He was out back with a cigarette. He never saw your face. He saw how you walk.",
+                fr: "Il fumait derrière. Il n'a pas vu ton visage. Il a vu ta façon de marcher.",
+            ),
+        ),
+        (
+            kind: Witness, causes: [Rob, Botched, Foe],
+            who: ["Carl Dietz", "Sammy Oakes", "Ravi Nair"],
+            title: (en: "a cab driver, {who}", fr: "un chauffeur de taxi, {who}"),
+            text: (
+                en: "He dropped a fare across the street and counted how many of you came out.",
+                fr: "Il déposait un client en face. Il a compté combien vous étiez à ressortir.",
+            ),
+        ),
+        (
+            kind: Witness, causes: [Corner, Lost, Hit],
+            who: ["Agnes Halloran", "Vera Petrova", "Odile Baptiste"],
+            title: (en: "a neighbor, {who}", fr: "une voisine, {who}"),
+            text: (
+                en: "She doesn't sleep. She sits at the window and writes down what she sees, with the time.",
+                fr: "Elle ne dort pas. Assise à sa fenêtre, elle écrit ce qu'elle voit, avec l'heure.",
+            ),
+        ),
+        (
+            kind: Plate, causes: [Rob, Botched, Foe],
+            title: (en: "a plate number", fr: "un numéro de plaque"),
+            text: (
+                en: "Somebody wrote it on a matchbook while you pulled out. Two digits are smudged. Only two.",
+                fr: "Quelqu'un l'a noté sur une boîte d'allumettes pendant que tu démarrais. Deux chiffres sont effacés. Deux seulement.",
+            ),
+        ),
+        (
+            kind: Plate, causes: [Rob, Botched, Hit, Foe],
+            title: (en: "a parking ticket", fr: "une contravention"),
+            text: (
+                en: "Your car, double-parked two doors down, eleven minutes before it happened. The city keeps the carbon copy.",
+                fr: "Ta voiture en double file, deux portes plus loin, onze minutes avant. La mairie garde le double.",
+            ),
+        ),
+        (
+            kind: Photo, causes: [Corner, Lost, Hit],
+            title: (en: "a photograph", fr: "une photo"),
+            text: (
+                en: "Taken from a parked van. You, your people, and somebody on the ground.",
+                fr: "Prise depuis une camionnette garée. Toi, tes gens, et quelqu'un par terre.",
+            ),
+        ),
+        (
+            kind: Photo, causes: [Stakeout, Corner],
+            title: (en: "a roll of film", fr: "une pellicule"),
+            text: (
+                en: "Thirty-six pictures of the same sidewalk, one week long. You are in nineteen of them.",
+                fr: "Trente-six photos du même trottoir, sur une semaine. Tu es sur dix-neuf.",
+            ),
+        ),
+        (
+            kind: Photo, causes: [Seen],
+            title: (en: "a drawing of your face", fr: "un portrait-robot de toi"),
+            text: (
+                en: "Two officers had you in a flashlight and sat down with the artist. He got the chin right.",
+                fr: "Deux agents t'ont vu[|e] à la lampe et ont tout raconté au dessinateur. Le menton est ressemblant.",
+            ),
+        ),
+        (
+            kind: Ledger, causes: [Round],
+            title: (en: "a page of your books", fr: "une page de tes comptes"),
+            text: (
+                en: "It was in the bag that went down the drain. The drain gave it back. Sums, corner by corner.",
+                fr: "Elle était dans le sac jeté à l'égout. L'égout l'a rendue. Des sommes, coin par coin.",
+            ),
+        ),
+        (
+            kind: Ledger, causes: [Round, Stakeout],
+            title: (en: "a small notebook", fr: "un petit carnet"),
+            text: (
+                en: "Names on the left, sums on the right, and your handwriting all the way down.",
+                fr: "Des noms à gauche, des sommes à droite, et ton écriture du haut en bas.",
+            ),
+        ),
+        (
+            kind: Cash, causes: [Cash],
+            title: (en: "too much cash", fr: "trop d'argent liquide"),
+            text: (
+                en: "A clerk wrote down what you spend, and what you earn on paper. One of the two numbers is zero.",
+                fr: "Un employé a noté ce que tu dépenses, et ce que tu gagnes sur le papier. L'un des deux chiffres est zéro.",
+            ),
+        ),
+        (
+            kind: Cash, causes: [Cash],
+            title: (en: "a car paid in cash", fr: "une voiture payée en liquide"),
+            text: (
+                en: "All in twenties. The dealer wrote down the day and the hour, he had never seen that.",
+                fr: "Tout en billets de vingt. Le vendeur a noté le jour et l'heure, il n'avait jamais vu ça.",
+            ),
+        ),
+        (
+            kind: Talker, causes: [Talk],
+            title: (en: "a statement by {who}", fr: "une déposition de {who}"),
+            text: (
+                en: "Yes, your {who}. One night in a cell for a small thing, one free coffee, and a few words too many.",
+                fr: "Oui, {who}, de ton équipe. Une nuit en cellule pour une broutille, un café offert, et quelques mots de trop.",
+            ),
+        ),
+    ],
+    lines: [
+        // ── Hal Brody ──
+        (cop: Brody, state: Some(Empty), text: (
+            en: "\"Empty wall. I hang my coat on it.\"",
+            fr: "« Un mur vide. J'y accroche mon manteau. »",
+        )),
+        (cop: Brody, state: Some(Empty), text: (
+            en: "\"Nothing on you this week. Don't take it as a compliment.\"",
+            fr: "« Rien sur toi cette semaine. Ne le prends pas comme un compliment. »",
+        )),
+        (cop: Brody, state: Some(Empty), mood: Some(Friend), text: (
+            en: "\"You pay, you stay quiet, I do my crossword. That's a marriage.\"",
+            fr: "« Tu paies, tu ne fais pas de bruit, je fais mes mots croisés. Un vrai mariage. »",
+        )),
+        (cop: Brody, state: Some(Empty), mood: Some(Foe), text: (
+            en: "\"To you it looks empty. To me it looks patient.\"",
+            fr: "« Pour toi, il est vide. Pour moi, il attend. »",
+        )),
+        (cop: Brody, state: Some(Few), text: (
+            en: "\"One string, two pins. My wife starts her sweaters like that, and she always finishes them.\"",
+            fr: "« Un fil, deux punaises. Ma femme commence ses pulls comme ça, et elle les finit toujours. »",
+        )),
+        (cop: Brody, state: Some(Few), text: (
+            en: "\"I didn't go looking. People bring me things. You make a lot of noise.\"",
+            fr: "« Je n'ai rien cherché. On m'apporte des choses. Tu fais beaucoup de bruit. »",
+        )),
+        (cop: Brody, state: Some(Few), mood: Some(Friend), text: (
+            en: "\"Downtown likes a wall with something on it, so I put something on it. Take it down before they read it.\"",
+            fr: "« Mes chefs veulent un mur avec quelque chose dessus, alors j'en mets un peu. Enlève-le avant qu'ils lisent. »",
+        )),
+        (cop: Brody, state: Some(Few), mood: Some(Foe), text: (
+            en: "\"You told me no once. That was the first thing I pinned up. In my head.\"",
+            fr: "« Tu m'as dit non, une fois. C'est la première chose que j'ai épinglée. Dans ma tête. »",
+        )),
+        (cop: Brody, state: Some(Close), text: (
+            en: "\"One more, and I put on the good jacket and go see the judge.\"",
+            fr: "« Encore une, et je mets la belle veste pour aller voir le juge. »",
+        )),
+        (cop: Brody, state: Some(Close), text: (
+            en: "\"I bought red string this morning. A whole roll.\"",
+            fr: "« J'ai acheté du fil rouge ce matin. Un rouleau entier. »",
+        )),
+        (cop: Brody, state: Some(Close), mood: Some(Friend), text: (
+            en: "\"A file, I can lose for a week. A wall, no. Do something.\"",
+            fr: "« Un dossier, je peux l'égarer une semaine. Un mur, non. Fais quelque chose. »",
+        )),
+        (cop: Brody, state: Some(Close), mood: Some(Foe), text: (
+            en: "\"I haven't slept this well in years.\"",
+            fr: "« Ça fait des années que je n'ai pas aussi bien dormi. »",
+        )),
+        (cop: Brody, state: Some(Ready), text: (
+            en: "\"The judge signed between two sandwiches. It's not in my hands now.\"",
+            fr: "« Le juge a signé entre deux sandwichs. Ce n'est plus entre mes mains. »",
+        )),
+        (cop: Brody, state: Some(Ready), text: (
+            en: "\"Take one card off that wall and I look like a fool in front of a judge. I've looked worse.\"",
+            fr: "« Enlève une seule carte de ce mur et je passe pour un idiot devant le juge. J'ai connu pire. »",
+        )),
+        (cop: Brody, years: (1980, 1984), text: (
+            en: "\"I walk this street twice a day. You think I'm looking at the shop windows?\"",
+            fr: "« Je fais cette rue deux fois par jour. Tu crois que je regarde les vitrines ? »",
+        )),
+        (cop: Brody, years: (1985, 1992), text: (
+            en: "\"They gave me a wall. I had asked for a chair.\"",
+            fr: "« On m'a donné un mur. J'avais demandé une chaise. »",
+        )),
+        (cop: Brody, years: (1989, 1998), text: (
+            en: "\"The young ones want a computer for this. A computer never met you.\"",
+            fr: "« Les jeunes veulent un ordinateur pour ça. Un ordinateur ne t'a jamais vu[|e] marcher. »",
+        )),
+        (cop: Brody, years: (1995, 1998), text: (
+            en: "\"My eyes are going. Your handwriting, I still know.\"",
+            fr: "« Ma vue baisse. Ton écriture, je la reconnais encore. »",
+        )),
+        (cop: Brody, years: (1995, 1998), text: (
+            en: "\"Two years to my pension. It has been two years for a while now.\"",
+            fr: "« La retraite dans deux ans. Ça fait un moment que c'est dans deux ans. »",
+        )),
+        // ── After him ──
+        (cop: Renner, text: (
+            en: "\"Detective Renner. I got his chair, his lamp, and you.\"",
+            fr: "« Inspectrice Renner. J'ai hérité de sa chaise, de sa lampe, et de toi. »",
+        )),
+        (cop: Renner, text: (
+            en: "\"I don't take envelopes. I take notes.\"",
+            fr: "« Je ne prends pas d'enveloppes. Je prends des notes. »",
+        )),
+        (cop: Renner, state: Some(Empty), text: (
+            en: "\"An empty wall is a wall I haven't finished.\"",
+            fr: "« Un mur vide, c'est un mur que je n'ai pas fini. »",
+        )),
+        (cop: Renner, state: Some(Few), text: (
+            en: "\"Hal worked with his nose. I work with dates and times.\"",
+            fr: "« Hal travaillait au nez. Moi, je note la date et l'heure. »",
+        )),
+        (cop: Renner, state: Some(Few), text: (
+            en: "\"Behind every card, somebody finally picked up a telephone.\"",
+            fr: "« Derrière chaque carte, quelqu'un a fini par décrocher son téléphone. »",
+        )),
+        (cop: Renner, state: Some(Close), text: (
+            en: "\"One more. I can wait, I brought lunch.\"",
+            fr: "« Encore une. Je peux attendre, j'ai apporté mon déjeuner. »",
+        )),
+        (cop: Renner, state: Some(Ready), text: (
+            en: "\"Signed and stamped. Nothing personal. That's why it works.\"",
+            fr: "« Signé, tamponné. Rien de personnel. C'est pour ça que ça marche. »",
+        )),
+    ],
+)

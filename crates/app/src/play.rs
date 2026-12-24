@@ -103,7 +103,12 @@ pub fn options(
         // The table is in dollars already.
         Game::Dice { .. } => v["stake"] = json!(1),
         Game::Collect { take, .. } => v["bag"] = json!(take / 5),
-        Game::Hide { .. } => {}
+        Game::Hide { precinct, .. } => {
+            if *precinct {
+                v["title"] = json!(lang.of("The break-in", "Le cambriolage"));
+                v["where"] = json!(lang.of("The precinct, 3 a.m.", "Le commissariat, 3 h"));
+            }
+        }
         Game::Recruit { .. } => {
             for who in v["people"].as_array_mut().into_iter().flatten() {
                 who["face"] = json!(format!(

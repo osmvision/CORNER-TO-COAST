@@ -9,6 +9,7 @@
     (card: "lulu_glovebox", scene: "car"),
     (card: "pushback", scene: "street"),
     (card: "rivals_door", scene: "street"),
+    (card: "case_door", scene: "precinct"),
     (card: "kim_scared", scene: "street"),
     (card: "dock_truck", scene: "warehouse"),
     // life_early.ron

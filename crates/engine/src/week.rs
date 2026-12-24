@@ -203,8 +203,8 @@ impl Player {
         if let Some(t) = self.threat {
             return match t.kind {
                 ThreatKind::Raid => tx(
-                    "The gang unit has your address. Lay low before they come.",
-                    "La brigade a ton adresse. Fais-toi oublier avant qu'ils viennent.",
+                    "The judge has signed a raid. Take one card off the wall at the precinct.",
+                    "Le juge a signé une descente. Enlève une carte du mur au commissariat.",
                 ),
                 ThreatKind::Rivals => tx(
                     "{rival} soldiers are counting your corners. Earn respect before they move.",

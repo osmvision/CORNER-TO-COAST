@@ -13,6 +13,7 @@ use crate::calendar::TICKS_PER_WEEK;
 use crate::empire::{Hold, Table, War, YOU, next_door};
 use crate::hood::{Approach, Holder};
 use crate::identity::Temperament;
+use crate::law::Cause;
 use crate::play::{Game, Mate, Opening, Outcome, Played};
 use crate::player::{Due, Entry, GameError, PEffect, Player, Stage, Tone, Trait, tx};
 use crate::rng::{Rng, fnv};
@@ -642,6 +643,9 @@ impl Player {
             text.en.push_str(&format!(" {} is hurt.", m.name));
             text.fr.push_str(&format!(" {} est à l'hôpital.", m.name));
         }
+        if approach == Approach::Force {
+            self.leave_clue(tick, Cause::Botched, name, &mut text);
+        }
         self.note(tick, text, Tone::Bad);
     }
 
@@ -669,7 +673,7 @@ impl Player {
                 who: None,
             });
         }
-        let text = tx(
+        let mut text = tx(
             format!(
                 "{}: in and out in four minutes. ${loot}, and one gang that wants a name.",
                 name.en
@@ -679,6 +683,7 @@ impl Player {
                 name.fr
             ),
         );
+        self.leave_clue(tick, Cause::Rob, name, &mut text);
         self.note(tick, text, Tone::Good);
         self.gain_rep(tick, 10);
     }
@@ -700,7 +705,7 @@ impl Player {
         let Some(w) = self.empire.war.as_mut() else {
             return;
         };
-        let text = if slot == BOSS_ROOM {
+        let mut text = if slot == BOSS_ROOM {
             w.front = 100;
             tx(
                 format!(
@@ -757,6 +762,9 @@ impl Player {
                 ),
             }
         };
+        if approach == Approach::Force {
+            self.leave_clue(tick, Cause::Hit, name, &mut text);
+        }
         self.note(tick, text, Tone::Good);
         self.gain_rep(tick, 15);
     }

@@ -1415,6 +1415,7 @@ impl Player {
             self.flags.push("forebear_inside".into());
         }
         self.empire_inherits();
+        self.law_inherits();
         self.threat = None;
         self.situation = match plan.regent {
             Some(_) => None,
@@ -2381,6 +2382,8 @@ mod tests {
         /// How cities were lost, and attacks held off.
         causes: BTreeMap<&'static str, u32>,
         empire_take: BTreeMap<i32, (i64, usize)>,
+        /// The Law: raids at the door, raids that landed, lawyers, and cash gone to all of it.
+        law: BTreeMap<&'static str, i64>,
     }
 
     /// Walks into the gang's places: takes the next one when the fight is on, robs one otherwise.
@@ -2416,6 +2419,37 @@ mod tests {
             }
         }
         (n, ok)
+    }
+
+    /// Takes down what is on the Law's wall before it is full: with money when it is small change,
+    /// with a good talker, with the lock pick when it gets urgent.
+    fn tend_wall(w: &mut World, careful: bool, law: &mut BTreeMap<&'static str, i64>) {
+        use crate::Answer;
+        let pl = p(w);
+        let urgent = pl.case_left() <= 1;
+        *law.entry("most cards").or_default() =
+            (pl.law.board.len() as i64).max(law.get("most cards").copied().unwrap_or(0));
+        if !careful || pl.law.board.len() < 2 || pl.blocked().is_some() {
+            return;
+        }
+        let best = (pl.law.board.iter())
+            .flat_map(|e| pl.case_ways(e, w.tick).into_iter().map(|x| (e.id, x)))
+            .filter(|(_, x)| x.block.is_none())
+            .filter(|(_, x)| match x.answer {
+                Answer::Pay => x.cash * if urgent { 2 } else { 8 } <= pl.cash,
+                Answer::Talk => x.chance >= if urgent { 40 } else { 55 },
+                Answer::Steal => urgent && x.chance >= 50,
+                Answer::Fall | Answer::Cut => urgent && pl.crew.len() > 4,
+            })
+            .max_by_key(|(_, x)| i64::from(x.chance) - x.cash * 100 / pl.cash.max(1));
+        let Some((id, way)) = best else { return };
+        let who = pl
+            .fall_guys()
+            .first()
+            .map_or(String::new(), |m| m.name.clone());
+        w.answer_case(ID, id, way.answer, &who).unwrap();
+        *law.entry("answers").or_default() += 1;
+        *law.entry("paid for cards").or_default() += way.cash;
     }
 
     /// Runs the cities for a week: carefully, or by throwing dice.
@@ -2583,8 +2617,15 @@ mod tests {
                     continue;
                 }
                 let i = can[rng.range(0, can.len() as i64 - 1) as usize];
-                let held = p(&w).corners;
+                let (held, had) = (p(&w).corners, p(&w).cash);
                 w.choose(ID, &id, i).unwrap();
+                if id == crate::RAID_DOOR || id == crate::CASE_DOOR {
+                    let inside = i64::from(p(&w).in_prison());
+                    *t.law.entry("deals").or_default() += inside;
+                    *t.law.entry("raids").or_default() += 1;
+                    *t.law.entry("cash").or_default() += had - p(&w).cash;
+                    *t.law.entry("corners").or_default() += i64::from(held - p(&w).corners);
+                }
                 if id.starts_with("foe_") {
                     t.foe_took += held.saturating_sub(p(&w).corners);
                 }
@@ -2625,6 +2666,7 @@ mod tests {
             if seed % STYLES == 2 || (seed % STYLES == 1 && rng.range(1, 6) == 1) {
                 t.wars += u32::from(rule(&mut w, &mut rng, seed % STYLES == 2));
                 let (n, ok) = visit(&mut w, seed % STYLES == 2);
+                tend_wall(&mut w, seed % STYLES == 2, &mut t.law);
                 *t.causes.entry("visits").or_default() += n;
                 *t.causes.entry("visits that went well").or_default() += ok;
             }
@@ -2656,7 +2698,15 @@ mod tests {
             let now = p(&w).empire.holds.len();
             t.won += now.saturating_sub(cities) as u32;
             t.fell += cities.saturating_sub(now) as u32;
-            for e in p(&w).ledger.iter().rev().take_while(|e| e.tick > was) {
+            for e in p(&w).ledger.iter().rev().take_while(|e| e.tick >= was) {
+                if e.tick == was && e.text.en.contains("for Sol Brenner") {
+                    let paid = e.text.en[1..].split(' ').next().unwrap_or("0");
+                    *t.law.entry("lawyers").or_default() += 1;
+                    *t.law.entry("cash").or_default() += paid.parse::<i64>().unwrap_or(0);
+                }
+                if e.tick == was {
+                    continue;
+                }
                 for why in [
                     "changes the locks",
                     "rises. By",
@@ -2887,6 +2937,15 @@ mod tests {
                 .collect();
             heat.sort_unstable();
             let at = |pc: usize| heat[(heat.len() - 1) * pc / 100];
+            let lived = lives.iter().skip(style).step_by(STYLES as usize);
+            let mut law = BTreeMap::<&str, i64>::new();
+            for (k, n) in lived.clone().flat_map(|t| &t.law) {
+                *law.entry(k).or_default() += n;
+            }
+            println!(
+                "the law, play style {style}, {} lives: {law:?}",
+                lived.count()
+            );
             println!(
                 "heat, play style {style}: median {}, 90% {}, 99% {}",
                 at(50),

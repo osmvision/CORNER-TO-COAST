@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::hood::{Approach, Blocker, Holder, corner};
 use crate::identity::Temperament;
+use crate::law::Cause;
 use crate::player::{
     Act, CrewMember, Due, Entry, GameError, Later, PEffect, Player, Tone, Trait, tx,
 };
@@ -67,6 +68,9 @@ pub enum Game {
     Hide {
         heat: u8,
         careful: bool,
+        /// Not at home: in the precinct, after a card on the wall.
+        #[serde(default)]
+        precinct: bool,
     },
 }
 
@@ -303,6 +307,7 @@ impl Player {
             Act::LayLow => Game::Hide {
                 heat: self.heat,
                 careful: self.identity.temperament == Temperament::Careful,
+                precinct: false,
             },
             Act::TakeCorner => {
                 corner(target).ok_or(GameError::NoSuchCorner)?;
@@ -452,17 +457,16 @@ impl Player {
         let heat = if played.caught { 8 } else { 3 };
         self.apply(tick, &[PEffect::Heat(heat), PEffect::Standing(-1)]);
         if played.caught {
-            return (
-                tx(
-                    format!(
-                        "The patrol turned in while you were still on the street. Half the bags went down a drain. ${take} left."
-                    ),
-                    format!(
-                        "La patrouille est arrivée alors que tu étais encore dans la rue. La moitié des sacs a fini dans l'égout. Il reste {take} $."
-                    ),
+            let mut text = tx(
+                format!(
+                    "The patrol turned in while you were still on the street. Half the bags went down a drain. ${take} left."
                 ),
-                Tone::Bad,
+                format!(
+                    "La patrouille est arrivée alors que tu étais encore dans la rue. La moitié des sacs a fini dans l'égout. Il reste {take} $."
+                ),
             );
+            self.leave_clue_home(tick, Cause::Round, &mut text);
+            return (text, Tone::Bad);
         }
         if take == 0 {
             return (
@@ -560,7 +564,7 @@ impl Player {
         };
         self.apply(tick, &[PEffect::Heat(cool), PEffect::Standing(1)]);
         self.life.health = (self.life.health + 3).min(100);
-        let text = match seen {
+        let mut text = match seen {
             0 => tx(
                 "They searched the whole building and never saw you. By morning, the case had other problems.",
                 "Ils ont fouillé tout l'immeuble sans jamais te voir. Au matin, ils avaient d'autres soucis.",
@@ -578,6 +582,10 @@ impl Player {
                 "Ils t'ont vu[|e], et ils ont une description. Au moins, la nuit est finie.",
             ),
         };
+        if seen == 3 {
+            let roofs = tx("The roofs", "Les toits");
+            self.leave_clue(tick, Cause::Seen, &roofs, &mut text);
+        }
         (text, Tone::Plain)
     }
 }
