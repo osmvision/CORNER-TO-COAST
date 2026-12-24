@@ -104,6 +104,7 @@ pub fn options(
     v["lang"] = json!(lang.of("en", "fr"));
     v["level"] = json!(format!("{:?}", p.difficulty).to_lowercase());
     v["title"] = json!(i18n::act_name(lang, act));
+    v["you"] = json!(p.identity.portrait);
     match &o.game {
         // The table is in dollars already.
         Game::Dice { .. } => v["stake"] = json!(1),
