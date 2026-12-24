@@ -3,7 +3,9 @@
 //!
 //! Phone first: every card is one column with large buttons, and nothing needs hover.
 
-use engine::{Fall, Forebear, HeirKind, PORTRAITS, Stage, Text, YearReport};
+use std::time::Duration;
+
+use engine::{Fall, Forebear, HeirKind, PORTRAITS, Player, Skip, Stage, Text, YearReport};
 use leptos::prelude::*;
 
 use crate::PlayerView;
@@ -15,7 +17,7 @@ use crate::i18n::{self, Lang};
 pub enum Move {
     /// One turn: a week, or a year in old age.
     Turn,
-    /// Turns until something needs the player.
+    /// Out of town until something needs the player; from a cell, on to what happens next.
     Skip,
     Promote,
     Stay,
@@ -144,7 +146,23 @@ pub fn RetireButton(
     }
 }
 
-/// The two ways to let time run, always within thumb's reach: one week, or on to what happens next.
+/// The deal of a week out of town in a few signs, the ones that would change something today:
+/// heat and health with the marks of the resource bar, then the take.
+fn away_deal(p: &Player) -> Vec<(&'static str, String)> {
+    let hurt = p.life.health < 100 || p.crew.iter().any(|m| m.hurt || m.weak > 0);
+    let paid = p.weekly_take() + p.empire.take > 0;
+    [
+        (p.heat > 0).then(|| ("gain", format!("▲−{}", p.heat.min(engine::AWAY_COOL)))),
+        hurt.then(|| ("gain", format!("✚+{}", engine::AWAY_HEAL))),
+        paid.then(|| ("cost", format!("$−{}%", 100 - engine::AWAY_TAKE))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// The two ways to let time run, always within thumb's reach: end the week and keep the momentum,
+/// or leave town until somebody needs you. At first, in a cell and in old age there is only one.
 #[component]
 pub fn TimeBar(
     me: Me,
@@ -155,36 +173,123 @@ pub fn TimeBar(
 ) -> impl IntoView {
     move || {
         let l = lang.get();
-        let (left, old, over) = me.with(|m| {
-            m.as_ref().filter(|m| !m.first_night).map(|m| {
-                (
-                    m.player.hustle,
-                    m.player.life.stage == Stage::LastChapter,
-                    m.ending.is_some(),
-                )
-            })
-        })?;
-        let label = if over {
-            l.of("Last page", "Dernière page")
-        } else if old {
-            l.of("Live a year", "Vivre une année")
-        } else {
-            l.of("End the week", "Finir la semaine")
-        };
-        Some(view! {
-            <div class="time-bar">
-                {(!over).then(|| view! {
+        me.with(|m| {
+            let p = &m.as_ref().filter(|m| !m.first_night)?.player;
+            let old = p.life.stage == Stage::LastChapter;
+            let (over, inside) = (p.campaign_over(), p.in_prison());
+            let label = if over {
+                l.of("Last page", "Dernière page")
+            } else if old {
+                l.of("Live a year", "Vivre une année")
+            } else if inside {
+                l.of("Do your time", "Purger ta peine")
+            } else {
+                l.of("End the week", "Finir la semaine")
+            };
+            let kept = p.kept_energy();
+            let keep = (kept > 0 && !over).then(|| {
+                let aria = l
+                    .of("{n} energy kept for next week", "{n} d'énergie gardée pour la semaine prochaine")
+                    .replace("{n}", &kept.to_string());
+                view! {
+                    <small aria-hidden="true">{l.of("keep", "garde")}" "{kept}<i>"⚡"</i></small>
+                    <span class="sr-only">", "{aria}</span>
+                }
+            });
+            let leave = p.can_leave().then(|| {
+                let signs = away_deal(p)
+                    .into_iter()
+                    .map(|(class, text)| view! { <span class=class>{text}</span> })
+                    .collect_view();
+                view! {
                     <button type="button" class="skip-btn" disabled=move || busy.get()
+                        aria-label=l.of(
+                            "Leave town until somebody needs you. Each week: heat goes down, you and the wounded heal faster, but the take is smaller, respect slips a little and no energy is kept.",
+                            "Se mettre au vert jusqu'à ce qu'on ait besoin de toi. Chaque semaine : la pression baisse, toi et les blessés guérissez plus vite, mais la recette est plus petite, le respect baisse un peu et aucune énergie n'est gardée.",
+                        )
                         on:click=move |_| on_move.run(Move::Skip)>
-                        {l.of("Next event", "Prochain événement")}
+                        {l.of("Leave town", "Se mettre au vert")}
+                        <small>{signs}</small>
                     </button>
-                })}
-                <button type="button" class="week-btn" class:urgent={left == 0 || old || over}
-                    disabled=move || busy.get()
-                    on:click=move |_| if over { show_end.set(true) } else { on_move.run(Move::Turn) }>
-                    {label}
-                </button>
-            </div>
+                }
+            });
+            let urgent = p.hustle == 0 || old || over || inside;
+            Some(view! {
+                <div class="time-bar">
+                    {leave}
+                    <button type="button" class="week-btn" class:urgent=urgent disabled=move || busy.get()
+                        on:click=move |_| if over {
+                            show_end.set(true)
+                        } else {
+                            on_move.run(if inside && !old { Move::Skip } else { Move::Turn })
+                        }>
+                        {label}
+                        {keep}
+                    </button>
+                </div>
+            })
+        })
+    }
+}
+
+/// Weeks that just went by, and what to do once they have been shown.
+#[derive(Clone)]
+pub struct Passing {
+    pub skip: Skip,
+    /// The tick it all stopped on.
+    pub tick: u64,
+    pub then: Callback<()>,
+}
+
+/// How long one calendar page stays before it falls, in milliseconds, and the last one.
+fn page_time(weeks: usize) -> u64 {
+    (2_600 / weeks.max(1) as u64).clamp(100, 420)
+}
+const LAST_PAGE: u64 = 700;
+
+/// The pages of the calendar fall one by one, each with the running total. A tap or a key ends it.
+#[component]
+pub fn WeeksGoBy(passing: RwSignal<Option<Passing>>, lang: RwSignal<Lang>) -> impl IntoView {
+    let end = move || {
+        if let Some(p) = passing.try_update(Option::take).flatten() {
+            p.then.run(());
+        }
+    };
+    move || {
+        let p = passing.get()?;
+        let l = lang.get_untracked();
+        let n = p.skip.weeks.len();
+        let step = page_time(n);
+        let timer =
+            set_timeout_with_handle(end, Duration::from_millis(step * n as u64 + LAST_PAGE)).ok();
+        let keys = window_event_listener(leptos::ev::keydown, move |ev| {
+            ev.prevent_default();
+            end();
+        });
+        on_cleanup(move || {
+            if let Some(t) = timer {
+                t.clear();
+            }
+            keys.remove();
+        });
+        let pages = p.skip.weeks.iter().enumerate().map(|(i, w)| {
+            let left = (n - 1 - i) as u64;
+            let d = engine::date_at(p.tick.saturating_sub(left * engine::TICKS_PER_WEEK));
+            let falls = (left > 0).then(|| format!("animation-delay: {}ms", step * (i as u64 + 1)));
+            view! {
+                <div class="cal-page" class:falls={left > 0}
+                    style=format!("z-index: {left}; {}", falls.unwrap_or_default())>
+                    <span>{i18n::month_year(l, d.month, d.year)}</span>
+                    <b>{d.day}</b>
+                    <em>{i18n::gain(l, w.cash)}</em>
+                    <em>"▲ "{i18n::signed(w.heat)}</em>
+                </div>
+            }
+        });
+        Some(view! {
+            <button type="button" class="weeks-by" aria-label=l.of("Go on", "Continuer") on:click=move |_| end()>
+                <span class="cal" aria-hidden="true">{pages.collect_view()}</span>
+            </button>
         })
     }
 }

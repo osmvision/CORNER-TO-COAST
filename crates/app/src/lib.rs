@@ -377,16 +377,13 @@ pub async fn end_week(id: String) -> Result<PlayerView, ServerFnError> {
     .await
 }
 
-/// The longest fast-forward in one tap: half a year of weeks, or as many years in old age.
-#[cfg(feature = "ssr")]
-const SKIP_MAX: u32 = 26;
-
-/// Plays turns until something needs the player.
+/// Leaves town, or sits out a sentence, until something needs the player.
 #[server]
 pub async fn fast_forward(id: String) -> Result<PlayerView, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
     play(&id, |w| {
-        w.fast_forward(&id, SKIP_MAX)?;
+        let most = w.player(&id).map_or(0, |p| p.longest_skip());
+        w.fast_forward(&id, most)?;
         view_for(w, &id)
     })
     .await

@@ -478,16 +478,18 @@ impl Player {
 
     fn crew_rests(&mut self, tick: u64, down: &[String]) {
         let mut back = Vec::new();
+        // Out of town with the boss, they mend twice as fast.
+        let extra = u8::from(self.gone.is_some());
         for m in &mut self.crew {
             m.busy = false;
             if m.hurt {
                 // Hurt this very night: that bed is for next week.
                 if down.contains(&m.name) {
                     m.hurt = false;
-                    m.weak = SORE_WEEKS;
+                    m.weak = SORE_WEEKS - extra;
                 }
             } else {
-                m.weak = m.weak.saturating_sub(1);
+                m.weak = m.weak.saturating_sub(1 + extra);
             }
             if m.away > 0 {
                 m.away -= 1;

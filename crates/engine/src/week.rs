@@ -81,8 +81,9 @@ impl Player {
         }
         // Payday: every held corner pays its take, the crew has its cut, what cannot be hidden
         // walks. The hurt crew is back on its feet once the fights are over (see `crew`).
-        let take = self.weekly_take();
-        let cut = take - self.weekly_net();
+        let full = self.weekly_take();
+        let take = self.till(full, self.crew_cut());
+        let cut = take * self.crew_cut() / 100;
         self.cash += take - cut;
         let walked = self.walks_off();
         self.cash -= walked;

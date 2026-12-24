@@ -427,8 +427,8 @@ impl World {
 
     /// Ends the player's week: the rest of it plays out at once (rivals move, the Law works, the
     /// take comes in, the paper closes) and a fresh week starts with full energy. Time only moves
-    /// when the player says so. The week's end also ages the life: birthdays, prison time, stage
-    /// offers, and an heir if the life ended. In the last chapter a turn is a whole year: this
+    /// when the player says so. Energy left over is handed on, up to `CARRY_MAX`. The week's end
+    /// also ages the life: birthdays, prison time, stage offers, and an heir if the life ended. In the last chapter a turn is a whole year: this
     /// does what `end_year` does. Works in prison; refused once the campaign is over.
     pub fn end_week(&mut self, id: &str) -> Result<Entry, GameError> {
         let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
@@ -444,10 +444,15 @@ impl World {
         if p.life.stage == crate::Stage::LastChapter {
             return self.end_year(id);
         }
+        let (kept, life) = (p.kept_energy(), p.life.generation);
         self.play_week(id)?;
         let tick = self.tick;
         let p = self.player_mut(id)?;
         p.hustle = p.hustle_max();
+        // Neither a cell nor an heir's first day has any momentum.
+        if !p.in_prison() && p.life.generation == life {
+            p.hustle += kept;
+        }
         // The last edition, or the heir's first page, is the last word of its week.
         if p.campaign_over() || p.life.succession.as_ref().is_some_and(|s| s.tick == tick) {
             return Ok(p.ledger.last().cloned().expect("just written"));
@@ -599,10 +604,11 @@ mod week_tests {
     fn ending_the_week_plays_it_out_and_refills_energy() {
         let mut w = world_with_rosa();
         w.players[0].situation = None;
-        w.players[0].hustle = 0;
         for _ in 0..5 {
             w.tick();
         }
+        // All spent: what is left over would be carried on top.
+        w.players[0].hustle = 0;
         w.end_week("p-week-test").unwrap();
         assert_eq!(w.tick, TICKS_PER_WEEK);
         assert_eq!(w.players[0].hustle, w.players[0].hustle_max());

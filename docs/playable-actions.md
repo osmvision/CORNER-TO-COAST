@@ -44,6 +44,6 @@ Dice and Take a corner first. If those two are fun, the other three follow the s
 
 ## Also noted
 
-- Both time buttons stay: "next week" and "next event" (user's decision).
+- Both time buttons stay (user's decision), as two different choices: "End the week" keeps momentum, "Leave town" cools and heals for a smaller take.
 - On Medium, an active player usually holds all 9 corners within one or two years: taking territory is
   still too easy.

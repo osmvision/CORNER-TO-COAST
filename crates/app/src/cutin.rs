@@ -16,7 +16,7 @@ pub struct StageChoice {
     pub locked: Option<Signal<String>>,
 }
 
-fn reduced_motion() -> bool {
+pub fn reduced_motion() -> bool {
     #[cfg(feature = "hydrate")]
     return web_sys::window()
         .and_then(|w| {
