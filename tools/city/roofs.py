@@ -2,7 +2,7 @@
 import sys; A=sys.argv[sys.argv.index('--')+1:]; sys.path.insert(0,A[0])
 from base import *
 import random
-NIGHT='night' in A; OUT=ROOT+('/night' if NIGHT else '/day'); os.makedirs(OUT,exist_ok=True)
+NIGHT='dusk' in A; OUT=ROOT+('/dusk' if NIGHT else '/day'); os.makedirs(OUT,exist_ok=True)
 T=KIT
 def tex(img,color,size,rough=.9):
     m=bpy.data.materials.new('t'); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value=rough
@@ -25,12 +25,15 @@ for k,(kind,W,D) in enumerate([('roof0',12,12),('roof1',12,8),('roof2',12,12),('
     for sx,sy,w,d in((0,D/2-.18,W,.36),(0,-D/2+.18,W,.36),(W/2-.18,0,.36,D),(-W/2+.18,0,.36,D)): box(sx,sy,0,w,d,.6,con)
     for i in range(3): box(R.uniform(-W/3,W/3),R.uniform(-D/3,D/3),0,R.uniform(1,3),R.uniform(1,3),.01,tex('T_Concrete_Asphalt_BaseColor.png',(.35,.33,.32) if i%2 else (1.2,1.1,1),3))
     box(W*.22,D*.2,0,2.4,2.8,2.2,red); box(W*.22,D*.2,2.2,2.7,3.1,.15,con)
-    for i in range(3): box(-W*.28+i*1.5,-D*.22,0,1.1,1.1,.8,met); cyl(-W*.28+i*1.5,-D*.22,.8,.38,.06,dark)
-    if k in(0,2):
-        box(-W*.2,D*.22,0,2.6,1.6,.5,dark); box(-W*.2,D*.22,.5,2.3,1.3,.05,flat((.95,.75,.4),1.6 if NIGHT else .35))
+    # One worn machine, somewhere else on every roof.
+    mx,my=[(-W*.3,-D*.25),(W*.1,-D*.3),(-W*.25,D*.05),(0,-D*.1)][k]; box(mx,my,0,1.6,1.1,.8,flat((.2,.19,.18))); box(mx+.9,my,.2,1.4,.35,.3,flat((.16,.15,.15)))
+    # Seams in the tar.
+    for i in range(1,5): box(-W/2+i*W/5,0,0,.07,D-.8,.02,dark)
+    if k==0:
+        box(-W*.2,D*.22,0,2.6,1.6,.5,dark); box(-W*.2,D*.22,.5,2.3,1.3,.05,flat((1,.45,.12) if NIGHT else (.5,.55,.6),.7 if NIGHT else 0))
     for i in range(4): cyl(R.uniform(-W/2.6,W/2.6),R.uniform(-D/2.6,D/2.6),0,.14,.8,met)
-    if k in(1,3):
+    if k==3:
         for i in range(6): box(-W*.3+i*.55,D*.12,.9,.45,.02,.8,flat(R.choice([(.8,.8,.75),(.5,.12,.1),(.15,.25,.45),(.7,.5,.2)]))) .rotation_euler=(math.radians(60),0,0)
-    if NIGHT: sun((math.radians(55),0,math.radians(-40)),.5,(.55,.65,1)); world((.25,.33,.6),.28)
+    if NIGHT: sun((math.radians(58),0,math.radians(-46)),1.5,(1,.5,.42)); world((.3,.3,.72),.6)
     else: sun((math.radians(52),0,math.radians(-38)),4.2,(1,.86,.66)); world((.72,.8,1),.75)
     cam((0,0,40),(0,0,0),max(W,D),W*16,D*16); shot(f'{OUT}/{kind}.png'); print('OUT',kind)

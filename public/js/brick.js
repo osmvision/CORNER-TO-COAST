@@ -24,11 +24,11 @@ function picture(name, set) {
   }
   return sheets.get(name);
 }
-export const sheet = (night) => picture(night ? 'night' : 'day');
+export const sheet = (night) => picture(night ? 'dusk' : 'day');
 export const street = () => picture('street', (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
 export const pavement = () => picture('pavement');
 /** Asked for as soon as the map is, so the streets are dressed by the time they are looked at. */
-export const early = () => { sheet(false); street(); pavement(); };
+export const early = () => { sheet(true); street(); pavement(); };
 
 const uvOf = (name) => {
   const [x, y, w, h] = KIT.at[name];
@@ -76,12 +76,50 @@ export function personGeometry(n) {
   return props.get(key);
 }
 
+/** The colour each sign throws on what is around it. */
+const GLOW = { s_kim: 0x4fd07a, s_pawn: 0xffb52e, s_barber: 0xff5a4a, s_cab: 0xffb52e, s_pier: 0x58b8a8, s_pops: 0xff5a40, s_suds: 0x48b8ff, s_police: 0x4a80ff, s_board: 0x35c8b0, s_bar: 0xff5030, s_club: 0xff3fa4 };
+
 const tone = new THREE.Color();
 /** Gathers the walls of a city, then draws them all at once. */
 export class Walls {
   constructor(night = false) {
     this.night = night;
     this.p = []; this.t = []; this.c = [];
+    /** Light on the ground and in the air: [x, y, z, width, depth, colour, strength, flat]. */
+    this.lights = [];
+  }
+
+  /** Light spilling on the ground, or a halo in front of a sign when `up`. */
+  light(x, y, z, w, d, color, strength = 0.5, up = false) {
+    this.lights.push([x, y, z, w, d, color, strength, up]);
+  }
+
+  /** All that light in one draw call, added to what is under it. */
+  glow(keep) {
+    if (!this.lights.length) return null;
+    const p = []; const t = []; const c = [];
+    for (const [x, y, z, w, d, color, strength, up] of this.lights) {
+      const at = (a, b) => (up ? [x + (a * w) / 2, y + (b * d) / 2, z] : [x + (a * w) / 2, y, z - (b * d) / 2]);
+      tone.set(color).multiplyScalar(strength);
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+        p.push(...at(a, b)); t.push((a + 1) / 2, (b + 1) / 2); c.push(tone.r, tone.g, tone.b);
+      }
+    }
+    const geo = keep(new THREE.BufferGeometry());
+    for (const [name, list, size] of [['position', p, 3], ['uv', t, 2], ['color', c, 3]]) geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), size));
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const g = cv.getContext('2d');
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    [[0, 1], [0.25, 0.62], [0.55, 0.2], [1, 0]].forEach(([k, a]) => r.addColorStop(k, `rgba(255,255,255,${a})`));
+    g.fillStyle = r;
+    g.fillRect(0, 0, 64, 64);
+    const mesh = new THREE.Mesh(geo, keep(new THREE.MeshBasicMaterial({
+      map: keep(new THREE.CanvasTexture(cv)), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    })));
+    mesh.renderOrder = 5;
+    mesh.frustumCulled = false;
+    return mesh;
   }
 
   /** Four corners from the bottom left, as the eye sees them; `part` is the piece of the picture shown. */
@@ -89,8 +127,7 @@ export class Walls {
     const [u0, v0, u1, v1] = uvOf(name);
     const u = (k) => u0 + (u1 - u0) * k;
     const v = (k) => v0 + (v1 - v0) * k;
-    // The signs are lit; the walls between them get a little of that light.
-    tone.set(tint).multiplyScalar(this.night && !/^[sma]\w?_/.test(name) ? shade * 1.7 : shade);
+    tone.set(tint).multiplyScalar(shade);
     const [x0, y0, x1, y1] = part;
     for (const [q, s, r] of [[a, x0, y0], [b, x1, y0], [c, x1, y1], [a, x0, y0], [c, x1, y1], [d, x0, y1]]) {
       this.p.push(q[0], q[1], q[2]);
@@ -104,7 +141,7 @@ export class Walls {
     const [l, r, n, f, u] = [x - w / 2, x + w / 2, z + d / 2, z - d / 2, y + h];
     // A blind wall is not stretched: only as much of it is shown as the house is deep.
     const part = side === 'side' ? [0, 0, Math.min(1, d / (12 * UNIT)), Math.min(1, h / (9 * UNIT))] : cut;
-    const by = this.night ? 0.8 : 0.66;
+    const by = this.night ? 0.62 : 0.66;
     this.quad(front, [l, y, n], [r, y, n], [r, u, n], [l, u, n], 1, tint, cut);
     this.quad(side, [r, y, n], [r, y, f], [r, u, f], [r, u, n], by, tint, part);
     this.quad(side, [l, y, f], [l, y, n], [l, u, n], [l, u, f], 0.94, tint, part);
@@ -117,9 +154,9 @@ export class Walls {
     const [fw, fh] = KIT.size[name];
     const h = more.h ?? (w * fh) / fw;
     // No two roofs have the same age: old tar, new gravel, silver paint.
-    const age = this.night ? 0 : Math.abs(Math.sin(x * 12.9 + z * 78.2)) * 3;
+    const age = Math.abs(Math.sin(x * 12.9 + z * 78.2)) * 3;
     const tar = [0xffffff, 0xffe8cc, 0xf0f4ff][Math.floor(age) % 3];
-    this.box(w, h, d, x, y, z, { front: name, side: 'side', roof: 1.5 + (age % 1) * 1.6, tar, top: `roof${Math.floor(age * 7) % 4}`, ...more });
+    this.box(w, h, d, x, y, z, { front: name, side: 'side', roof: this.night ? 0.9 + (age % 1) * 0.5 : 1.5 + (age % 1) * 1.6, tar, top: `roof${Math.floor(age * 7) % 4}`, ...more });
     return h;
   }
 
@@ -133,6 +170,7 @@ export class Walls {
     const [, , pw, ph] = KIT.at[name];
     const h = (w * ph) / pw;
     this.box(w, h, d, x, y, z, { front: name, side: 'm_white', top: 'm_white', tint: 0xffffff, roof: 0.5 });
+    if (this.night) this.light(x, y + h / 2, z - d / 2 - 0.05, w * 1.6, h * 5, GLOW[name] ?? 0xffb060, 0.55, true);
     return h;
   }
 

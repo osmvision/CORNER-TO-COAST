@@ -13,7 +13,7 @@ Needed: Blender 4.5, Python with Pillow, and a work folder (`CITY_WORK`) laid ou
 ```
 export CITY_WORK=/path/to/work
 for s in facades.py roofs.py props.py; do blender -b --factory-startup -P $s -- $PWD all; done
-for s in facades.py roofs.py; do blender -b --factory-startup -P $s -- $PWD all night; done
+for s in facades.py roofs.py; do blender -b --factory-startup -P $s -- $PWD all dusk; done
 python pack.py $CITY_WORK ../../public/city
 ```
 

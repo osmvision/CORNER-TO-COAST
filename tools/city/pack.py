@@ -1,6 +1,6 @@
 """Signs, awnings and plain materials, then everything on one sheet: python pack.py ROOT OUT"""
 import sys,json,os,random
-from PIL import Image,ImageDraw,ImageFont,ImageFilter,ImageEnhance
+from PIL import Image,ImageChops,ImageDraw,ImageFont,ImageFilter,ImageEnhance
 R,O=sys.argv[1:3]; F=R+'/dl/f/'
 K=R+'/x/downtown/Exports/glTF (Godot)/'
 font=lambda n,s: ImageFont.truetype(F+{'lime':'Limelight-Regular','bebas':'BebasNeue-Regular','lob':'Lobster-Regular','slab':'AlfaSlabOne-Regular'}[n]+'.ttf',s)
@@ -68,9 +68,9 @@ def make():
 signs=make(); size=json.load(open(R+'/size.json')); names=list(size)+['roof%d'%i for i in range(4)]
 def sheet(kind):
     im={n:Image.open(f'{R}/{kind}/{n}.png').convert('RGB') for n in names}
-    for n,i in signs.items(): im[n]=i if kind=='day' else i
+    for n,i in signs.items(): im[n]=i if kind=='day' or n.startswith('s_') and not n.startswith('s_bus') else ImageChops.multiply(i,Image.new('RGB',i.size,(150,128,178)))
     return im
-day=sheet('day'); night=sheet('night')
+day=sheet('day'); dusk=sheet('dusk')
 W=2048; P=4; x=y=0; H=0; at={}
 for n in sorted(day,key=lambda n:(-day[n].height,n)):
     w,h=day[n].size
@@ -78,7 +78,7 @@ for n in sorted(day,key=lambda n:(-day[n].height,n)):
     at[n]=[x+P,y+P,w,h]; x+=w+P*2; H=max(H,h+P*2)
 T=y+H; Hh=(T+3)//4*4; print('sheet',W,Hh,len(at))
 os.makedirs(O,exist_ok=True)
-for kind,im in(('day',day),('night',night)):
+for kind,im in(('day',day),('dusk',dusk)):
     s=Image.new('RGB',(W,Hh))
     for n,(x,y,w,h) in at.items():
         i=im[n]

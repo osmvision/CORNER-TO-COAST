@@ -1,8 +1,11 @@
 // A city at night, built from its id: blocks held by gangs, your corners, traffic, the law, the places you can walk into.
 import * as THREE from 'three';
-import { PEOPLE, SUN, early, pavement, personGeometry, propGeometry, sheet, sizeOf, street } from '/js/brick.js';
-import { Kit, PAINTS, building, surroundings, themeOf } from '/js/skyline.js';
-import { CORNERS_AT, DAY, PLACES_AT, SUDS_AT, cornerBuilding, dressHome, lowAt } from '/js/blocks.js';
+import { SUN, early, pavement, sheet, sizeOf, street } from '/js/brick.js';
+import { makeLife } from '/js/life.js';
+import { building } from '/js/places.js';
+import { Kit, surroundings, themeOf } from '/js/skyline.js';
+import { CORNERS_AT, DAY, PLACES_AT, SUDS_AT, dressHome, lowAt } from '/js/blocks.js';
+import { cornerBuilding } from '/js/corners.js';
 
 const BLOCK = 40;
 const STREET = 14;
@@ -76,14 +79,15 @@ export function buildCity(data, emblem) {
   const rand = rng(data.id);
   const scene = new THREE.Scene();
   const home = !!data.home;
-  const night = !home && (data.hour >= 19 || data.hour < 6);
+  // The player's own streets are always seen in the evening, when the signs come on.
+  const night = home || data.hour >= 19 || data.hour < 6;
   const theme = themeOf(data.id);
   const kit = new Kit(night);
   const sky = home ? DAY.mist : night ? 0x141a2c : data.hour < 9 || data.hour >= 17 ? 0x4a2f45 : 0x5f7590;
   scene.background = new THREE.Color(sky);
   scene.fog = home ? new THREE.Fog(sky, 1300, 3600) : new THREE.Fog(sky, 520, 1250);
-  scene.add(new THREE.HemisphereLight(night ? 0x93a5d6 : home ? 0xfff2de : 0xd6def0, home ? 0xa08f78 : 0x4a3b30, night ? 1.5 : 1.5));
-  const moon = new THREE.DirectionalLight(night ? 0x9fb2ff : 0xffe2c0, night ? 1.5 : 2.4);
+  scene.add(new THREE.HemisphereLight(night ? 0x93a5d6 : home ? 0xfff2de : 0xd6def0, night ? 0x3a2f48 : 0x4a3b30, night ? 1.7 : 1.5));
+  const moon = new THREE.DirectionalLight(night ? 0xff9a78 : 0xffe2c0, night ? 1.3 : 2.4);
   moon.position.copy(SUN).multiplyScalar(700);
   moon.castShadow = true;
   // The streets stand still: their shadows are drawn once, see `fresh`.
@@ -123,7 +127,7 @@ export function buildCity(data, emblem) {
   road.offset.set(-STREET / PITCH, (STREET - GROUND) / PITCH);
   const ground = new THREE.Mesh(
     keep(new THREE.PlaneGeometry(GROUND, GROUND)),
-    keep(new THREE.MeshLambertMaterial({ map: road, color: night ? 0x5a5c74 : 0xffffff })),
+    keep(new THREE.MeshLambertMaterial({ map: road, color: night ? 0x8a84a8 : 0xffffff })),
   );
   ground.receiveShadow = true;
   ground.rotation.x = -Math.PI / 2;
@@ -137,7 +141,7 @@ export function buildCity(data, emblem) {
   const water = night ? 0x1d4668 : home ? 0x6d949c : 0x3d7fa8;
   flat(home ? 9000 : 3000, home ? 9000 : 3000, home ? DAY.land : theme.land ?? (theme.snow ? 0x6a7486 : 0x29331f), 0, -2, 0);
   if (theme.water === 'sea') flat(3000, 1400, water, 0, 0.3, -HALF - 24 - 700);
-  if (theme.water === 'river') {
+  if (theme.water === 'river' && !home) {
     // The river takes a column of blocks; the streets cross it as bridges.
     for (let j = 0; j < GRID; j++) flat(BLOCK + 4, BLOCK + 2, water, blockCenter(RIVER, j).x, 0.5, blockCenter(RIVER, j).z);
     for (const z of [-1, 1]) flat(BLOCK + 4, 1000, water, blockCenter(RIVER, 0).x, 0.4, z * (HALF + 500));
@@ -214,6 +218,7 @@ export function buildCity(data, emblem) {
       if (room - w < 9) w = Math.min(room, sizeOf(name)[0] * 1.25);
       const by = 0.86 + rand() * 0.2;
       wash.set(theme.walls[Math.floor(rand() * theme.walls.length)]).multiplyScalar(1.5).lerp(new THREE.Color(0xffffff), home ? 0.8 : 0.45).multiplyScalar(by);
+      if (night && /^f_|store/.test(name) && name !== 'f_ware' && name !== 'f_tan' && name !== 'f_mans') kit.walls.light(x + w / 2, 1.4, z + d / 2 + 3, w * 1.1, 13, 0xff9a48, 0.5);
       const h = kit.walls.house(name, w, d, x + w / 2, 1.2, z, { side: rand() < 0.5 ? 'side' : name, tint: wash.getHex() });
       if (h > 22 && rand() < 0.3) kit.prop('watertower', x + w / 2 + (rand() - 0.5) * w * 0.3, 1.2 + h, z, rand() * 3, 0.9);
       const top = tallest.get(k);
@@ -223,7 +228,7 @@ export function buildCity(data, emblem) {
   };
   for (let i = 0; i < GRID; i++) {
     for (let j = 0; j < GRID; j++) {
-      if (theme.water === 'river' && i === RIVER) continue;
+      if (theme.water === 'river' && i === RIVER && !home) continue;
       const k = districtOf(i, j);
       const crew = crews[seeds[k].crew] ?? crews[0];
       const c = blockCenter(i, j);
@@ -231,7 +236,7 @@ export function buildCity(data, emblem) {
       const n = blocks.length;
       slabs.setMatrixAt(n, new THREE.Matrix4().makeTranslation(c.x, 0.6, c.z));
       // By day the pavement only leans towards the colour of the gang that runs the block.
-      slabs.setColorAt(n, home ? new THREE.Color(0xe8dfcd).lerp(ink, 0.18) : ink.multiplyScalar(0.6));
+      slabs.setColorAt(n, home ? new THREE.Color(0x9a94b4) : ink.multiplyScalar(0.6));
       const centre = 1 - Math.min(1, Math.hypot(i - GRID / 2 + 0.5, j - GRID / 2 + 0.5) / (GRID * 0.6));
       const named = home && Object.keys(CORNERS_AT).find((id) => CORNERS_AT[id][0] === i && CORNERS_AT[id][1] === j);
       if (named || (home && SUDS_AT[0] === i && SUDS_AT[1] === j)) {
@@ -304,86 +309,7 @@ export function buildCity(data, emblem) {
   // Only the player's own streets have map modes.
   const setMode = (mode) => streets?.setMode(mode);
 
-  // Street lamps at the crossings.
-  const lamps = [];
-  for (let i = 0; i <= GRID; i++) {
-    for (let j = 0; j <= GRID; j++) {
-      if (rand() < 0.35) continue;
-      const [x, z] = [-HALF - STREET + i * PITCH, -HALF + j * PITCH];
-      kit.prop('streetlight', x - 2, 1, z + 2, 0);
-      lamps.push(x + 1.6, 10.6, z + 2);
-      if (rand() < 0.4) kit.prop('trafficlight', x - 1.6, 1, z - STREET - 1.6, Math.PI);
-      if (rand() < 0.4) kit.prop('firehydrant', x - 1.8, 1, z + 12, 0);
-    }
-  }
-
-  if (!home) makeGlows(lamps, night ? 0xffb760 : 0xffe9c8, night ? 26 : 12, night ? 0.55 : 0.25);
-
-  // Traffic, and the law in proportion to the heat.
-  const cars = [];
-  const cops = Math.min(8, 1 + Math.floor((data.heat ?? 0) / 12));
-  const lanes = GRID + 1;
-  // Police cars, cabs, and everybody else in the paint of the day.
-  const cabs = 5;
-  const paint = keep(new THREE.MeshLambertMaterial({ vertexColors: true }));
-  const fleet = [['police', cops], ['taxi', cabs], ['sedan', 22 - cabs]].map(([name, count]) => {
-    const mesh = new THREE.InstancedMesh(propGeometry(name), paint, count);
-    keep(mesh);
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    return mesh;
-  });
-  const carAt = (n) => (n < cops ? [fleet[0], n] : n < cops + cabs ? [fleet[1], n - cops] : [fleet[2], n - cops - cabs]);
-  for (let n = 0; n < 22 + cops; n++) {
-    const cop = n < cops;
-    const alongX = rand() < 0.5;
-    const lane = Math.floor(rand() * lanes);
-    const dir = rand() < 0.5 ? 1 : -1;
-    const [mesh, at] = carAt(n);
-    if (mesh === fleet[2]) mesh.setColorAt(at, new THREE.Color(PAINTS[Math.floor(rand() * PAINTS.length)]));
-    const turn = alongX ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
-    cars.push({
-      alongX, dir, sin: Math.sin(turn), cos: Math.cos(turn), body: new THREE.Matrix4().makeRotationY(turn),
-      offset: -HALF - STREET / 2 + lane * PITCH + (dir > 0 ? 3 : -3),
-      t: rand() * (HALF * 2 + 80) - HALF - 40,
-      speed: (cop ? 70 : 30 + rand() * 30),
-    });
-  }
-
-  // People on the pavements: they walk around their block, and some stand and talk.
-  const crowd = Array.from({ length: PEOPLE }, (_, n) => {
-    const mesh = new THREE.InstancedMesh(personGeometry(n), paint, 11);
-    keep(mesh);
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    return mesh;
-  });
-  const near = blocks.filter((b) => !home || (b.i >= 2 && b.i <= 6 && b.j >= 2 && b.j <= 6));
-  const walkers = Array.from({ length: PEOPLE * 11 }, (_, n) => {
-    const b = near[Math.floor(rand() * near.length)];
-    return { n, c: b.c, t: rand() * 4, y: b.named ? 1.7 : 1.2, r: BLOCK / 2 - 2.6 + rand() * 1.4, pace: (rand() < 0.5 ? -1 : 1) * (rand() < 0.3 ? 0 : 0.05 + rand() * 0.04), turn: rand() * 6, m: new THREE.Matrix4() };
-  });
-  const SIDES = [[1, 0, -1, 1], [0, -1, 1, 1], [-1, 0, 1, -1], [0, 1, -1, -1]];
-  function walk(now, dt) {
-    for (const p of walkers) {
-      p.t = (p.t + p.pace * dt + 4) % 4;
-      const [dx, dz, ax, az] = SIDES[Math.floor(p.t)];
-      const u = (p.t % 1) * 2;
-      const turn = p.pace ? Math.atan2(dx * p.pace, dz * p.pace) : p.turn;
-      p.m.makeRotationY(turn).setPosition(p.c.x + (ax + dx * u) * p.r, p.y + (p.pace ? Math.abs(Math.sin(now / 130 + p.turn)) * 0.18 : 0), p.c.z + (az + dz * u) * p.r);
-      crowd[p.n % PEOPLE].setMatrixAt(Math.floor(p.n / PEOPLE), p.m);
-    }
-    for (const mesh of crowd) mesh.instanceMatrix.needsUpdate = true;
-  }
-
-  const none = (n) => new Float32Array(n * 3);
-  // Headlights, tail lights, and the two lamps on a police car: [cloud, sideways, up, ahead].
-  const lights = [
-    [makeGlows(none(cars.length), 0xfff2d0, 7, 0.9), 0, 1.6, 3.6],
-    [makeGlows(none(cars.length), RED, 4, 0.8), 0, 1.6, -3.4],
-    [makeGlows(none(cops), 0xff2020, 12), -1, 3.4, 0],
-    [makeGlows(none(cops), 0x2a6bff, 12), 1, 3.4, 0],
-  ];
+  const life = makeLife({ scene, keep, kit, rand, home, night, blocks, heat: data.heat ?? 0, makeGlows, half: HALF, grid: GRID, pitch: PITCH, block: BLOCK, street: STREET });
 
   // The places, put where they belong.
   const TOPS = { docks: 42, boss: 42, pawn: 32, precinct: 36 };
@@ -417,35 +343,13 @@ export function buildCity(data, emblem) {
   const face = { fresh: true, ready: Promise.all([sheet(night), street(), pavement()].map((p) => p.ready)).then(() => { road.needsUpdate = true; face.fresh = true; }) };
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // The lamps of a car mean nothing by day; the law keeps its own.
-  if (home) for (const l of lights.slice(0, 2)) l[0].visible = false;
   let placed = false;
   function update(time, delta) {
     const now = still ? 0 : time;
     const dt = still ? 0 : delta;
     if (still && placed) return;
     placed = true;
-    for (let n = 0; n < cars.length; n++) {
-      const c = cars[n];
-      c.t += c.dir * c.speed * dt;
-      const span = HALF + 40;
-      if (c.t > span) c.t = -span;
-      if (c.t < -span) c.t = span;
-      const x = c.alongX ? c.t : c.offset;
-      const z = c.alongX ? c.offset : c.t;
-      const [mesh, i] = carAt(n);
-      mesh.setMatrixAt(i, c.body.setPosition(x, 0.1, z));
-      for (const [cloud, side, up, ahead] of lights) {
-        const at = cloud.geometry.attributes.position;
-        if (n < at.count) at.setXYZ(n, x + side * c.cos + ahead * c.sin, up, z - side * c.sin + ahead * c.cos);
-      }
-    }
-    for (const mesh of fleet) mesh.instanceMatrix.needsUpdate = true;
-    walk(now, dt);
-    for (const l of lights) l[0].geometry.attributes.position.needsUpdate = true;
-    const on = Math.floor(now / 180) % 2 === 0;
-    lights[2][0].material.opacity = on ? 1 : 0.15;
-    lights[3][0].material.opacity = on ? 0.15 : 1;
+    life.update(now, dt);
     for (const s of signs) {
       const buzz = Math.sin(now / 90 + s.phase) > 0.96 ? 0.35 : 1;
       s.halo.material.opacity = 0.55 * buzz;

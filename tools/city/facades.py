@@ -3,8 +3,8 @@ import sys; A=sys.argv[sys.argv.index('--')+1:]; sys.path.insert(0,A[0])
 from base import *
 import random, json
 only=A[1].split(',') if len(A)>1 and A[1]!='all' else None
-NIGHT='night' in A
-OUT=ROOT+('/night' if NIGHT else '/day'); os.makedirs(OUT,exist_ok=True)
+NIGHT='dusk' in A
+OUT=ROOT+('/dusk' if NIGHT else '/day'); os.makedirs(OUT,exist_ok=True)
 mats={}
 def flatmat(name,color,emit=0,rough=.6,metal=0):
     if name in mats: return mats[name]
@@ -41,7 +41,7 @@ def tinted(m,name,color,amount):
     mix.inputs[7].default_value=(*color,1); t.links.new(mix.outputs[2],s); TINT[k]=c; return c
 R=random.Random(4)
 def put(name,x,z,y=0,tint=None,lit=None,rot=0):
-    lit=R.random()<(.55 if NIGHT else .22) if lit is None else lit
+    lit=R.random()<(.5 if NIGHT else .22) if lit is None else lit
     warm=R.random()
     for o in piece(name,(x,y,z),rot):
         for sl in o.material_slots:
@@ -49,7 +49,7 @@ def put(name,x,z,y=0,tint=None,lit=None,rot=0):
             new=None
             if n.startswith('MI_Glass'): new=glass()
             elif n.startswith('MI_FakeInterior'):
-                if lit: new=flatmat('lit%d'%(warm*3),[(1,.58,.2),(1,.7,.34),(1,.8,.5)][int(warm*3)],2.2 if NIGHT else .62)
+                if lit: new=flatmat('lit%d'%(warm*3),([(1,.36,.06),(1,.47,.12),(.95,.6,.24)] if NIGHT else [(1,.58,.2),(1,.7,.34),(1,.8,.5)])[int(warm*3)],.95 if NIGHT else .62)
                 else: new=flatmat('dark%d'%(warm*3),[(.05,.07,.1),(.09,.1,.12),(.16,.14,.12)][int(warm*3)])
             elif tint and (n.startswith('MI_RedBrick') or n.startswith('MI_Trim') and not n.startswith('MI_Trim_M') and tint.get('trim')):
                 q=tint.get('trim') if n.startswith('MI_Trim') else tint.get('brick')
@@ -79,7 +79,7 @@ def row(z,cells,tint=None,W=None,**k):
         x+=w
 FOUR={'Brick_Inset','Brick_Inset_Window','Brick_Inset_Window_Curved','Brick_Inset_Window_Curved_Small','Brick_RedWhite_DoubleWindow','Brick_Window_CurvedDouble','Metal_Window'}
 def door(x,frame='DoorFrame_Wooden',leaf='Door_1',lit=False,tint=None):
-    put(frame,x,0,tint=tint); put(leaf,x+.12,0,y=.05) ; box(x,0,1.6,2.9,.35,.05,flatmat('hall',(.9,.5,.2),.55) if lit else flatmat('hall0',(.04,.035,.03)))
+    put(frame,x,0,tint=tint); put(leaf,x+.12,0,y=.05) ; box(x,0,1.6,2.9,.35,.05,flatmat('hall',(.9,.38,.1) if NIGHT else (.9,.5,.2),.8 if NIGHT else .55) if lit else flatmat('hall0',(.04,.035,.03)))
 def cornice(kind,z,W,tint=None):
     n=int(W/2)
     for i in range(n): put('Cornice_%s_%s'%(kind,'L' if i==0 else 'R' if i==n-1 else 'Center'),-W/2+1+2*i,z,tint=tint)
@@ -189,7 +189,7 @@ for n in names:
     s=reset(); mats.clear(); TINT.clear(); R.seed(n); s.cycles.samples=32
     w,h=globals()[n](); px=PX.get(n,20)
     box(0,-.3,w,h+.1,1.0,.1,flatmat('back',(.05,.045,.04)))
-    if NIGHT: sun((math.radians(55),0,math.radians(-40)),.5,(.55,.65,1)); world((.25,.33,.6),.28)
+    if NIGHT: sun((math.radians(58),0,math.radians(-46)),1.5,(1,.5,.42)); world((.3,.3,.72),.6)
     else: sun((math.radians(52),0,math.radians(-38)),4.2,(1,.86,.66)); world((.72,.8,1),.75)
     cam((0,-40,h/2),(math.pi/2,0,0),max(w,h),int(w*px),int(round(h*px))); shot(f'{OUT}/{n}.png'); size[n]=(w,h)
     print('OUT',n,w,h)
