@@ -285,6 +285,11 @@
   font: italic 600 0.9375rem/1.35 var(--body);
   background: var(--paper-shade);
   border-bottom: 1.5px solid var(--ink);
+
+  // What was just carried in has the floor.
+  &.quiet {
+    display: none;
+  }
 }
 
 /* ── What to buy next ────────────────────────────────────── */
@@ -384,13 +389,6 @@
   cite {
     display: block;
     font: 800 0.8125rem/1.5 var(--label);
-  }
-
-  .room-does {
-    padding: 7px 10px;
-    font-weight: 600;
-    background: var(--paper-shade);
-    border-left: 4px solid var(--red);
   }
 }
 

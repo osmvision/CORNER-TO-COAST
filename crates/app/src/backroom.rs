@@ -438,7 +438,7 @@ pub fn BackRoom(
                                 aria-label=move || lang.get().of("The shelf", "L'étagère") on:click=shelf></button>
                             </div>
                         </div>
-                        <p class="room-caption" aria-live="polite">{move || {
+                        <p class="room-caption" class:quiet=move || fresh.with(Option::is_some) aria-live="polite">{move || {
                             let l = lang.get();
                             let what = lit.get();
                             me.with(|m| m.as_ref().map(|m| caption(&m.player, l, what.as_deref(), turn.get())))
@@ -466,7 +466,6 @@ pub fn BackRoom(
                                             <p>{quoted(l, &text)}<cite>{who}</cite></p>
                                         </blockquote>
                                     })}
-                                    <p class="room-does">{l.pick(&thing.does).to_string()}</p>
                                     <button type="button" class="primary" on:click=move |_| { fresh.set(None); fx::cue("tap"); }>
                                         {l.of("Good", "Parfait")}
                                     </button>
