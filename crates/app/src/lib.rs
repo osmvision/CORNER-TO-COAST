@@ -346,8 +346,21 @@ pub async fn get_me(id: String) -> Result<Option<PlayerView>, ServerFnError> {
 /// Every life the player keeps, for the slot menu.
 #[server]
 pub async fn list_lives(id: String) -> Result<Lives, ServerFnError> {
+    let browser = id.clone();
     let id = auth::ssr::player_id(id).await?;
     let saves = saves()?;
+    // Lives begun in this browser before accounts existed follow whoever plays here now. Ids of
+    // accounts and guests are never taken from the browser: only the cookie speaks for them.
+    if browser != id
+        && engine::valid_id(&browser)
+        && !browser.starts_with(auth::ssr::ACCOUNT_PREFIX)
+        && !saves
+            .adopt(&browser, &id)
+            .await
+            .map_err(ServerFnError::new)?
+    {
+        eprintln!("an account is full: lives begun before accounts stay where they are");
+    }
     Ok(Lives {
         lives: saves.list(&id).await.map_err(ServerFnError::new)?,
         chosen: saves.chosen(&id).await.map_err(ServerFnError::new)?,

@@ -79,7 +79,10 @@ pub async fn verify_code(email: String, code: String) -> Result<(), ServerFnErro
 
 #[server]
 pub async fn sign_out() -> Result<(), ServerFnError> {
-    if let Some(cfg) = ssr::config() {
+    // A guest's pass is the only way back to their life: a tab left open must not throw it away.
+    if let Some(cfg) = ssr::config()
+        && !ssr::session(&cfg).await.is_some_and(|u| u.is_guest())
+    {
         ssr::set_cookie(cfg.cookie(ssr::SESSION, "", 0));
     }
     Ok(())
@@ -310,6 +313,21 @@ pub mod ssr {
         (!v.is_empty()).then_some(v)
     }
 
+    /// The key that signs sessions. The one in `.env.example` is public, so it signs nothing.
+    fn secret() -> Option<String> {
+        var("SESSION_SECRET").filter(|s| s.len() >= 32 && !s.starts_with("change-me"))
+    }
+
+    /// The site's own address. One written for a computer at home means nothing on Render.
+    fn site(own: Option<String>, render: Option<String>) -> String {
+        let home = |s: &String| s.contains("127.0.0.1") || s.contains("localhost");
+        own.filter(|s| render.is_none() || !home(s))
+            .or(render)
+            .unwrap_or_else(|| "http://127.0.0.1:3000".into())
+            .trim_end_matches('/')
+            .to_owned()
+    }
+
     impl AuthConfig {
         /// The settings that keep accounts off, by name only: their values are never printed.
         pub fn missing() -> Vec<&'static str> {
@@ -317,10 +335,8 @@ pub mod ssr {
                 .into_iter()
                 .filter(|k| var(k).is_none())
                 .collect();
-            match var("SESSION_SECRET") {
-                None => out.push("SESSION_SECRET"),
-                Some(s) if s.len() < 32 => out.push("SESSION_SECRET (32 characters or more)"),
-                Some(_) => {}
+            if secret().is_none() {
+                out.push("SESSION_SECRET (32 characters or more, not the example's)");
             }
             out
         }
@@ -329,12 +345,8 @@ pub mod ssr {
         pub fn from_env() -> Option<Self> {
             let supabase = var("SUPABASE_URL")?.trim_end_matches('/').to_owned();
             let key = var("SUPABASE_PUBLISHABLE_KEY")?;
-            let secret = var("SESSION_SECRET").filter(|s| s.len() >= 32)?;
-            let site = var("SITE_URL")
-                .or_else(|| var("RENDER_EXTERNAL_URL"))
-                .unwrap_or_else(|| "http://127.0.0.1:3000".into())
-                .trim_end_matches('/')
-                .to_owned();
+            let secret = secret()?;
+            let site = site(var("SITE_URL"), var("RENDER_EXTERNAL_URL"));
             Some(Self {
                 secure: site.starts_with("https://"),
                 email_codes: var("AUTH_EMAIL")
@@ -596,6 +608,19 @@ pub mod ssr {
                 c.read_session(&value(&set).replacen("guest-", "guess-", 1))
                     .is_none()
             );
+        }
+
+        #[test]
+        fn a_home_address_is_not_used_on_render() {
+            let s = |x: &str| Some(x.to_owned());
+            let live = "https://game.onrender.com";
+            assert_eq!(site(s("http://127.0.0.1:3000"), s(live)), live);
+            assert_eq!(site(s("https://my.game/"), s(live)), "https://my.game");
+            assert_eq!(
+                site(s("http://localhost:3011"), None),
+                "http://localhost:3011"
+            );
+            assert_eq!(site(None, s(live)), live);
         }
 
         #[test]

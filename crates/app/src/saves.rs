@@ -31,6 +31,10 @@ pub trait SaveStore: Send + Sync {
     fn save(&self, owner: String, summary: SaveSummary, world: World) -> Fut<()>;
     fn list(&self, owner: String) -> Fut<Vec<SaveSummary>>;
     fn delete(&self, owner: String, slot: u8) -> Fut<()>;
+    /// Gives lives of `from` to `to`, all at once or not at all. Each one comes with the slot it
+    /// leaves; its summary holds the slot it goes to, which must be free.
+    fn move_lives(&self, from: String, to: String, moves: Vec<(u8, SaveSummary, World)>)
+    -> Fut<()>;
     /// The slot the player last chose, if any.
     fn chosen(&self, owner: String) -> Fut<Option<u8>>;
     fn choose(&self, owner: String, slot: u8) -> Fut<()>;
@@ -80,6 +84,32 @@ impl SaveStore for MemoryStore {
             l.remove(&(owner, slot));
         }
         Box::pin(async { Ok(()) })
+    }
+
+    fn move_lives(
+        &self,
+        from: String,
+        to: String,
+        moves: Vec<(u8, SaveSummary, World)>,
+    ) -> Fut<()> {
+        let out = match self.lives.lock() {
+            Ok(l)
+                if moves
+                    .iter()
+                    .any(|(_, s, _)| l.contains_key(&(to.clone(), s.slot))) =>
+            {
+                Err("slot taken".to_owned())
+            }
+            Ok(mut l) => {
+                for (old, summary, world) in moves {
+                    l.remove(&(from.clone(), old));
+                    l.insert((to.clone(), summary.slot), (summary, world));
+                }
+                Ok(())
+            }
+            Err(e) => Err(e.to_string()),
+        };
+        Box::pin(async move { out })
     }
 
     fn chosen(&self, owner: String) -> Fut<Option<u8>> {
@@ -205,42 +235,59 @@ impl Saves {
         Ok(())
     }
 
-    /// Moves every life of `from` into the free slots of `to`, and plays on with the one that was
-    /// in play. Moves none and answers `false` when they do not all fit.
+    /// Moves every life of `from` into the free slots of `to`, all of them or none, and plays on
+    /// with the one that was in play. Answers `false` when they do not all fit.
     pub async fn adopt(&self, from: &str, to: &str) -> Result<bool, String> {
         let lives = self.list(from).await?;
+        if lives.is_empty() {
+            return Ok(true);
+        }
         let taken: Vec<u8> = self.list(to).await?.iter().map(|l| l.slot).collect();
         let mut free: Vec<u8> = (1..=SLOTS).filter(|s| !taken.contains(s)).collect();
         if lives.len() > free.len() {
             return Ok(false);
         }
         let playing = self.chosen(from).await?;
+        let mut live = Vec::new();
         for life in lives {
-            let Some(live) = self.live(from, life.slot).await? else {
-                continue;
-            };
-            let mut held = live.lock().await;
-            let mut world = held.world.clone();
-            if held.erased || !world.claim(from, to) {
+            if let Some(l) = self.live(from, life.slot).await? {
+                live.push((life.slot, l));
+            }
+        }
+        // Every life is held until all have moved, so none can take a turn half way.
+        let mut held = Vec::new();
+        let mut moves = Vec::new();
+        for (old, l) in &live {
+            let h = l.lock().await;
+            let mut world = h.world.clone();
+            if h.erased || !world.claim(from, to) {
                 continue;
             }
             // The same slot when it is free, so the menu looks the same after signing in.
-            let at = free.iter().position(|s| *s == life.slot).unwrap_or(0);
+            let at = free.iter().position(|s| s == old).unwrap_or(0);
             let slot = free.remove(at);
             let summary = summary_of(&world, to, slot).ok_or("no player in this life")?;
-            // Saved under the new name first: a failure in between leaves two copies, never none.
-            self.store.save(to.to_owned(), summary, world).await?;
-            self.store.delete(from.to_owned(), life.slot).await?;
-            held.erased = true;
+            held.push((*old, slot, h));
+            moves.push((*old, summary, world));
+        }
+        self.store
+            .move_lives(from.to_owned(), to.to_owned(), moves)
+            .await?;
+        let mut now_playing = None;
+        for (old, slot, mut h) in held {
+            h.erased = true;
             if let Ok(mut c) = self.cache.lock() {
-                c.remove(&(from.to_owned(), life.slot));
+                c.remove(&(from.to_owned(), old));
                 c.remove(&(to.to_owned(), slot));
             }
-            if life.slot == playing {
-                self.choose(to, slot).await?;
+            if old == playing {
+                now_playing = Some(slot);
             }
         }
-        Ok(true)
+        match now_playing {
+            Some(slot) => self.choose(to, slot).await.map(|()| true),
+            None => Ok(true),
+        }
     }
 
     /// The world of the chosen life, loaded once and then kept in memory.
@@ -494,6 +541,17 @@ mod tests {
         fn delete(&self, owner: String, slot: u8) -> Fut<()> {
             self.inner.delete(owner, slot)
         }
+        fn move_lives(
+            &self,
+            from: String,
+            to: String,
+            moves: Vec<(u8, SaveSummary, World)>,
+        ) -> Fut<()> {
+            if self.down.load(std::sync::atomic::Ordering::Relaxed) {
+                return Box::pin(async { Err("down".into()) });
+            }
+            self.inner.move_lives(from, to, moves)
+        }
         fn chosen(&self, owner: String) -> Fut<Option<u8>> {
             self.inner.chosen(owner)
         }
@@ -517,6 +575,23 @@ mod tests {
             .await;
         assert!(moved.is_err());
         assert_eq!(s.read(me, |w| w.tick).await.unwrap(), Some(0));
+    }
+
+    #[tokio::test]
+    async fn a_guest_loses_nothing_when_the_move_fails() {
+        let store = Arc::new(Flaky::default());
+        let s = Saves::new(store.clone());
+        begin(&s, "p-guest-flaky", "Rosa").await;
+        store.down.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert!(s.adopt("p-guest-flaky", "p-account-flaky").await.is_err());
+        store
+            .down
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+        assert!(s.list("p-account-flaky").await.unwrap().is_empty());
+        // The life goes on as a guest, and the next try moves it.
+        assert!(s.write("p-guest-flaky", false, |_| Ok(())).await.is_ok());
+        assert!(s.adopt("p-guest-flaky", "p-account-flaky").await.unwrap());
+        assert_eq!(s.list("p-account-flaky").await.unwrap().len(), 1);
     }
 
     #[tokio::test]

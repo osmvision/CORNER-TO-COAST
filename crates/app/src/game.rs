@@ -1200,7 +1200,7 @@ pub fn GameScreen() -> impl IntoView {
             } else if intro_done.get() && auth.get().needs_sign_in() {
                 view! { <SignIn auth lang/> }.into_any()
             } else if intro_done.get() {
-                view! { <JoinPanel world lang join_city on_join on_enter/> }.into_any()
+                view! { <JoinPanel world lang auth join_city on_join on_enter/> }.into_any()
             } else if lang_chosen.get() {
                 view! { <Intro lang on_done=Callback::new(move |_| intro_done.set(true))/> }.into_any()
             } else {
@@ -1396,6 +1396,7 @@ const TEMPERS: &[(&str, Key, Option<Key>)] = &[
 fn JoinPanel(
     world: Signal<Option<WorldView>>,
     lang: RwSignal<Lang>,
+    auth: RwSignal<Account>,
     join_city: RwSignal<Option<String>>,
     on_join: Callback<JoinForm>,
     on_enter: Callback<String>,
@@ -1542,6 +1543,8 @@ fn JoinPanel(
                 <button type="button" class="link back" on:click=move |_| on_city_step.set(false)>{tx(Key::WhoBack)}</button>
                 <p class="hint">{tx(Key::Hint)}</p>
             </Show>
+            // A guest without a life has no file to sign in from.
+            {move || auth.get().guest.then(|| view! { <SignOut auth lang/> })}
         </section>
     }
 }

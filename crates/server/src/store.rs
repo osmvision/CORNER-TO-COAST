@@ -76,6 +76,38 @@ impl SaveStore for PgSaves {
         })
     }
 
+    fn move_lives(
+        &self,
+        from: String,
+        to: String,
+        moves: Vec<(u8, SaveSummary, World)>,
+    ) -> Fut<()> {
+        let pool = self.0.clone();
+        Box::pin(async move {
+            // Dropped before the commit, for whatever reason, the transaction undoes itself.
+            let mut tx = pool.begin().await.map_err(err)?;
+            for (old, summary, world) in moves {
+                sqlx::query(
+                    "insert into saves (owner, slot, summary, state, saved_at) values ($1, $2, $3, $4, now())",
+                )
+                .bind(&to)
+                .bind(summary.slot as i16)
+                .bind(Json(&summary))
+                .bind(Json(&world))
+                .execute(&mut *tx)
+                .await
+                .map_err(err)?;
+                sqlx::query("delete from saves where owner = $1 and slot = $2")
+                    .bind(&from)
+                    .bind(old as i16)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(err)?;
+            }
+            tx.commit().await.map_err(err)
+        })
+    }
+
     fn chosen(&self, owner: String) -> Fut<Option<u8>> {
         let pool = self.0.clone();
         Box::pin(async move {

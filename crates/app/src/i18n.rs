@@ -366,7 +366,7 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
         PlayAsGuest => l.of("Play as a guest", "Jouer en invité"),
         GuestHint => l.of("Nothing to fill in. Your life stays in this browser, and you can sign in later to keep it everywhere.", "Rien à remplir. Ta vie reste dans ce navigateur, et tu peux te connecter plus tard pour la garder partout."),
         GuestFailed => l.of("That didn't work. Try again in a moment.", "Ça n'a pas marché. Réessaie dans un instant."),
-        GuestNote => l.of("You're playing as a guest. Sign in to keep this life on any phone or computer.", "Tu joues en invité. Connecte-toi pour garder cette vie sur n'importe quel téléphone ou ordinateur."),
+        GuestNote => l.of("You're playing as a guest. Sign in to keep your lives on any phone or computer.", "Tu joues en invité. Connecte-toi pour garder tes vies sur n'importe quel téléphone ou ordinateur."),
         AccountFull => l.of("That account has no room left: it keeps three lives. Erase a guest life, or sign in with another account.", "Ce compte n'a plus de place : il garde trois vies. Efface une vie d'invité, ou connecte-toi avec un autre compte."),
         Hint => l.of(
             "Drag to move the map, right-drag or two fingers to turn it, scroll or pinch to zoom, click a city to fly there.",

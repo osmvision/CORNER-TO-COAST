@@ -43,9 +43,18 @@ const BODY_LIMIT: usize = 16 * 1024;
 
 #[tokio::main]
 async fn main() {
-    dotenvy::dotenv().ok();
-    // Where Render puts a `.env` uploaded as a secret file. Settings already there win over it.
-    dotenvy::from_path("/etc/secrets/.env").ok();
+    // The second is where Render puts a `.env` uploaded as a secret file. Settings already there win.
+    for read in [
+        dotenvy::dotenv().map(drop),
+        dotenvy::from_path("/etc/secrets/.env"),
+    ] {
+        // The error itself quotes the line, secret and all, so it is not printed.
+        if read.is_err_and(|e| !e.not_found()) {
+            eprintln!(
+                "A .env file could not be read to the end: check for a line with spaces or quotes."
+            );
+        }
+    }
     let store: Arc<dyn SaveStore> = match std::env::var("DATABASE_URL")
         .ok()
         .filter(|u| !u.trim().is_empty())
@@ -140,6 +149,7 @@ async fn main() {
         .fallback(leptos_axum::file_and_error_handler(shell))
         .with_state(options)
         .layer(middleware::from_fn(cache_control))
+        .layer(middleware::from_fn(own_site_only))
         .layer(header_layer(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header_layer(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header_layer(header::X_FRAME_OPTIONS, "DENY"))
@@ -227,6 +237,19 @@ fn append_cookie(res: &mut Response, cookie: String) {
     if let Ok(v) = HeaderValue::from_str(&cookie) {
         res.headers_mut().append(header::SET_COOKIE, v);
     }
+}
+
+/// Another site must not make a player's browser act here, like signing them out: browsers say
+/// where a request comes from, and only our own pages post anything.
+async fn own_site_only(req: Request, next: Next) -> Response {
+    let foreign = req
+        .headers()
+        .get("sec-fetch-site")
+        .is_some_and(|v| v == "cross-site" || v == "same-site");
+    if foreign && req.method() == axum::http::Method::POST {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    next.run(req).await
 }
 
 /// Vendored libraries never change under the same path. Code keeps its name across deploys, so the
