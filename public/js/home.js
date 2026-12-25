@@ -1,0 +1,609 @@
+// The home view: the player's own streets, the closest look at the one map. The country lies behind
+// it, and pinching, the wheel or the buttons go from one to the other and back.
+import * as THREE from 'three';
+
+/** From the closest to the widest. `zoom` walks along it. */
+const LEVELS = ['streets', 'city', 'region', 'country'];
+const TILT = 0.98;
+const CITY_TILT = 0.92;
+/** How long the traffic keeps moving once nobody touches the map. Then nothing is drawn at all. */
+const CALM = 7000;
+const EASE = 1600;
+/** What must be out of the way before a corner changes hands on the map. */
+const COVER = '.hood, .scene, .stage, .celebrate, .life-backdrop, .paper-backdrop, .recap-wash, .act, .play';
+
+const smooth = (t) => t * t * (3 - 2 * t);
+const easeOut = (t) => 1 - (1 - t) ** 3;
+
+/**
+ * `m` is the map's own state, `api` what it lends: {toScreen, wake, slot, reveal, still, build(data),
+ * back(), cityAt(id), near(id), travel(to, ms), region(id), country(), world(), countryDist(), controls(camera),
+ * page(kind, id), redraw()}.
+ */
+export function makeHome(m, api) {
+  const h = {
+    data: null, key: '', scene: null, building: null, on: false, busy: false, level: 'streets', wanted: 'streets',
+    camera: new THREE.PerspectiveCamera(36, 1, 2, 9000), controls: null, pins: [], tag: null,
+    trip: null, moved: false, rect: null, readAt: -1e9, awake: performance.now() + CALM, dist: { streets: 400, city: 900 }, look: null, news: [],
+  };
+  const ray = new THREE.Raycaster();
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1);
+  const at = new THREE.Vector3();
+  const dom = m.renderer.domElement;
+  const shot = document.createElement('canvas');
+  shot.className = 'home-shot';
+  shot.setAttribute('aria-hidden', 'true');
+  shot.style.display = 'none';
+  m.container.appendChild(shot);
+
+  const stir = (ms = CALM) => { h.awake = Math.max(h.awake, performance.now() + ms); };
+  const report = () => {
+    const now = h.on ? h.level : m.globe?.out ? 'world' : h.outLevel ?? 'country';
+    if (now !== h.told) { h.told = now; api.page('view', now); }
+  };
+
+  // ── What the page tells ────────────────────────────────────────────────
+
+  /** data: see dive.js, with home: {ink, gang, reach, held, tag}. Called again after everything the player does. */
+  function setData(json) {
+    if (h.json === json) return;
+    h.json = json;
+    h.data = JSON.parse(json);
+    const { id, name, owner, home } = h.data;
+    const key = [id, name, owner, home.lang, home.ink].join('|');
+    if (h.scene && key !== h.key) {
+      // Another life, another city, other words: the streets are drawn again.
+      if (h.on) rebuild(); else drop();
+    } else if (h.scene) {
+      h.scene.setCorners(h.data.corners);
+      h.scene.setPlaces(h.data.places);
+      if (home.reach > 0) h.scene.streets.clearMist(0);
+      stylePins();
+    }
+    h.key = key;
+    stir();
+  }
+
+  function drop() {
+    for (const p of h.pins) p.el.remove();
+    h.pins = [];
+    h.tag?.el.remove();
+    h.tag = null;
+    h.scene?.dispose();
+    h.scene = null;
+  }
+
+  function build() {
+    if (h.scene || !h.data) return;
+    h.scene = api.build(h.data);
+    if (h.data.home.reach > 0) h.scene.streets.clearMist(0);
+    h.scene.setMode(m.mode);
+    makePins();
+    h.readAt = -1e9;
+  }
+
+  function rebuild() {
+    drop();
+    build();
+    aim(h.level, 0);
+  }
+
+  // ── The camera ─────────────────────────────────────────────────────────
+
+  const controls = h.controls = api.controls(h.camera);
+  controls.enabled = false;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.1;
+  controls.screenSpacePanning = false;
+  controls.minAzimuthAngle = -0.75;
+  controls.maxAzimuthAngle = 0.75;
+  controls.minPolarAngle = 0.12;
+  controls.maxPolarAngle = 1.15;
+  controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  controls.addEventListener('start', () => { const done = h.trip?.done; h.trip = null; h.moved = true; h.look = null; stir(); done?.(); });
+  controls.addEventListener('change', () => {
+    if (!h.on || h.trip) return;
+    stir();
+    const t = controls.target;
+    const [x, z] = [THREE.MathUtils.clamp(t.x, -200, 230), THREE.MathUtils.clamp(t.z, -200, 230)];
+    if (x === t.x && z === t.z) return;
+    h.camera.position.x += x - t.x;
+    h.camera.position.z += z - t.z;
+    t.x = x; t.z = z;
+  });
+
+  /** The part of the screen that no bar covers, in pixels of the map. */
+  function readRect() {
+    const box = m.container.getBoundingClientRect();
+    const [w, high] = [box.width || 1, box.height || 1];
+    const r = { x0: 0, y0: 0, x1: w, y1: high };
+    const of = (s) => {
+      const el = document.querySelector(s);
+      const b = el?.getClientRects().length ? el.getBoundingClientRect() : null;
+      return b && b.width > 20 ? b : null;
+    };
+    const bar = of('.topbar');
+    if (bar) r.y0 = bar.bottom - box.top;
+    const file = !document.querySelector('.dossier.open') && of('.file');
+    if (file && file.width > w * 0.6) r.y0 = Math.max(r.y0, file.bottom - box.top);
+    else if (file) r.x0 = Math.min(file.right - box.left, w * 0.45);
+    const deck = of('.deck');
+    if (deck) r.y1 = Math.min(high, deck.top - box.top);
+    if (r.y1 - r.y0 < 140) Object.assign(r, { y0: Math.min(r.y0, high * 0.3), y1: Math.max(r.y1, high * 0.75) });
+    return r;
+  }
+
+  const same = (a, b) => a && b && ['x0', 'y0', 'x1', 'y1'].every((k) => Math.abs(a[k] - b[k]) < 6);
+
+  /** Centres the picture in the free part of the screen. */
+  function offset() {
+    const [w, high] = [m.size.x, m.size.y];
+    h.camera.aspect = w / high;
+    const r = h.rect;
+    const dx = Math.round(w / 2 - (r.x0 + r.x1) / 2);
+    const dy = Math.round(high / 2 - (r.y0 + r.y1) / 2);
+    h.camera.setViewOffset(w, high, dx, dy, w, high);
+    h.camera.updateProjectionMatrix();
+  }
+
+  const probe = new THREE.PerspectiveCamera();
+  /** Where to stand to have the box [x0, x1, z0, z1, top] fill the free part of the screen. */
+  function frame([x0, x1, z0, z1, top], tilt, pad) {
+    const r = h.rect;
+    const [w, high] = [r.x1 - r.x0 - pad[0] * 2, r.y1 - r.y0 - pad[1] - pad[2]];
+    const px = m.size.y / (2 * Math.tan((h.camera.fov * Math.PI) / 360));
+    const target = new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    const dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    let d = 500;
+    for (let k = 0; k < 14; k++) {
+      probe.position.copy(target).addScaledVector(dir, d);
+      probe.lookAt(target);
+      probe.updateMatrixWorld();
+      const m4 = probe.matrixWorldInverse;
+      let [l, t, rr, b] = [1e9, 1e9, -1e9, -1e9];
+      for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [0, top]) {
+        at.set(x, y, z).applyMatrix4(m4);
+        const s = px / Math.max(1, -at.z);
+        l = Math.min(l, at.x * s); rr = Math.max(rr, at.x * s);
+        t = Math.min(t, -at.y * s); b = Math.max(b, -at.y * s);
+      }
+      d = THREE.MathUtils.clamp(d * Math.max((rr - l) / w, (b - t) / high), 90, 4000);
+      // Up and down the box is not even: slide along the street until it sits in the middle.
+      const slip = (t + b) / 2 + (pad[2] - pad[1]) / 2;
+      target.z += (slip * d) / px / Math.sin(tilt);
+    }
+    return { target, pos: target.clone().addScaledVector(dir, d), d };
+  }
+
+  function framings() {
+    const s = h.scene;
+    const [b, p] = [s.block, s.pitch];
+    const c = (id) => s.corners.find((x) => x.id === id).b.c;
+    const [west, east] = [c('stoop').x - b / 2, c('shelter').x + b / 2];
+    const small = m.size.x < 700;
+    h.frames = {
+      streets: frame([west - 4, east + 4, c('dock9').z - b / 2, c('stoop').z + p + b / 2, 16], TILT, small ? [6, 14, 10] : [30, 26, 16]),
+      city: frame([-s.radius, s.radius, -s.radius, s.radius, 40], CITY_TILT, small ? [-30, 30, 6] : [30, 30, 10]),
+    };
+    h.dist = { streets: h.frames.streets.d, city: h.frames.city.d };
+    controls.minDistance = h.dist.streets * 0.45;
+    controls.maxDistance = h.dist.city * 1.12;
+  }
+
+  function aim(level, ms = 700) {
+    if (!h.scene) return Promise.resolve();
+    h.wanted = level;
+    h.moved = false;
+    h.look = null;
+    return go(h.frames[level], ms);
+  }
+
+  /** Goes there, or is there at once. Resolves on arrival. */
+  function go(to, ms) {
+    stir();
+    if (!ms || api.still()) {
+      h.trip = null;
+      h.camera.position.copy(to.pos);
+      controls.target.copy(to.target);
+      return Promise.resolve();
+    }
+    return new Promise((done) => {
+      h.trip?.done?.();
+      h.trip = { from: { pos: h.camera.position.clone(), target: controls.target.clone() }, to, start: performance.now(), ms, ease: to.ease ?? smooth, done };
+    });
+  }
+
+  const wide = () => h.camera.position.distanceTo(controls.target);
+
+  // ── In and out ─────────────────────────────────────────────────────────
+
+  /** Takes a picture of what is on screen: it shrinks or grows away while the other view arrives. */
+  function snap(grow) {
+    if (api.still()) return;
+    const src = dom;
+    shot.width = src.width; shot.height = src.height;
+    shot.getContext('2d').drawImage(src, 0, 0);
+    const [x, y] = grow ?? [m.size.x / 2, m.size.y / 2];
+    shot.style.display = 'block';
+    shot.style.transformOrigin = `${x}px ${y}px`;
+    const to = grow ? 2.6 : 0.24;
+    shot.animate(
+      [{ transform: 'scale(1)', opacity: 1 }, { opacity: 0.85, offset: 0.35 }, { transform: `scale(${to})`, opacity: 0 }],
+      { duration: 620, easing: 'cubic-bezier(.3,.1,.3,1)' },
+    ).finished.catch(() => {}).finally(() => { shot.style.display = 'none'; });
+  }
+
+  function put(on) {
+    h.on = on;
+    m.dive = on ? h.face : null;
+    controls.enabled = on;
+    m.controls.enabled = !on;
+    m.container.classList.toggle('diving', on);
+    m.container.classList.toggle('home-on', on);
+    for (const p of h.pins) p.el.style.display = 'none';
+    if (h.tag) h.tag.el.style.display = 'none';
+    for (const p of h.pins) p.seen = false;
+    stir();
+    api.page('home', on ? h.data.id : '');
+    report();
+  }
+
+  /** Straight there, behind the curtain or behind a scene: nothing to see on the way. */
+  function begin(level = 'streets') {
+    build();
+    h.rect = readRect();
+    offset();
+    framings();
+    h.level = level;
+    aim(level, 0);
+    put(true);
+  }
+
+  async function enter(level = 'streets') {
+    if (!h.data || h.busy) return;
+    if (h.on) {
+      await aim(level);
+      return;
+    }
+    h.busy = true;
+    try {
+      const c = api.cityAt(h.data.id);
+      if (!api.still() && m.open) {
+        build();
+        await api.travel(api.near(h.data.id, 0), 520);
+        api.redraw();
+        at.copy(c).project(m.camera);
+        snap([(at.x * 0.5 + 0.5) * m.size.x, (-at.y * 0.5 + 0.5) * m.size.y]);
+      }
+      begin(level);
+      if (!api.still() && m.open) {
+        // From high above down to the street.
+        const f = h.frames[level];
+        const far = Math.max(h.dist.city * 1.2, f.d * 1.5);
+        const up = new THREE.Vector3(0, 1, 0.42).normalize();
+        h.camera.position.copy(f.target).addScaledVector(up, far);
+        go({ ...f, ease: easeOut }, 950);
+      }
+    } finally { h.busy = false; }
+  }
+
+  /** Up and away: over the region, or the whole country. */
+  async function leave(to = 'region') {
+    if (!h.on || h.busy) return;
+    h.busy = true;
+    controls.enabled = false;
+    try {
+      if (!api.still()) {
+        const t = controls.target;
+        const up = new THREE.Vector3(0, 1, 0.3).normalize();
+        await go({ target: t.clone(), pos: t.clone().addScaledVector(up, Math.max(wide() * 1.3, h.dist.city * 1.25)), ease: (x) => x * x }, 420);
+        api.redraw();
+        snap();
+      }
+      h.outLevel = to;
+      put(false);
+      api.back();
+      const c = api.near(h.data.id, 0);
+      m.flight = null;
+      m.camera.position.copy(c.pos);
+      m.controls.target.copy(c.target);
+      if (to === 'country') api.country(); else api.region(h.data.id);
+    } finally { h.busy = false; }
+  }
+
+  /** The + and − buttons: one step closer to the streets, or one step away. */
+  function zoom(by) {
+    if (h.busy) return;
+    const now = h.on ? h.level : m.globe?.out ? 'world' : h.outLevel ?? 'country';
+    if (now === 'world') { if (by > 0) { h.outLevel = 'country'; api.country(); report(); } return; }
+    const to = LEVELS[LEVELS.indexOf(now) - by];
+    if (!to) {
+      // Closer still: the corners from right above the roofs.
+      if (by > 0 && h.on) go({ target: controls.target.clone(), pos: controls.target.clone().lerp(h.camera.position, Math.max(0.6, (controls.minDistance * 1.05) / wide())) }, 400);
+      else if (by < 0) api.world();
+      return;
+    }
+    if (h.on && LEVELS.indexOf(to) < 2) { aim(to); return; }
+    if (h.on) { leave(to); return; }
+    if (LEVELS.indexOf(to) < 2) { enter(to); return; }
+    h.outLevel = to;
+    if (to === 'country') api.country(); else api.region(h.data?.id);
+    report();
+  }
+
+  // Pinching or wheeling past the end of one view goes on into the next.
+  const fingers = new Map();
+  let spread = 0;
+  const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  const onHome = () => {
+    if (!h.data || m.dive || m.flight || h.busy || !m.open) return false;
+    const c = api.cityAt(h.data.id);
+    return m.camera.position.distanceTo(m.controls.target) < m.controls.minDistance * 1.7 && c.distanceTo(m.controls.target) < 70;
+  };
+  function push(out) {
+    if (h.busy) return;
+    if (out && h.on && !h.trip && wide() > controls.maxDistance * 0.985) leave('region');
+    else if (!out && onHome()) enter('city');
+  }
+  dom.addEventListener('wheel', (e) => { h.outLevel = h.on ? h.outLevel : wideLevel(); push(e.deltaY > 0); }, { passive: true });
+  dom.addEventListener('pointerdown', (e) => {
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size === 2) spread = gap();
+    h.down = fingers.size === 1 ? [e.clientX, e.clientY] : null;
+  });
+  addEventListener('pointermove', (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size !== 2) return;
+    const g = gap();
+    if (g < spread * 0.8) push(true); else if (g > spread * 1.25) push(false);
+    if (!h.on) { h.outLevel = wideLevel(); report(); }
+  });
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => fingers.delete(e.pointerId));
+  /** How far out the country map stands, in the words of the buttons. */
+  function wideLevel() {
+    return m.camera.position.distanceTo(m.controls.target) > api.countryDist() * 0.72 ? 'country' : 'region';
+  }
+
+  // A block is a bigger target than its name: tapping the ground is tapping the corner.
+  dom.addEventListener('pointerup', (e) => {
+    if (!h.on || h.busy || !h.down || Math.hypot(e.clientX - h.down[0], e.clientY - h.down[1]) > 7) return;
+    const box = dom.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, -((e.clientY - box.top) / box.height) * 2 + 1), h.camera);
+    if (!ray.ray.intersectPlane(ground, at)) return;
+    const hit = (b) => Math.max(Math.abs(b.c.x - at.x), Math.abs(b.c.z - at.z)) < h.scene.pitch / 2;
+    const corner = h.scene.corners.find((c) => hit(c.b));
+    if (corner && h.level === 'city') { aim('streets'); return; }
+    if (corner) { api.page('corner', corner.id); return; }
+    const place = h.scene.places.find((p) => hit(p.b) && shows(p));
+    if (place) api.page('place', place.id);
+  });
+
+  // ── Names ──────────────────────────────────────────────────────────────
+
+  const shows = (p) => p.id === 'store' || p.id === 'precinct' || h.level === 'city';
+
+  function makePins() {
+    for (const c of h.scene.corners) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.innerHTML = '<i></i><small></small><b></b>';
+      el.addEventListener('click', () => api.page('corner', c.id));
+      h.pins.push({ el, of: c, corner: true, pos: c.pos, name: api.slot(), gang: el.children[1], text: el.children[2] });
+    }
+    for (const p of h.scene.places) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = `home-place at-${p.id}`;
+      el.innerHTML = `<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p.icon}"/></svg></i><b></b>`;
+      el.addEventListener('click', () => api.page('place', p.id));
+      h.pins.push({ el, of: p, pos: p.b.c.clone().setY(3).add(new THREE.Vector3(0, 0, h.scene.block / 2)), name: api.slot(), text: el.lastChild });
+    }
+    const tag = document.createElement('button');
+    tag.type = 'button';
+    tag.className = 'home-tag';
+    tag.addEventListener('click', () => aim('streets'));
+    const mid = h.scene.corners.find((c) => c.id === 'rialto').b.c;
+    h.tag = { el: tag, pos: mid.clone().setY(30), ...api.slot() };
+    for (const p of [...h.pins, h.tag]) { p.el.style.display = 'none'; m.container.appendChild(p.el); }
+    stylePins();
+  }
+
+  function stylePins() {
+    if (!h.scene) return;
+    for (const p of h.pins) {
+      const c = p.of;
+      p.name.w = 0;
+      if (!p.corner) {
+        p.text.textContent = c.label;
+        p.el.classList.toggle('mine', c.holder === 'you');
+        p.el.classList.toggle('theirs', c.holder === 'gang');
+        p.el.style.setProperty('--gang', c.holder === 'you' ? h.data.home.ink : h.data.old_ink ?? h.data.ink);
+        continue;
+      }
+      p.el.className = `home-pin is-${c.holder}${c.contested ? ' contested' : ''}${c.next ? ' next' : ''}`;
+      p.el.style.setProperty('--gang', c.ink);
+      p.gang.textContent = c.holder === 'you' ? c.who : '';
+      p.text.textContent = c.label;
+      p.text.dataset.take = c.pay ?? '';
+      p.el.setAttribute('aria-label', [c.label, c.who || c.free, c.next ? h.data.home.next : ''].filter(Boolean).join('. '));
+    }
+    h.tag.el.textContent = h.data.home.tag;
+    h.tag.w = 0;
+  }
+
+  const rank = (p) => (p.of.next ? 0 : p.of.contested ? 1 : p.of.holder === 'you' ? 2 : p.corner ? 3 : 4);
+  const spots = Array.from({ length: 5 }, () => [0, 0]);
+
+  function show(p, on) {
+    if (p.seen === on) return;
+    p.seen = on;
+    p.el.style.display = on ? 'flex' : 'none';
+    p.x = NaN;
+  }
+
+  function moveTo(p, x, y) {
+    x = Math.round(x); y = Math.round(y);
+    if (p.x === x && p.y === y) return;
+    p.x = x; p.y = y;
+    p.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+  }
+
+  function layout() {
+    const [w, high] = [m.size.x, m.size.y];
+    const P = m.placer;
+    h.camera.updateMatrixWorld();
+    P.start();
+    const r = h.rect;
+    P.block(-1e5, -1e5, 1e5, r.y0 - 2);
+    P.block(-1e5, r.y1 + 2, 1e5, 1e5);
+    P.block(-1e5, -1e5, r.x0 - 1, 1e5);
+    P.block(r.x1 + 1, -1e5, 1e5, 1e5);
+    const city = h.level === 'city';
+    // A name is never wider than its own block.
+    const one = h.scene.corners.find((c) => c.id === 'rialto').b.c;
+    const edge = (side) => api.toScreen(at.set(one.x + (side * h.scene.pitch) / 2, 0, one.z + 20), 0, h.camera, w, high).x;
+    const room = Math.round(Math.min(168, Math.max(84, -edge(-1) + edge(1) - 6)) / 4) * 4;
+    if (room !== h.room) {
+      h.room = room;
+      m.container.style.setProperty('--plate', `${room}px`);
+      for (const p of h.pins) p.name.w = 0;
+    }
+    if (city !== h.wasCity) {
+      h.wasCity = city;
+      m.container.classList.toggle('home-far', city);
+      for (const p of h.pins) p.name.w = 0;
+    }
+    show(h.tag, city);
+    if (city) {
+      const s = api.toScreen(h.tag.pos, 0, h.camera, w, high);
+      if (!h.tag.w) { h.tag.w = h.tag.el.offsetWidth; h.tag.h = h.tag.el.offsetHeight; }
+      P.block(s.x - h.tag.w / 2, s.y - h.tag.h, s.x + h.tag.w / 2, s.y);
+      moveTo(h.tag, s.x, s.y);
+    }
+    for (const p of [...h.pins].sort((a, b) => rank(a) - rank(b))) {
+      const s = api.toScreen(p.pos, 0, h.camera, w, high);
+      const [x, y] = [s.x, s.y];
+      const near = s.z > 0 && x > r.x0 - 40 && x < r.x1 + 40 && y > r.y0 - 10 && y < r.y1 + 60;
+      if (!near || (!p.corner && !shows(p.of))) { show(p, false); continue; }
+      show(p, true);
+      if (city && p.corner) { moveTo(p, x, y); continue; }
+      const it = p.name;
+      if (!it.w) { p.el.classList.remove('tight'); it.w = p.el.offsetWidth; it.h = p.el.offsetHeight; it.tight = false; }
+      const half = it.h / 2;
+      const inside = THREE.MathUtils.clamp(x, r.x0 + it.w / 2 + 3, r.x1 - it.w / 2 - 3);
+      const pushed = Math.abs(inside - x) < it.w * 0.45 ? inside : x;
+      [[pushed, y - half - 1], [pushed, y - half - 12], [pushed, y - half + 12], [pushed, y - half - 26], [pushed, y - half + 26]].forEach(([a, b], k) => { spots[k][0] = a; spots[k][1] = b; });
+      const k = P.place(it, spots, 5);
+      it.at = k;
+      // No room for the name: the mark alone stays, still under the finger.
+      if ((k < 0) !== it.tight) { it.tight = k < 0; p.el.classList.toggle('tight', it.tight); }
+      if (k < 0) moveTo(p, x, y); else moveTo(p, spots[k][0], spots[k][1] + half);
+    }
+  }
+
+  // ── Every frame ────────────────────────────────────────────────────────
+
+  let clock = 0;
+  function draw(now, dt) {
+    if (now - h.readAt > 900 || h.forW !== m.size.x || h.forH !== m.size.y) {
+      h.readAt = now;
+      const r = readRect();
+      if (!same(r, h.rect) || h.forW !== m.size.x || h.forH !== m.size.y) {
+        Object.assign(h, { rect: r, forW: m.size.x, forH: m.size.y });
+        offset();
+        framings();
+        // The bars moved: the streets settle in what is left, unless the player is looking elsewhere.
+        if (!h.moved && !h.trip && !h.look) aim(h.wanted, m.open ? 450 : 0);
+      }
+    }
+    if (h.trip) {
+      const t = Math.min(1, (now - h.trip.start) / h.trip.ms);
+      const k = h.trip.ease(t);
+      h.camera.position.lerpVectors(h.trip.from.pos, h.trip.to.pos, k);
+      controls.target.lerpVectors(h.trip.from.target, h.trip.to.target, k);
+      h.camera.lookAt(controls.target);
+      if (t >= 1) { const { done } = h.trip; h.trip = null; done?.(); }
+      stir(CALM);
+    } else controls.update(dt);
+    const level = wide() > (h.dist.streets + h.dist.city) / 2 ? 'city' : 'streets';
+    if (level !== h.level) { h.level = level; report(); }
+    // Left alone, the street quiets down, then stands still: nothing more to draw.
+    const calm = THREE.MathUtils.clamp((h.awake - now) / EASE, 0, 1);
+    clock += dt * 1000 * calm;
+    if (h.scene.streets.update(now, api.still())) stir(EASE);
+    h.scene.update(clock, dt * calm);
+    layout();
+    m.renderer.render(h.scene.scene, h.camera);
+    for (const p of m.pulses) { m.scene.remove(p.ring); p.ring.material.dispose(); }
+    m.pulses.length = 0;
+  }
+
+  /** Milliseconds until the next picture. */
+  function rest(now) {
+    if (h.trip || now < m.awake) return 0;
+    if (now >= h.awake) return 1e9;
+    return m.veil ? 125 : m.small ? 33 : 16;
+  }
+
+  // The bars and the size of the page may change while nothing is drawn.
+  setInterval(() => { if (h.on && performance.now() > h.awake && !document.hidden && !same(readRect(), h.rect)) stir(EASE); }, 1200);
+  dom.addEventListener('pointermove', (e) => { if (h.on && e.pointerType !== 'mouse') stir(); });
+
+  // ── News from the street ───────────────────────────────────────────────
+
+  const free = () => !document.hidden && !document.querySelector(COVER);
+  const until = async (ok, ms) => { const end = performance.now() + ms; while (!ok() && performance.now() < end) await new Promise((r) => setTimeout(r, 120)); return ok(); };
+
+  /** A corner changed hands: a look at it, the flags, a burst. how: 'lost' | 'won' */
+  async function corner(id, how) {
+    if (!h.on || !h.scene) return;
+    // The page sends the new colours right after the news.
+    await new Promise((r) => setTimeout(r, 60));
+    if (!(await until(free, how === 'won' ? 25000 : 4000)) || !h.on) return;
+    const c = h.scene.corners.find((x) => x.id === id);
+    if (!c) return;
+    const f = h.frames.streets;
+    const target = f.target.clone().lerp(new THREE.Vector3(c.b.c.x, 0, c.b.c.z + 6), 0.75);
+    h.look = id;
+    await go({ target, pos: target.clone().add(f.pos.clone().sub(f.target).multiplyScalar(0.72)) }, 520);
+    if (!h.on) return;
+    const now = performance.now();
+    h.scene.streets.flip(id, now);
+    stir(CALM);
+    const p = h.pins.find((x) => x.corner && x.of.id === id);
+    p?.el.classList.add(how === 'lost' ? 'fell' : 'rose');
+    setTimeout(() => {
+      p?.el.classList.remove('fell', 'rose');
+      if (!h.on) return;
+      const s = api.toScreen(c.pos.clone().add(new THREE.Vector3(0, 10, -16)), 0, h.camera, m.size.x, m.size.y);
+      const box = m.container.getBoundingClientRect();
+      if (how === 'won') import('/js/juice.js').then((j) => j.burst({ size: 'small', from: { x: box.left + s.x, y: box.top + s.y } })).catch(() => {});
+    }, 700);
+    setTimeout(() => { if (h.on && h.look === id && !h.moved) aim('streets', 700); else if (h.look === id) h.look = null; }, how === 'lost' ? 3600 : 2300);
+  }
+
+  /** The name has travelled: the mist lifts, or the camera rises over the region or the country. */
+  async function open(level) {
+    if (!h.data) return;
+    if (level === 1) {
+      if (!h.on) return;
+      h.scene.streets.clearMist(performance.now());
+      await aim('city', 1500);
+      stir();
+      return;
+    }
+    if (h.on) await leave(level === 2 ? 'region' : 'country');
+    else if (level === 2) api.region(h.data.id);
+    else api.country();
+  }
+
+  h.face = { home: true, shown: true, camera: h.camera, controls, pins: [], city: null };
+  return {
+    h, setData, build, begin, enter, leave, zoom, draw, rest, corner, open, report, wideLevel, stir,
+    setMode: (mode) => { h.scene?.setMode(mode); for (const p of h.pins) p.name.w = 0; stir(); },
+    get on() { return h.on; },
+    get ready() { return !!h.data; },
+  };
+}

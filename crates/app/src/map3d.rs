@@ -1,7 +1,7 @@
 use leptos::prelude::*;
 use serde::Serialize;
 
-use engine::{Holder, Player, Power};
+use engine::{Player, Power};
 
 use crate::WorldView;
 use crate::i18n::{Key, Lang, t};
@@ -177,63 +177,16 @@ struct Dive<'a> {
     rivals: Vec<Crew<'a>>,
     heat: u8,
     hour: u64,
-    mine: u32,
     income: i64,
     places: Vec<Place>,
-    corners: Vec<CornerPin>,
-    /// The named districts, drawn as provinces in the player's own city.
-    districts: Vec<DistrictPin>,
 }
 
-#[derive(Serialize)]
-struct DistrictPin {
-    id: &'static str,
-    name: String,
-}
-
-/// A named corner as the city dive draws it.
-#[derive(Serialize)]
-pub struct CornerPin {
-    id: &'static str,
-    district: &'static str,
-    label: String,
-    holder: &'static str,
-    contested: bool,
-    take: i64,
-}
-
-/// The player's named corners and who holds each, for their own city's dive.
-pub fn corner_pins(p: &Player, lang: Lang) -> Vec<CornerPin> {
-    engine::corners()
-        .iter()
-        .map(|c| CornerPin {
-            id: &c.id,
-            district: &c.district,
-            label: lang.pick(&c.name).to_string(),
-            holder: match p.holder(&c.id) {
-                Holder::You => "you",
-                Holder::Owner => "owner",
-                Holder::Rival => "rival",
-                Holder::Open => "open",
-            },
-            contested: p.contested.as_deref() == Some(c.id.as_str()),
-            take: p.take_of(&c.id),
-        })
-        .collect()
-}
-
-pub fn corners_json(p: &Player, lang: Lang) -> String {
-    serde_json::to_string(&corner_pins(p, lang)).unwrap_or_default()
-}
-
-/// What the city dive needs: who holds the blocks, your corners, the heat, the hour, the places.
+/// What the city dive needs: who holds the blocks, the heat, the hour, the places.
 pub fn dive_json(
     w: &WorldView,
     city: &str,
     lang: Lang,
-    mine: u32,
     heat: u8,
-    corners: Vec<CornerPin>,
     places: Vec<Place>,
 ) -> Option<String> {
     let c = w.city(city)?;
@@ -255,21 +208,8 @@ pub fn dive_json(
             .collect(),
         heat: heat.max(c.heat),
         hour: (w.tick * 7) % 24,
-        mine,
         income: c.income,
         places,
-        districts: if corners.is_empty() {
-            Vec::new()
-        } else {
-            engine::districts()
-                .iter()
-                .map(|d| DistrictPin {
-                    id: &d.id,
-                    name: lang.pick(&d.name).to_string(),
-                })
-                .collect()
-        },
-        corners,
     })
     .ok()
 }
@@ -684,8 +624,6 @@ mod js {
         pub fn leave_city();
         #[wasm_bindgen(js_name = setEnterLabel)]
         pub fn set_enter_label(text: &str);
-        #[wasm_bindgen(js_name = setCorners)]
-        pub fn set_corners(json: &str);
         #[wasm_bindgen(js_name = setPlaces)]
         pub fn set_places(json: &str);
         #[wasm_bindgen(js_name = setTruck)]
@@ -699,6 +637,19 @@ mod js {
         pub fn leave_world();
         #[wasm_bindgen(js_name = selectCountry)]
         pub fn select_country(id: &str);
+        // The home view, see homemap.rs.
+        #[wasm_bindgen(js_name = hold)]
+        pub fn hold_map(on: bool);
+        #[wasm_bindgen(js_name = setHome)]
+        pub fn set_home(json: &str, level: u8);
+        #[wasm_bindgen(js_name = myStreets)]
+        pub fn my_streets(level: &str);
+        #[wasm_bindgen(js_name = zoomMap)]
+        pub fn zoom_map(by: i32);
+        #[wasm_bindgen(js_name = cornerNews)]
+        pub fn corner_news(id: &str, how: &str);
+        #[wasm_bindgen(js_name = openUp)]
+        pub fn open_up(level: u8);
     }
 }
 
@@ -738,11 +689,52 @@ pub mod fx {
         let _ = json;
     }
 
-    pub fn set_corners(json: &str) {
+    /// The curtain waits until the page knows which life is in play.
+    pub fn hold_map(on: bool) {
         #[cfg(feature = "hydrate")]
-        super::js::set_corners(json);
+        super::js::hold_map(on);
         #[cfg(not(feature = "hydrate"))]
-        let _ = json;
+        let _ = on;
+    }
+
+    /// The player's streets; `level` is where the map opens the first time.
+    pub fn set_home(json: &str, level: u8) {
+        #[cfg(feature = "hydrate")]
+        super::js::set_home(json, level);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = (json, level);
+    }
+
+    /// Back to the player's own "streets" (or "city"), from anywhere.
+    pub fn my_streets(level: &str) {
+        #[cfg(feature = "hydrate")]
+        super::js::my_streets(level);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = level;
+    }
+
+    /// One step closer (1) or further away (-1).
+    pub fn zoom_map(by: i32) {
+        #[cfg(feature = "hydrate")]
+        super::js::zoom_map(by);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = by;
+    }
+
+    /// A corner of the player's changed hands: "lost" or "won".
+    pub fn corner_news(id: &str, how: &str) {
+        #[cfg(feature = "hydrate")]
+        super::js::corner_news(id, how);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = (id, how);
+    }
+
+    /// The map opens up: 1 the city, 2 the region, 3 the country.
+    pub fn open_up(level: u8) {
+        #[cfg(feature = "hydrate")]
+        super::js::open_up(level);
+        #[cfg(not(feature = "hydrate"))]
+        let _ = level;
     }
 
     /// The player's load on the road; nothing takes it off the map.

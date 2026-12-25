@@ -15,6 +15,7 @@ use crate::crew;
 use crate::cutin::{Callout, Intro, LangPick, SituationStage};
 use crate::empire::{self, CityList, EmpireBar};
 use crate::gang::Naming;
+use crate::homemap::{self, Home, MapKeys, MyStreets};
 use crate::hood::CornerSheet;
 use crate::i18n::{self, Key, Lang, t};
 use crate::inspect::PlaceInspector;
@@ -271,6 +272,9 @@ pub fn GameScreen() -> impl IntoView {
     let mounted = RwSignal::new(false);
     let dive = RwSignal::new(None::<String>);
     let place = RwSignal::new(None::<String>);
+    let home = Home::new();
+    // Inside a city, other than on the player's own streets.
+    let away_in = Memo::new(move |_| dive.with(Option::is_some) && !home.on.get());
     let desk = Desk(RwSignal::new(None));
     provide_context(desk);
     let sheet = RwSignal::new(None::<String>);
@@ -285,6 +289,7 @@ pub fn GameScreen() -> impl IntoView {
     let unread_news = RwSignal::new(false);
     let menu = RwSignal::new(false);
     let calendar = RwSignal::new(false);
+    let naming = RwSignal::new(false);
     let toasts = StoredValue::new(0u64);
     let voice = StoredValue::new("pops");
     let last_seq = StoredValue::new(None::<u64>);
@@ -346,11 +351,20 @@ pub fn GameScreen() -> impl IntoView {
         let turn = turned.get_value();
         turned.set_value(false);
         let hushed = |tone: Tone| turn && v.situation.is_some() && tone != Tone::Bad;
+        let l = lang.get_untracked();
+        let street = me.with_untracked(|m| {
+            let was = &m.as_ref()?.player;
+            Some(homemap::changes(was, &v.player, l, |s| {
+                world_now.with_value(|w| fill(s, l, w.as_ref(), &city))
+            }))
+        });
+        let street = street.unwrap_or_default();
         if let Some(last) = v.player.ledger.last().filter(|_| changed) {
             let lang = lang.get_untracked();
             let text =
                 world_now.with_value(|w| fill(lang.pick(&last.text), lang, w.as_ref(), &city));
-            if !hushed(last.tone) {
+            // A loss is told while the map shows it.
+            if !hushed(last.tone) && !street.iter().any(|n| n.line() == Some(&*text)) {
                 show(text, last.tone, voice.get_value());
             }
             fx::pulse(&city, last.tone);
@@ -395,6 +409,7 @@ pub fn GameScreen() -> impl IntoView {
             }
         });
         me.set(Some(v));
+        home.tell(street);
     };
 
     Effect::new(move |_| {
@@ -454,7 +469,6 @@ pub fn GameScreen() -> impl IntoView {
         }
     });
 
-    let flown = StoredValue::new(false);
     Effect::new(move |_| {
         if !mounted.get() {
             return;
@@ -473,10 +487,6 @@ pub fn GameScreen() -> impl IntoView {
         }) {
             Some((city, crew, face, color)) => {
                 fx::set_player(&city, crew, label, &face, &color);
-                if !flown.get_value() {
-                    flown.set_value(true);
-                    fx::fly_to_city(&city);
-                }
             }
             None => {
                 if let Some(c) = join_city.get() {
@@ -489,24 +499,18 @@ pub fn GameScreen() -> impl IntoView {
     let on_pick = Callback::new(move |(kind, id): (String, String)| match kind.as_str() {
         "city" if me.with_untracked(Option::is_none) => join_city.set(Some(id)),
         "city" | "state" => inspect.set(Some((kind, id))),
+        "enter" if my_city().as_ref() == Some(&id) => {
+            dossier.set(false);
+            hover.set(None);
+            fx::my_streets("city");
+        }
         "enter" => {
             dossier.set(false);
             let l = lang.get_untracked();
-            let (mine, heat, corners) = me.with_untracked(|m| {
-                m.as_ref()
-                    .filter(|m| m.player.city == id)
-                    .map_or((0, 0, Vec::new()), |m| {
-                        (
-                            m.player.corners,
-                            m.player.heat,
-                            map3d::corner_pins(&m.player, l),
-                        )
-                    })
-            });
             let json = world_now.with_value(|w| {
                 w.as_ref().and_then(|w| {
                     let places = me.with_untracked(|m| street::places(w, m.as_ref(), &id, l));
-                    map3d::dive_json(w, &id, l, mine, heat, corners, places)
+                    map3d::dive_json(w, &id, l, 0, places)
                 })
             });
             if let Some(json) = json {
@@ -514,6 +518,12 @@ pub fn GameScreen() -> impl IntoView {
                 fx::enter_city(&json);
             }
         }
+        "home" => {
+            home.on.set(!id.is_empty());
+            place.set(None);
+            dive.set((!id.is_empty()).then_some(id));
+        }
+        "view" => home.view.set(id),
         "dive" => {
             place.set(None);
             dive.set((!id.is_empty()).then_some(id));
@@ -552,23 +562,11 @@ pub fn GameScreen() -> impl IntoView {
         since.zip(closed).is_some_and(|(since, t)| t > since)
     });
 
-    // Inside the player's own city, the corner pads follow every change of hands.
+    // In another city, the gang's places follow the game too.
     Effect::new(move |_| {
-        let Some(city) = dive.get() else { return };
-        let l = lang.get();
-        let json = me.with(|m| {
-            m.as_ref()
-                .filter(|m| m.player.city == city)
-                .map(|m| map3d::corners_json(&m.player, l))
-        });
-        if let Some(json) = json {
-            fx::set_corners(&json);
-        }
-    });
-
-    // In any city, the gang's places follow too.
-    Effect::new(move |_| {
-        let Some(city) = dive.get() else { return };
+        let Some(city) = dive.get().filter(|_| !home.on.get()) else {
+            return;
+        };
         let l = lang.get();
         let json = world
             .with(|w| me.with(|m| Some(street::places_json(w.as_ref()?, m.as_ref(), &city, l))));
@@ -621,7 +619,7 @@ pub fn GameScreen() -> impl IntoView {
             "tension"
         } else if in_world.get() {
             "world"
-        } else if dive.with(Option::is_some) {
+        } else if away_in.get() {
             "street"
         } else {
             "table"
@@ -630,7 +628,7 @@ pub fn GameScreen() -> impl IntoView {
     // Under the music, the place: the street in a city, the store, the precinct, the laundromat.
     Effect::new(move |_| {
         let here = place.get();
-        sound::fx::set_place(match (dive.with(Option::is_some), here.as_deref()) {
+        sound::fx::set_place(match (away_in.get(), here.as_deref()) {
             (_, Some("store")) => "store",
             (_, Some("precinct")) => "precinct",
             (_, Some("suds")) => "suds",
@@ -690,7 +688,7 @@ pub fn GameScreen() -> impl IntoView {
             desk.0.set(None);
         } else if place.get_untracked().is_some() {
             place.set(None);
-        } else if dive.get_untracked().is_some() {
+        } else if away_in.get_untracked() {
             fx::leave_city();
         }
     });
@@ -986,13 +984,32 @@ pub fn GameScreen() -> impl IntoView {
             inspect.set(Some(("city".into(), id)));
         }
         engine::Go::Street => {
-            if let Some(city) = my_city().filter(|_| dive.with_untracked(Option::is_none)) {
-                on_pick.run(("enter".into(), city));
-            }
+            fx::my_streets("streets");
         }
         engine::Go::Corner(id) => sheet.set(Some(id)),
         engine::Go::Crew => dossier.set(true),
     });
+
+    let calm = Signal::derive(move || {
+        !(run_waits.get()
+            || speaking.get()
+            || menu.get()
+            || calendar.get()
+            || naming.get()
+            || sheet.with(Option::is_some)
+            || place.with(Option::is_some)
+            || passing.with(Option::is_some))
+    });
+    let telling = Memo::new(move |_| home.telling(calm.get()));
+    home.run(
+        me,
+        world,
+        lang,
+        mounted,
+        ready,
+        calm,
+        Callback::new(move |(text, tone, who)| show(text, tone, who)),
+    );
 
     // Everything that moves the life on: a turn, a skip, a promotion, an heir, retirement.
     let on_move = Callback::new(move |what: Move| {
@@ -1114,7 +1131,6 @@ pub fn GameScreen() -> impl IntoView {
     });
 
     // The gang's name: the opening asks for it with a card, an older life from its file.
-    let naming = RwSignal::new(false);
     let on_gang = Callback::new(move |(name, color): (String, String)| {
         let Some(id) = pid.get_untracked() else {
             return;
@@ -1207,7 +1223,7 @@ pub fn GameScreen() -> impl IntoView {
     });
 
     view! {
-        <div class="game" class:diving=move || dive.with(Option::is_some) class:in-world=move || in_world.get()>
+        <div class="game" class:diving=move || away_in.get() class:in-world=move || in_world.get()>
             <p class="sr-only" aria-live="polite">{move || toast.get().map(|(_, text, ..)| text)}</p>
             <Transition>
             <Map3D world=shown animate lang on_pick hover mounted/>
@@ -1233,8 +1249,14 @@ pub fn GameScreen() -> impl IntoView {
                         <Show when=move || empire_line.with(Option::is_none)>
                             <AlmostBar me lang fill=fill_here sheet dossier/>
                         </Show>
+                        <Show when=move || !away_in.get()>
+                            <MyStreets home lang/>
+                        </Show>
                         <div class="deck-row">
                             <MapModes mode me dive world on_pick lang before has_before/>
+                            <Show when=move || !away_in.get()>
+                                <MapKeys home lang/>
+                            </Show>
                             <TimeBar me lang busy on_move show_end/>
                         </div>
                         <ActionBar me lang on_act/>
@@ -1246,7 +1268,7 @@ pub fn GameScreen() -> impl IntoView {
                         <button type="button" class="read-on" on:click=move |_| toast.set(None)
                             aria-label=move || lang.get().of("Go on", "Continuer")></button>
                     })}
-                    {move || situation.get().filter(|_| !celebrating.get() && !speaking.get() && !printed.get()).map(|s| {
+                    {move || situation.get().filter(|_| !celebrating.get() && !speaking.get() && !printed.get() && !telling.get()).map(|s| {
                         if s.id == engine::GANG_CARD {
                             let (title, body) = (s.title, s.body);
                             return view! {
@@ -1296,7 +1318,9 @@ pub fn GameScreen() -> impl IntoView {
             <CalendarSheet me lang fill=fill_here open=calendar on_go/>
             <Celebration queue=celebrations lang fill=fill_here/>
             <HoverCard hover world me lang/>
-            <DiveBar dive place world me lang/>
+            <Show when=move || away_in.get()>
+                <DiveBar dive place world me lang/>
+            </Show>
             <PlaceScene place city=dive world me lang on_act on_spend on_case/>
             <SpotScene place city=dive world me lang inspect team on_take on_order/>
             <Runs me world lang mounted busy wait=run_waits on_run/>

@@ -56,7 +56,7 @@ pub fn guard(corner: &str) -> &'static str {
 }
 
 /// A corner's name standing alone: "the Rialto marquee" starts with a capital there.
-fn title(l: Lang, c: &Corner) -> String {
+pub fn title(l: Lang, c: &Corner) -> String {
     let name = l.pick(&c.name);
     let mut rest = name.chars();
     rest.next()

@@ -69,9 +69,7 @@ const TYPE = `
 @media (max-width: 760px), (max-height: 500px) {
   .map-label, .map-label.big { font-size: 12px; }
   .map-label.mine { font-size: 13px; }
-  .place-pin span, .corner-pin span { font-size: 12px; }
-  .mode-money .corner-pin span[data-take]:not([data-take=""])::after { font-size: 12px; }
-  .mode-money .corner-pin.holder-you span[data-take]:not([data-take=""]) { font-size: 12px; }
+  .place-pin span { font-size: 12px; }
   .world-name { font-size: 12px; letter-spacing: 0.08em; }
   .world-name.rank-1, .world-name.rank-2 { font-size: 13px; letter-spacing: 0.12em; }
   .world-tag span, .world-hover { font-size: 12px; }
