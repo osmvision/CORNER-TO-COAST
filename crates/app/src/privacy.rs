@@ -3,8 +3,8 @@ use leptos_meta::Title;
 
 /// Where players write to see, fix or delete their data.
 pub const CONTACT: &str = "cornertocoast.game@gmail.com";
-const UPDATED_EN: &str = "19 December 2026";
-const UPDATED_FR: &str = "19 décembre 2026";
+const UPDATED_EN: &str = "25 December 2026";
+const UPDATED_FR: &str = "25 décembre 2026";
 
 /// The privacy policy, in English then French, readable without JavaScript.
 #[component]
@@ -23,6 +23,7 @@ pub fn PrivacyPage() -> impl IntoView {
                 <h2>"What we keep"</h2>
                 <ul>
                     <li><strong>"Your account."</strong>" Your email address and an account id. If you sign in with Google or Discord, they also share your public name and profile picture with our sign-in service. We do not use those for anything."</li>
+                    <li><strong>"Or a guest pass."</strong>" If you play as a guest we keep no email and no name but your character's: only a random id, stored in your browser."</li>
                     <li><strong>"Your game."</strong>" Your character's name, nickname, city and progress (cash, crew, turf, history)."</li>
                     <li><strong>"Technical data."</strong>" Your IP address appears briefly in server logs and is held in memory to slow down abuse."</li>
                 </ul>
@@ -39,7 +40,7 @@ pub fn PrivacyPage() -> impl IntoView {
 
                 <h2>"Cookies and browser storage"</h2>
                 <ul>
-                    <li><code>"ctc_session"</code>": keeps you signed in for 30 days."</li>
+                    <li><code>"ctc_session"</code>": keeps you signed in for 30 days, or keeps your guest life for a year after your last visit."</li>
                     <li><code>"ctc_pkce"</code>": protects a Google or Discord sign-in, deleted after 10 minutes at most."</li>
                     <li>"Your browser also remembers your language, the last news you read and, before you sign in, which character is yours."</li>
                 </ul>
@@ -61,6 +62,7 @@ pub fn PrivacyPage() -> impl IntoView {
                     <h2>"Ce que nous gardons"</h2>
                     <ul>
                         <li><strong>"Votre compte."</strong>" Votre adresse e-mail et un identifiant de compte. Si vous vous connectez avec Google ou Discord, ils transmettent aussi votre nom public et votre photo de profil à notre service de connexion. Nous ne les utilisons pas."</li>
+                        <li><strong>"Ou un accès invité."</strong>" Si vous jouez en invité, nous ne gardons ni e-mail ni nom, à part celui de votre personnage : seulement un identifiant au hasard, rangé dans votre navigateur."</li>
                         <li><strong>"Votre partie."</strong>" Le nom, le surnom, la ville et la progression de votre personnage (argent, équipe, territoire, historique)."</li>
                         <li><strong>"Données techniques."</strong>" Votre adresse IP apparaît brièvement dans les journaux du serveur et reste en mémoire pour freiner les abus."</li>
                     </ul>
@@ -77,7 +79,7 @@ pub fn PrivacyPage() -> impl IntoView {
 
                     <h2>"Cookies et stockage du navigateur"</h2>
                     <ul>
-                        <li><code>"ctc_session"</code>" : vous garde connecté pendant 30 jours."</li>
+                        <li><code>"ctc_session"</code>" : vous garde connecté pendant 30 jours, ou garde votre vie d'invité un an après votre dernière visite."</li>
                         <li><code>"ctc_pkce"</code>" : protège une connexion Google ou Discord, supprimé au bout de 10 minutes au plus."</li>
                         <li>"Votre navigateur retient aussi votre langue, la dernière nouvelle lue et, avant connexion, quel personnage est le vôtre."</li>
                     </ul>

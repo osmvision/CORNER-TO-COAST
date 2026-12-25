@@ -8,11 +8,18 @@ pub struct Account {
     /// Email codes need custom SMTP in Supabase, so they stay hidden until AUTH_EMAIL is set.
     pub email_codes: bool,
     pub email: Option<String>,
+    /// Playing on a pass kept by this browser, without an account.
+    pub guest: bool,
 }
 
 impl Account {
     pub fn needs_sign_in(&self) -> bool {
-        self.enabled && self.email.is_none()
+        self.enabled && !self.known()
+    }
+
+    /// The server knows who plays: a signed-in player or a guest.
+    pub fn known(&self) -> bool {
+        self.guest || self.email.is_some()
     }
 }
 
@@ -21,11 +28,28 @@ pub async fn auth_status() -> Result<Account, ServerFnError> {
     let Some(cfg) = ssr::config() else {
         return Ok(Account::default());
     };
+    let user = ssr::session(&cfg).await;
+    let guest = user.as_ref().is_some_and(ssr::User::is_guest);
+    if let Some(u) = user.as_ref().filter(|u| u.is_guest()) {
+        // Nothing else leads back to a guest's life, so each visit makes the pass last longer.
+        ssr::set_cookie(cfg.session_cookie(u));
+    }
     Ok(Account {
         enabled: true,
         email_codes: cfg.email_codes(),
-        email: ssr::session(&cfg).await.map(|u| u.email),
+        email: user.filter(|u| !u.is_guest()).map(|u| u.email),
+        guest,
     })
+}
+
+/// Hands out a guest pass: a random id signed by the server, with nothing to fill in.
+#[server]
+pub async fn play_as_guest() -> Result<(), ServerFnError> {
+    let cfg = ssr::config().ok_or_else(|| ServerFnError::new("accounts are off"))?;
+    if ssr::session(&cfg).await.is_none() {
+        ssr::set_cookie(cfg.session_cookie(&ssr::User::guest()));
+    }
+    Ok(())
 }
 
 #[server]
@@ -44,6 +68,11 @@ pub async fn verify_code(email: String, code: String) -> Result<(), ServerFnErro
         .verify_code(&email, &code)
         .await
         .map_err(ServerFnError::new)?;
+    if let Some(guest) = ssr::session(&cfg).await {
+        ssr::bring_lives(&*crate::saves()?, &guest, &user)
+            .await
+            .map_err(ServerFnError::new)?;
+    }
     ssr::set_cookie(cfg.session_cookie(&user));
     Ok(())
 }
@@ -71,7 +100,8 @@ pub fn SignIn(auth: RwSignal<Account>, lang: RwSignal<Lang>) -> impl IntoView {
     let sent = RwSignal::new(false);
     let busy = RwSignal::new(false);
     let error = RwSignal::new(None::<Key>);
-    let failed_oauth = use_query_failed();
+    let trouble = sign_in_trouble();
+    let guest_failed = RwSignal::new(false);
 
     let submit = move |ev: leptos::ev::SubmitEvent| {
         ev.prevent_default();
@@ -85,6 +115,7 @@ pub fn SignIn(auth: RwSignal<Account>, lang: RwSignal<Lang>) -> impl IntoView {
             if sent.get_untracked() {
                 match verify_code(e, c).await {
                     Ok(()) => reload(),
+                    Err(e) if e.to_string().contains(FULL) => error.set(Some(Key::AccountFull)),
                     Err(_) => error.set(Some(Key::CodeWrong)),
                 }
             } else {
@@ -97,12 +128,30 @@ pub fn SignIn(auth: RwSignal<Account>, lang: RwSignal<Lang>) -> impl IntoView {
         });
     };
 
+    let as_guest = move |_| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        error.set(None);
+        spawn_local(async move {
+            match play_as_guest().await {
+                Ok(()) => auth.update(|a| a.guest = true),
+                Err(_) => {
+                    guest_failed.set(true);
+                    busy.set(false);
+                }
+            }
+        });
+    };
+
     view! {
         <section class="panel join signin">
             <img class="join-face" src="/cast/you.webp" alt=""/>
             <h1>{tx(Key::SignInTitle)}</h1>
             <p>{tx(Key::SignInBody)}</p>
-            {move || failed_oauth.then(|| view! { <p class="signin-error">{tx(Key::SignInFailed)}</p> })}
+            {move || guest_failed.get().then(|| view! { <p class="signin-error" role="alert">{tx(Key::GuestFailed)}</p> })}
+            {trouble.map(|k| view! { <p class="signin-error" role="alert">{tx(k)}</p> })}
             <div class="signin-providers">
                 <a class="provider" href="/auth/google" rel="external">{tx(Key::WithGoogle)}</a>
                 <a class="provider" href="/auth/discord" rel="external">{tx(Key::WithDiscord)}</a>
@@ -130,24 +179,52 @@ pub fn SignIn(auth: RwSignal<Account>, lang: RwSignal<Lang>) -> impl IntoView {
                 </button>
             </form>
             </Show>
+            <p class="signin-or"><span>{tx(Key::Or)}</span></p>
+            <button type="button" class="primary guest" disabled=busy on:click=as_guest>{tx(Key::PlayAsGuest)}</button>
+            <p class="hint">{tx(Key::GuestHint)}</p>
             <p class="signin-privacy"><a href="/privacy" rel="external">{tx(Key::Privacy)}</a></p>
         </section>
     }
 }
 
-fn use_query_failed() -> bool {
+/// The error when a guest's lives do not fit in the account they sign in to.
+pub const FULL: &str = "AccountFull";
+
+/// What went wrong with the sign-in this page came back from, if anything did.
+pub fn sign_in_trouble() -> Option<Key> {
     #[cfg(feature = "hydrate")]
-    return web_sys::window()
-        .and_then(|w| w.location().search().ok())
-        .is_some_and(|q| q.contains("signin=failed"));
-    #[cfg(not(feature = "hydrate"))]
-    false
+    {
+        let q = web_sys::window()?.location().search().ok()?;
+        if q.contains("signin=failed") {
+            return Some(Key::SignInFailed);
+        }
+        if q.contains("signin=full") {
+            return Some(Key::AccountFull);
+        }
+    }
+    None
 }
 
 #[component]
 pub fn SignOut(auth: RwSignal<Account>, lang: RwSignal<Lang>) -> impl IntoView {
     move || {
-        auth.get().email.map(|email| {
+        let a = auth.get();
+        if a.guest {
+            // No way out here: a guest who drops the pass drops the life with it.
+            return Some(
+                view! {
+                    <div class="account guest">
+                        <p>{move || t(lang.get(), Key::GuestNote)}</p>
+                        <div class="signin-providers">
+                            <a class="provider" href="/auth/google" rel="external">{move || t(lang.get(), Key::WithGoogle)}</a>
+                            <a class="provider" href="/auth/discord" rel="external">{move || t(lang.get(), Key::WithDiscord)}</a>
+                        </div>
+                    </div>
+                }
+                .into_any(),
+            );
+        }
+        a.email.map(|email| {
             view! {
                 <p class="account">
                     <span>{email}</span>
@@ -157,6 +234,7 @@ pub fn SignOut(auth: RwSignal<Account>, lang: RwSignal<Lang>) -> impl IntoView {
                     })>{move || t(lang.get(), Key::SignOut)}</button>
                 </p>
             }
+            .into_any()
         })
     }
 }
@@ -177,6 +255,9 @@ pub mod ssr {
     pub const PKCE: &str = "ctc_pkce";
     pub const ACCOUNT_PREFIX: &str = "u-";
     const SESSION_SECS: u64 = 30 * 24 * 3600;
+    /// Browsers keep a cookie 400 days at most; a guest's is renewed at each visit.
+    const GUEST_SECS: u64 = 365 * 24 * 3600;
+    const GUEST_PREFIX: &str = "guest-";
     pub const PROVIDERS: [&str; 2] = ["google", "discord"];
 
     pub type Auth = Option<Arc<AuthConfig>>;
@@ -197,6 +278,21 @@ pub mod ssr {
     }
 
     impl User {
+        /// A new guest: Supabase ids are UUIDs, so no account can ever share this one.
+        pub fn guest() -> Self {
+            let mut bytes = [0u8; 16];
+            getrandom::fill(&mut bytes).expect("the OS has a random source");
+            let id: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+            User {
+                id: format!("{GUEST_PREFIX}{id}"),
+                email: String::new(),
+            }
+        }
+
+        pub fn is_guest(&self) -> bool {
+            self.id.starts_with(GUEST_PREFIX)
+        }
+
         pub fn player_id(&self) -> String {
             format!("{ACCOUNT_PREFIX}{}", self.id)
         }
@@ -330,16 +426,16 @@ pub mod ssr {
         }
 
         pub fn session_cookie(&self, user: &User) -> String {
-            let body = format!(
-                "{}.{}.{}",
-                user.id,
-                now() + SESSION_SECS,
-                B64.encode(&user.email)
-            );
+            let secs = if user.is_guest() {
+                GUEST_SECS
+            } else {
+                SESSION_SECS
+            };
+            let body = format!("{}.{}.{}", user.id, now() + secs, B64.encode(&user.email));
             let mut mac = self.mac();
             mac.update(body.as_bytes());
             let sig = B64.encode(mac.finalize().into_bytes());
-            self.cookie(SESSION, &format!("{body}.{sig}"), SESSION_SECS)
+            self.cookie(SESSION, &format!("{body}.{sig}"), secs)
         }
 
         pub fn read_session(&self, cookies: &str) -> Option<User> {
@@ -354,6 +450,22 @@ pub mod ssr {
             }
             let email = String::from_utf8(B64.decode(parts.next()?).ok()?).ok()?;
             Some(User { id, email })
+        }
+    }
+
+    /// A guest who signs in brings their lives along. Fails when the account has no room for them.
+    pub async fn bring_lives(
+        saves: &crate::saves::Saves,
+        from: &User,
+        to: &User,
+    ) -> Result<(), String> {
+        if !from.is_guest() || to.is_guest() {
+            return Ok(());
+        }
+        if saves.adopt(&from.player_id(), &to.player_id()).await? {
+            Ok(())
+        } else {
+            Err(super::FULL.into())
         }
     }
 
@@ -467,6 +579,23 @@ pub mod ssr {
             assert!(c.read_session("ctc_session=").is_none());
             assert!(c.session_cookie(&user).contains("HttpOnly"));
             assert!(c.session_cookie(&user).contains("Secure"));
+        }
+
+        #[test]
+        fn a_guest_pass_is_signed_unique_and_long() {
+            let c = cfg();
+            let (a, b) = (User::guest(), User::guest());
+            assert_ne!(a.id, b.id);
+            assert!(engine::valid_id(&a.player_id()));
+            let set = c.session_cookie(&a);
+            assert!(set.contains(&format!("Max-Age={GUEST_SECS}")));
+            let back = c.read_session(&value(&set)).unwrap();
+            assert!(back.is_guest());
+            assert_eq!(back.id, a.id);
+            assert!(
+                c.read_session(&value(&set).replacen("guest-", "guess-", 1))
+                    .is_none()
+            );
         }
 
         #[test]

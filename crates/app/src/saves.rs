@@ -205,6 +205,44 @@ impl Saves {
         Ok(())
     }
 
+    /// Moves every life of `from` into the free slots of `to`, and plays on with the one that was
+    /// in play. Moves none and answers `false` when they do not all fit.
+    pub async fn adopt(&self, from: &str, to: &str) -> Result<bool, String> {
+        let lives = self.list(from).await?;
+        let taken: Vec<u8> = self.list(to).await?.iter().map(|l| l.slot).collect();
+        let mut free: Vec<u8> = (1..=SLOTS).filter(|s| !taken.contains(s)).collect();
+        if lives.len() > free.len() {
+            return Ok(false);
+        }
+        let playing = self.chosen(from).await?;
+        for life in lives {
+            let Some(live) = self.live(from, life.slot).await? else {
+                continue;
+            };
+            let mut held = live.lock().await;
+            let mut world = held.world.clone();
+            if held.erased || !world.claim(from, to) {
+                continue;
+            }
+            // The same slot when it is free, so the menu looks the same after signing in.
+            let at = free.iter().position(|s| *s == life.slot).unwrap_or(0);
+            let slot = free.remove(at);
+            let summary = summary_of(&world, to, slot).ok_or("no player in this life")?;
+            // Saved under the new name first: a failure in between leaves two copies, never none.
+            self.store.save(to.to_owned(), summary, world).await?;
+            self.store.delete(from.to_owned(), life.slot).await?;
+            held.erased = true;
+            if let Ok(mut c) = self.cache.lock() {
+                c.remove(&(from.to_owned(), life.slot));
+                c.remove(&(to.to_owned(), slot));
+            }
+            if life.slot == playing {
+                self.choose(to, slot).await?;
+            }
+        }
+        Ok(true)
+    }
+
     /// The world of the chosen life, loaded once and then kept in memory.
     async fn live(&self, owner: &str, slot: u8) -> Result<Option<Live>, String> {
         let key = (owner.to_owned(), slot);
@@ -349,6 +387,42 @@ mod tests {
         })
         .await
         .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_guest_who_signs_in_keeps_every_life() {
+        let s = saves();
+        let (guest, me) = ("p-guest-test", "p-account-test");
+        begin(&s, me, "Rosa").await;
+        begin(&s, guest, "Deacon").await;
+        s.choose(guest, 2).await.unwrap();
+        begin(&s, guest, "Lulu").await;
+
+        assert!(s.adopt(guest, me).await.unwrap());
+        let mut names: Vec<_> = s
+            .list(me)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|l| l.name)
+            .collect();
+        names.sort();
+        assert_eq!(names, vec!["Deacon", "Lulu", "Rosa"]);
+        assert!(s.list(guest).await.unwrap().is_empty());
+        // The life they were playing is the one they go on with.
+        let name = s
+            .read(me, |w| w.player(me).map(|p| p.name.clone()))
+            .await
+            .unwrap();
+        assert_eq!(name.flatten().as_deref(), Some("Lulu"));
+        assert!(s.write(me, false, |_| Ok(())).await.is_ok());
+
+        // A full account takes nothing, and the guest loses nothing.
+        begin(&s, "p-guest-late", "Kim").await;
+        assert!(!s.adopt("p-guest-late", me).await.unwrap());
+        assert_eq!(s.list("p-guest-late").await.unwrap().len(), 1);
+        // Signing in without a life is always fine.
+        assert!(s.adopt("p-guest-empty", me).await.unwrap());
     }
 
     #[tokio::test]

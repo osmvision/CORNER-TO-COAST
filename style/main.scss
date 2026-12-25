@@ -3067,6 +3067,23 @@ button.primary {
   }
 }
 
+.signin button.guest {
+  width: 100%;
+}
+
+.account.guest {
+  display: block;
+
+  p {
+    margin: 0;
+    line-height: 1.35;
+  }
+
+  .provider {
+    font-size: 0.8125rem;
+  }
+}
+
 .signin-privacy {
   margin: 12px 0 0;
   font: 600 0.8125rem/1.2 var(--label);

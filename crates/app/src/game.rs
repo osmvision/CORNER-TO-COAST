@@ -400,8 +400,14 @@ pub fn GameScreen() -> impl IntoView {
         spawn_local(async move {
             let status = auth_status().await.unwrap_or_default();
             let mut id = stored_player_id();
-            if status.email.is_some() {
+            if status.known() {
                 id = Some(id.unwrap_or_else(new_player_id));
+            }
+            // A guest sent back from Google or Discord never sees the sign-in panel that says why.
+            if status.guest
+                && let Some(why) = crate::auth::sign_in_trouble()
+            {
+                show(t(lang.get_untracked(), why).into(), Tone::Bad, "pops");
             }
             auth.set(status);
             pid.set(id.clone());

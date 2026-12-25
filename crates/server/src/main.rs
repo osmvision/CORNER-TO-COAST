@@ -5,7 +5,10 @@ mod store;
 
 use std::{collections::HashMap, net::SocketAddr, sync::Arc, time::Duration};
 
-use app::auth::ssr::{Auth, AuthConfig, PKCE, PROVIDERS, cookie_value, pkce_pair};
+use app::auth::{
+    FULL,
+    ssr::{Auth, AuthConfig, PKCE, PROVIDERS, bring_lives, cookie_value, pkce_pair},
+};
 use app::saves::{MemoryStore, SaveStore, Saves, SharedSaves};
 use app::shell;
 use axum::{
@@ -106,7 +109,8 @@ async fn main() {
             "/auth/callback",
             get({
                 let auth = auth.clone();
-                move |q, h| auth_callback(auth.clone(), q, h)
+                let saves = saves.clone();
+                move |q, h| auth_callback(auth.clone(), saves.clone(), q, h)
             }),
         )
         .route(
@@ -181,26 +185,35 @@ async fn auth_start(auth: Auth, Path(provider): Path<String>) -> Response {
 
 async fn auth_callback(
     auth: Auth,
+    saves: SharedSaves,
     Query(query): Query<HashMap<String, String>>,
     headers: HeaderMap,
 ) -> Response {
     let Some(cfg) = auth else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let verifier = headers
+    let cookies = headers
         .get(header::COOKIE)
         .and_then(|h| h.to_str().ok())
-        .and_then(|h| cookie_value(h, PKCE));
-    let user = match (query.get("code"), verifier) {
+        .unwrap_or_default();
+    let user = match (query.get("code"), cookie_value(cookies, PKCE)) {
         (Some(code), Some(verifier)) => cfg.exchange(code, verifier).await.ok(),
         _ => None,
     };
-    let mut res = Redirect::to(if user.is_some() {
-        "/"
-    } else {
-        "/?signin=failed"
-    })
-    .into_response();
+    // A guest keeps the pass, and the lives behind it, until they are safe in the account.
+    let (user, to) = match (user, cfg.read_session(cookies)) {
+        (None, _) => (None, "/?signin=failed"),
+        (Some(user), Some(guest)) => match bring_lives(&saves, &guest, &user).await {
+            Ok(()) => (Some(user), "/"),
+            Err(e) if e == FULL => (None, "/?signin=full"),
+            Err(e) => {
+                eprintln!("a guest's lives could not move: {e}");
+                (None, "/?signin=failed")
+            }
+        },
+        (Some(user), None) => (Some(user), "/"),
+    };
+    let mut res = Redirect::to(to).into_response();
     append_cookie(&mut res, cfg.cookie(PKCE, "", 0));
     if let Some(user) = user {
         append_cookie(&mut res, cfg.session_cookie(&user));
