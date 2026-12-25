@@ -320,7 +320,7 @@ export function dressHome({ scene, keep, corners, block }) {
     halos.setColorAt(i, tint.copy(ink).multiplyScalar(power * 0.8));
     curtains.setColorAt(i, tint.copy(ink).multiplyScalar(Math.min(1.4, power * 0.42 * (rise > 1 ? 2 : 1))));
     curtains.setMatrixAt(i, spot.makeScale(1, 9 * rise, 1).setPosition(x, 2, z));
-    fronts.setColorAt(i, tint.copy(ink).multiplyScalar(power * 0.42));
+    fronts.setColorAt(i, tint.copy(ink).multiplyScalar(power * 0.3));
     tubes.setColorAt(i, tint.copy(ink).lerp(WHITE, 0.32).multiplyScalar(Math.min(1.15, 0.25 + power)));
     tubes.setMatrixAt(i, lit ? spot.makeTranslation(x, 1.6, z) : NOWHERE);
     chalk.setColorAt(i, tint.copy(ink).multiplyScalar(hot === c.id ? 1 : c.next ? 0.9 : 0.45));
