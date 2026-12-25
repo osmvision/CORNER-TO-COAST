@@ -19,6 +19,7 @@ mod night;
 mod opening;
 mod play;
 mod player;
+mod powers;
 mod progress;
 mod rng;
 mod runs;
@@ -73,6 +74,7 @@ pub use player::{
     RAID_DOOR, RIVALS_DOOR, Rung, Situation, Stage, Stat, Threat, ThreatKind, Tone, Trait,
     situation, situations, valid_id,
 };
+pub use powers::{Path, StreetPower, Theme, powers_at, street_power, street_powers};
 pub use progress::{
     Event, EventKind, Perk, Recap, SHIFT_CAP, ShiftPreview, Snapshot, Title, level_for, title,
     titles,

@@ -280,6 +280,11 @@ pub(crate) fn team_part(
 }
 
 impl Player {
+    /// The chance in a hundred that a failed job hurts one of those who went.
+    pub fn team_hurt(&self) -> i64 {
+        self.sway("walk", TEAM_HURT)
+    }
+
     /// A sensible team for a place: the three who bring the most, never somebody still weak.
     pub fn team_for(&self, approach: Approach, place: Option<Trade>) -> Vec<&CrewMember> {
         let mut all: Vec<&CrewMember> =
@@ -394,17 +399,18 @@ impl Player {
         place: &Text,
     ) -> Text {
         self.team_went(team);
+        let hurt = self.team_hurt();
         let roll = rng.range(1, 100);
         let there: Vec<usize> = (0..self.crew.len())
             .filter(|i| team.contains(&self.crew[*i].name))
             .collect();
-        if there.is_empty() || roll > TEAM_HURT + TEAM_JAIL {
+        if there.is_empty() || roll > hurt + TEAM_JAIL {
             return Text::default();
         }
         let i = there[rng.range(0, there.len() as i64 - 1) as usize];
         let m = &mut self.crew[i];
         let who = m.name.clone();
-        if roll > TEAM_HURT {
+        if roll > hurt {
             let weeks = rng.range(3, 6);
             m.away = weeks as u8;
             m.did(
@@ -444,7 +450,7 @@ impl Player {
         let sum = (self.crew.iter().filter(|m| m.away > 0))
             .map(|m| self.price(BAIL_COST + BAIL_LEVEL * m.level() as i64))
             .sum();
-        (sum > 0).then_some(sum)
+        (sum > 0).then_some(self.sway("badge", sum))
     }
 
     pub(crate) fn pay_bail(&mut self, cost: i64) -> Text {

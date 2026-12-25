@@ -164,7 +164,8 @@ impl Player {
         let chest = if self.empire_open() { HIDE_CHEST } else { 0 };
         let cities: i64 = self.empire.holds.iter().map(|h| h.income * 2).sum();
         let wash = self.trade(Trade::Wash) * HIDE_WASH;
-        (HIDE_BASE + known + cities + chest + wash) * self.difficulty.hiding() / 100
+        let room = (HIDE_BASE + known + cities + chest + wash) * self.difficulty.hiding() / 100;
+        self.sway("deep", room)
     }
 
     /// What walks off at the end of a week: a quarter of what the operation cannot hide.

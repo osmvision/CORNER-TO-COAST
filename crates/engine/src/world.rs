@@ -314,6 +314,7 @@ impl World {
         }
         p.ensure_hood();
         p.luck_seed = self.seed;
+        p.path.ladder = crate::powers::LADDER;
         // The first week and year count from here, not from the first turn's end.
         p.open_week(self.tick);
         p.start_life(self.tick);
@@ -494,6 +495,7 @@ impl World {
         let tick = self.tick;
         for p in &mut self.players {
             p.ensure_hood();
+            p.new_ladder();
             p.close_goals(tick, true);
             if p.situation
                 .as_deref()

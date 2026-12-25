@@ -108,11 +108,12 @@ impl Player {
                 en: String::new(),
                 fr: String::new(),
             });
+        let said = self.says(&self.name_corner(e.text.clone()));
         let kind = EventKind::Echo {
             year: date_at(o.made).year,
             who: e.by.clone(),
             choice: quote,
-            text: self.says(&e.text),
+            text: said,
             tone: e.tone,
         };
         self.event(tick, kind);
@@ -153,7 +154,7 @@ impl Player {
             .filter_map(|o| echo(&o.flag))
             .filter(|e| self.can_echo(e))
             .take(AFTERWORD)
-            .map(|e| self.says(&e.text))
+            .map(|e| self.says(&self.name_corner(e.text.clone())))
             .collect();
     }
 

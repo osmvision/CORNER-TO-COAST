@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::hood::{Holder, Spot};
 use crate::identity::{Background, Identity, Temperament, gendered};
 use crate::jobs::Job;
+use crate::powers::{COOL, LOYALTY};
 use crate::progress::{Event, Perk, Snapshot};
 use crate::rng::Rng;
 use crate::week::{WeekMark, WeekReport};
@@ -351,6 +352,9 @@ pub struct Player {
     /// The name and colour of the player's gang, once it has them.
     #[serde(default)]
     pub gang: Option<crate::opening::Gang>,
+    /// The powers picked at each level, and the street name they earned. See powers.rs.
+    #[serde(default)]
+    pub path: crate::powers::Path,
     /// Out of town: only while the weeks of `World::fast_forward` play, never saved.
     #[serde(skip)]
     pub(crate) gone: Option<crate::campaign::Gone>,
@@ -788,6 +792,7 @@ impl Player {
         let (text, tone) = match act {
             Act::Dice => {
                 let take = rng.range(15, 70) + if self.has(Trait::Smart) { 15 } else { 0 };
+                let take = self.sway("dice", take);
                 self.apply(tick, &[PEffect::Heat(2)]);
                 let knife = rng.range(1, 100) <= 15;
                 if knife && self.has(Trait::Muscle) {
@@ -848,6 +853,7 @@ impl Player {
                     * rng.range(10, 20)
                     * (4 + self.perks(Perk::CollectBonus) as i64)
                     / 4;
+                let take = self.sway("bags", take);
                 self.cash += take;
                 self.apply(tick, &[PEffect::Heat(3), PEffect::Standing(-1)]);
                 (
@@ -891,7 +897,11 @@ impl Player {
                 let trait_ = TRAITS[rng.range(0, 6) as usize];
                 self.crew.push(CrewMember {
                     face: self.new_face(&name),
-                    ..CrewMember::new(name.clone(), trait_, 50)
+                    ..CrewMember::new(
+                        name.clone(),
+                        trait_,
+                        50 + self.edge("welcome", LOYALTY) as u8,
+                    )
                 });
                 (
                     tx(
@@ -909,7 +919,7 @@ impl Player {
                     -18
                 } else {
                     -12
-                };
+                } - self.edge("ghost", COOL.into()) as i16;
                 self.apply(tick, &[PEffect::Heat(cool), PEffect::Standing(1)]);
                 self.life.health = (self.life.health + 3).min(100);
                 (
@@ -1004,7 +1014,7 @@ impl Player {
         // They used everything they had.
         self.law_drop(tick, usize::MAX);
         if self.has_safehouse() {
-            let seized = self.cash * self.difficulty.raid_takes().0 / 100;
+            let seized = self.sway("stash", self.cash * self.difficulty.raid_takes().0 / 100);
             self.cash -= seized;
             self.heat = 35;
             self.losses += 1;
@@ -1018,7 +1028,7 @@ impl Player {
             );
             return;
         }
-        let seized = self.cash * self.difficulty.raid_takes().1 / 100;
+        let seized = self.sway("stash", self.cash * self.difficulty.raid_takes().1 / 100);
         self.cash -= seized;
         let lost = self.lose_corner(Some(Holder::Open));
         self.heat = 35;
@@ -1071,8 +1081,13 @@ impl Player {
     }
 
     fn outnumbered(&self) -> bool {
-        self.corners >= 2
-            && self.respect < self.corners as i32 * self.difficulty.respect_per_corner()
+        self.corners >= 2 && self.respect < self.respect_needed()
+    }
+
+    /// The respect that keeps the rivals off the corners held.
+    pub(crate) fn respect_needed(&self) -> i32 {
+        let need = self.corners as i32 * self.difficulty.respect_per_corner();
+        self.sway("guard", need.into()) as i32
     }
 
     fn threats(&mut self, tick: u64, rng: &mut Rng) {

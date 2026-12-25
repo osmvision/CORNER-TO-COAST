@@ -57,7 +57,7 @@ impl Player {
                     .then_some(self.price(SCOUT_COST))
             }
             Spend::Front | Spend::Safehouse => (held && spot.is_some_and(|s| s.upgrade.is_none()))
-                .then_some(self.price(if what == Spend::Front {
+                .then_some(self.helped(if what == Spend::Front {
                     FRONT_COST
                 } else {
                     SAFEHOUSE_COST
@@ -65,14 +65,19 @@ impl Player {
             Spend::Lawyer => self
                 .threat
                 .is_some_and(|t| t.kind == ThreatKind::Raid)
-                .then_some(self.price(LAWYER_COST)),
+                .then_some(self.helped(LAWYER_COST)),
             Spend::Bail => self.bail_cost(),
             Spend::Doctor => {
                 let hurt = self.crew.iter().filter(|m| m.hurt || m.weak > 0).count() as i64;
                 let bills = hurt + self.life_hurt() as i64;
-                (bills > 0).then_some(bills * self.price(DOCTOR_COST))
+                (bills > 0).then_some(bills * self.helped(DOCTOR_COST))
             }
         }
+    }
+
+    /// The price of a doctor, a lawyer or a builder.
+    fn helped(&self, base: i64) -> i64 {
+        self.sway("favours", self.price(base))
     }
 
     /// The player needs a doctor too.

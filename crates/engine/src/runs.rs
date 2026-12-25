@@ -420,6 +420,8 @@ impl Table<'_> {
             * g.mood(self.year())
             * self.rumoured(p, city, &g.id, due)
             / 100
+            * p.sway("road", 100)
+            / 100
     }
 
     /// Every run worth looking at from a city, the most sensible first: up to three things to load,

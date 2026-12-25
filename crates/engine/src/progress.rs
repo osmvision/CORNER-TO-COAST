@@ -210,7 +210,8 @@ impl Player {
         };
         // Past four mouths, everybody new asks for more.
         let more = 40 * (self.crew.len() as i64 - 4).max(0);
-        self.price((60 + more - smooth - 15 * self.perks(Perk::RecruitDiscount) as i64).max(30))
+        let cost = (60 + more - smooth - 15 * self.perks(Perk::RecruitDiscount) as i64).max(30);
+        self.sway("hire", self.price(cost))
     }
 
     pub fn crew_room(&self) -> usize {
@@ -220,7 +221,7 @@ impl Player {
     /// Per corner, per tick.
     /// Percent added to every corner's weekly take.
     pub fn take_bonus(&self) -> i64 {
-        10 * self.perks(Perk::CornerIncome) as i64
+        10 * self.perks(Perk::CornerIncome) as i64 + self.edge("rent", crate::powers::RENT)
     }
 
     /// Pressure from which the police can knock any week.
@@ -257,12 +258,16 @@ impl Player {
                 tick,
                 tx(
                     format!(
-                        "Word on the street: they call you {} now. {} Your crew is fired up: hustle refilled.",
-                        t.name.en, t.reward.en
+                        "Level {}: {}. {} Your energy is full again.",
+                        level + 1,
+                        t.name.en,
+                        t.reward.en
                     ),
                     format!(
-                        "Dans la rue, on t'appelle {} maintenant. {} Ton équipe est gonflée à bloc : énergie au maximum.",
-                        t.name.fr, t.reward.fr
+                        "Niveau {} : {}. {} Ton énergie est au maximum.",
+                        level + 1,
+                        t.name.fr,
+                        t.reward.fr
                     ),
                 ),
                 Tone::Good,
