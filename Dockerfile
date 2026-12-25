@@ -7,9 +7,11 @@ COPY . .
 RUN cargo leptos build --release --precompress
 
 FROM debian:bookworm-slim
+# Render lets group 1000 read the secret files it puts in /etc/secrets.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
- && useradd --system --uid 10001 game
+ && groupadd --gid 1000 secrets \
+ && useradd --system --uid 10001 --groups secrets game
 WORKDIR /app
 COPY --from=build /app/target/release/server ./server
 COPY --from=build /app/target/site ./site

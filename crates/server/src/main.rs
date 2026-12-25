@@ -44,6 +44,8 @@ const BODY_LIMIT: usize = 16 * 1024;
 #[tokio::main]
 async fn main() {
     dotenvy::dotenv().ok();
+    // Where Render puts a `.env` uploaded as a secret file. Settings already there win over it.
+    dotenvy::from_path("/etc/secrets/.env").ok();
     let store: Arc<dyn SaveStore> = match std::env::var("DATABASE_URL")
         .ok()
         .filter(|u| !u.trim().is_empty())
