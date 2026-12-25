@@ -1,7 +1,7 @@
 // Keepsakes: the one object a finished life leaves behind, and what it changes when it is in the
-// pocket of the next one (crates/engine/src/legacy.rs). The first one in this list that fits the
-// life and is not owned yet is the one that is left; every ending has at least one.
-// `endings`, `flags`, `arc`: any of the three is enough. `card` comes before an opening card and
+// pocket of the next one (crates/engine/src/legacy.rs). Every ending has at least one.
+// `arc`, `endings`, `flags`: any of the three is enough, and they count in that order; one that is
+// not owned yet always comes first. `card` comes before an opening card and
 // leads to it; `adds` is one more choice on an opening card. Small effects only: a life without a
 // keepsake must stay as easy as a life with one.
 [

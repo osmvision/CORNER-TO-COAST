@@ -161,12 +161,16 @@ pub(crate) fn is_keepsake_card(id: &str) -> bool {
 }
 
 impl Keepsake {
-    fn fits(&self, p: &Player) -> bool {
-        self.endings
+    /// How strongly this life earned it, best first: the long story it finished, how it ended,
+    /// what else it lived through. `None` when it did not.
+    fn earned(&self, p: &Player) -> Option<u8> {
+        let ended = self
+            .endings
             .iter()
-            .any(|e| p.life.ending.as_ref() == Some(e))
-            || self.flags.iter().any(|f| p.has_flag(f))
-            || self.arc.as_ref().is_some_and(|(a, n)| p.arc(a) >= *n)
+            .any(|e| p.life.ending.as_ref() == Some(e));
+        let arc = self.arc.as_ref().is_some_and(|(a, n)| p.arc(a) >= *n);
+        let lived = self.flags.iter().any(|f| p.has_flag(f));
+        [arc, ended, lived].iter().position(|x| *x).map(|n| n as u8)
     }
 }
 
@@ -192,11 +196,11 @@ impl Player {
 
     /// What a finished life leaves: something its owner does not have yet, if it can.
     fn leaves(&self, wall: &[FrontPage]) -> &'static Keepsake {
-        let mut fits = keepsakes().iter().filter(|k| k.fits(self)).peekable();
-        let first = fits.peek().copied();
-        fits.find(|k| wall.iter().all(|p| p.keepsake != k.id))
-            .or(first)
-            .unwrap_or(&keepsakes()[0])
+        let mine = |k: &Keepsake| wall.iter().any(|p| p.keepsake == k.id);
+        (keepsakes().iter())
+            .filter_map(|k| Some((mine(k), k.earned(self)?, k)))
+            .min_by_key(|(mine, rank, _)| (*mine, *rank))
+            .map_or(&keepsakes()[0], |(_, _, k)| k)
     }
 
     /// Something this life never did. Every page on the wall moves on to another one.
@@ -397,6 +401,10 @@ mod tests {
         assert_ne!(second.road, wall[0].road);
         let both = [wall[0].clone(), second];
         assert_eq!(w.front_page(ID, &both).unwrap().keepsake, "apron");
+        // How it ended counts before the rest of what it lived through.
+        w.players[0].flags.push("keeps_the_candle".into());
+        assert_eq!(w.front_page(ID, &wall).unwrap().keepsake, "pencil");
+        assert_eq!(w.front_page(ID, &both).unwrap().keepsake, "candle");
     }
 
     #[test]
