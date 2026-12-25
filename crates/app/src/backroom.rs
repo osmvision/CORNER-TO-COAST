@@ -304,7 +304,17 @@ fn room_name(p: &Player, lang: Lang) -> &'static str {
 fn next_line(p: &Player, lang: Lang) -> Option<(String, bool)> {
     let next = p.room_next();
     let price = next.first()?.price(p.difficulty);
-    let names: Vec<_> = next.iter().map(|t| lang.pick(&t.name)).collect();
+    let names: Vec<String> = (next.iter().enumerate())
+        .map(|(i, t)| {
+            let name = lang.pick(&t.name);
+            let mut rest = name.chars();
+            match rest.next() {
+                // "A police radio or a steel door".
+                Some(c) if i > 0 => c.to_lowercase().chain(rest).collect(),
+                _ => name.to_string(),
+            }
+        })
+        .collect();
     let names = names.join(lang.of(" or ", " ou "));
     Some((format!("{names}, {}", money(lang, price)), p.cash >= price))
 }

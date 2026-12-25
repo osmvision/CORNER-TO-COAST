@@ -201,7 +201,7 @@ fn RentJar(cash: i64, lang: RwSignal<Lang>) -> impl IntoView {
         <p class="rent-jar" class:full={cash >= RENT}>
             <span>{move || lang.get().of("Rent, due Friday", "Loyer, pour vendredi")}</span>
             <i aria-hidden="true" style=format!("--full: {full}%")></i>
-            <b>{move || lang.get().of("${n} of $80", "{n} $ sur 80 $").replace("{n}", &cash.to_string())}</b>
+            <b>{move || lang.get().of("${n} of $80", "{n} $ sur 80 $").replace("{n}", &cash.clamp(0, RENT).to_string())}</b>
         </p>
     }
 }

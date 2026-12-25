@@ -685,6 +685,54 @@ mod tests {
         assert_eq!(new["rung"], "Block");
     }
 
+    /// Opens saves another version wrote and plays on: `OLD_SAVES=<folder of worlds as json>`.
+    #[test]
+    #[ignore = "needs saves from another version"]
+    fn old_saves_open_and_play_on() {
+        let dir = std::env::var("OLD_SAVES").expect("a folder");
+        let (mut opened, mut over, mut weeks, mut cards) = (0, 0, 0, 0);
+        for file in std::fs::read_dir(dir).unwrap() {
+            let path = file.unwrap().path();
+            if path.extension().is_none_or(|e| e != "json") {
+                continue;
+            }
+            let at = path.display().to_string();
+            let mut w: World = serde_json::from_str(&std::fs::read_to_string(&path).unwrap())
+                .unwrap_or_else(|e| panic!("{at}: {e}"));
+            let id = w.players[0].id.clone();
+            let was = (w.players[0].cash, w.players[0].corners);
+            w.upgrade();
+            let p = &w.players[0];
+            assert_eq!((p.cash, p.corners), was, "{at}");
+            opened += 1;
+            summary_of(&w, &id, 1).unwrap();
+            crate::view_for(&w, &id).unwrap();
+            if w.over(&id).is_some() {
+                over += 1;
+                assert!(w.front_page(&id, &[]).is_some(), "{at}");
+                continue;
+            }
+            for _ in 0..30 {
+                for _ in 0..12 {
+                    let Some(card) = w.players[0].situation.clone() else {
+                        break;
+                    };
+                    let done = (0..5).any(|c| w.choose(&id, &card, c).is_ok());
+                    cards += u32::from(done);
+                    if !done {
+                        break;
+                    }
+                }
+                weeks += u32::from(w.end_week(&id).is_ok());
+                crate::view_for(&w, &id).unwrap();
+            }
+            serde_json::to_string(&w).unwrap();
+        }
+        println!(
+            "{opened} saves opened, {over} finished, {cards} cards and {weeks} weeks played on"
+        );
+    }
+
     #[tokio::test]
     async fn a_finished_life_hangs_on_the_wall_and_stays_there_when_erased() {
         let s = saves();

@@ -41,6 +41,8 @@ $ink: #121110;
   --cream: #f7f0e2;
   --soft: #cfc6b4;
   position: relative;
+  // The bolts stay under the open menu.
+  z-index: 0;
   order: 10;
   flex: none;
   // Edge to edge on its own floor: a piece of its own, not one more line of the masthead.

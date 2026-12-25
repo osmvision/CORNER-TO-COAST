@@ -693,7 +693,7 @@ pub fn act_blocked(lang: Lang, act: Act) -> &'static str {
 
 pub fn act_blocked_short(lang: Lang, act: Act) -> &'static str {
     match act {
-        Act::Recruit => lang.of("not yet", "pas encore"),
+        Act::Recruit => lang.of("not yet", "bientôt"),
         _ => lang.of("no corner", "aucun coin"),
     }
 }

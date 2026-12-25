@@ -1840,7 +1840,7 @@ fn FilePanel(
             <RoomRow me lang open=room/>
             // The one thing the player still doesn't know.
             {move || question().map(|q| view! {
-                <p class="question"><span>{move || lang.get().of("The question", "La question")}</span>{move || lang.get().pick(&q).to_string()}</p>
+                <p class="question"><span>{move || lang.get().of("The question", "La question")}</span>{move || { let l = lang.get(); l.contract(l.pick(&q).to_string()) }}</p>
             })}
             {move || {
                 let (threat, city) = me.with(|m| m.as_ref().map(|m| (m.player.threat, m.player.city.clone())))?;
