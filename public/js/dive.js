@@ -405,10 +405,10 @@ export function buildCity(data, emblem) {
     highway(kit, [[70, s - 30], [60, s + 160], [-60, s + 380], [10, s + 700], [-90, s + 1050]], night);
     if (!river) highway(kit, [[-e + 60, -60], [-e - 130, -90], [-e - 380, 10], [-e - 700, -60], [-e - 1000, 60]], night);
   }
-  // The trains pass behind the player's corners, on their way to somewhere else.
-  const line = home ? 'rail' : theme.line;
-  const trackAt = -HALF + (home ? 3 : 2) * PITCH - STREET / 2;
-  const train = line && elevated(town, { x0: -HALF - PITCH * 3, x1: HALF + PITCH * 3, z: trackAt, far: home ? 0 : 420, rail: line === 'rail', stop: home ? 108 : 27 });
+  // Behind the player's corners the line and its trains belong to life.js.
+  const line = home ? null : theme.line;
+  const trackAt = -HALF + 2 * PITCH - STREET / 2;
+  const train = line && elevated(town, { x0: -HALF - PITCH * 3, x1: HALF + PITCH * 3, z: trackAt, far: 420, rail: line === 'rail', stop: 27 });
   let cars = null;
   if (train) {
     cars = train.walls.mesh(keep);
@@ -416,7 +416,7 @@ export function buildCity(data, emblem) {
     scene.add(cars);
   }
   if (home) farSide({ keep, scene, rand, half: HALF });
-  if (night) farLights({ keep, scene, glow, rand, from: home ? 285 : HALF + 90, to: 1250, wet, order: home ? 21 : 0, size: home ? 24 : 17 });
+  if (night) farLights({ keep, scene, glow, rand, from: home ? 285 : HALF + 90, to: 1250, wet: home ? (x, z) => z > 150 || wet(x, z) : wet, order: home ? 21 : 0, size: home ? 24 : 17 });
   scene.add(...kit.meshes(keep));
   // The shadows are drawn again when the walls arrive.
   const face = { fresh: true, ready: Promise.all([sheet(night), sheet(night, true), street(), pavement()].map((p) => p.ready)).then(() => { face.fresh = true; }) };
@@ -430,7 +430,7 @@ export function buildCity(data, emblem) {
     placed = true;
     life.update(now, dt);
     if (cars) {
-      const end = HALF + PITCH * 3 + (home ? 0 : 360);
+      const end = HALF + PITCH * 3 + 360;
       cars.position.x = still ? -30 : cars.position.x + dt * 46 > end ? -end : cars.position.x + dt * 46;
     }
     for (const s of signs) {

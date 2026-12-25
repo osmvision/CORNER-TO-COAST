@@ -87,18 +87,9 @@ export class Kit {
     this.off = [0, 0, 0];
   }
 
-  /** A shape with colours of its own. */
-  stand(source, x, y, z, turn = 0, scale = 1) {
+  /** A shape with colours of its own, and `tint` over them. */
+  stand(source, x, y, z, turn = 0, scale = 1, tint = null) {
     const geo = source.clone();
-    if (scale !== 1) geo.scale(scale, scale, scale);
-    if (turn) geo.rotateY(turn);
-    geo.translate(x, y, z);
-    this.heaps[0].push(geo);
-  }
-
-  /** A car, a lamp or a tree from the open kits, standing on `y`. */
-  prop(name, x, y, z, turn = 0, scale = 1, tint = null) {
-    const geo = propGeometry(name).clone();
     if (scale !== 1) geo.scale(scale, scale, scale);
     if (turn) geo.rotateY(turn);
     geo.translate(x + this.off[0], y + this.off[1], z + this.off[2]);
@@ -109,6 +100,9 @@ export class Kit {
     }
     this.heaps[0].push(geo);
   }
+
+  /** A car, a lamp or a tree from the open kits, standing on `y`. */
+  prop(name, ...where) { this.stand(propGeometry(name), ...where); }
 
   add(geo, color, x, y, z, lit = false) {
     geo.translate(x + this.off[0], y + this.off[1], z + this.off[2]);

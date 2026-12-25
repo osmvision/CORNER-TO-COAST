@@ -100,11 +100,25 @@ const TREES = {
 
 /** A barrel on four legs, as every roof over six floors has one. */
 const tank = () => shape([
-  [new THREE.CylinderGeometry(2.5, 2.6, 4.6, 10, 1, true).translate(0, 5.3, 0), 0x8a5a3e],
-  ...[3.6, 6.6].map((y) => [new THREE.CylinderGeometry(2.72, 2.72, 0.35, 10, 1, true).translate(0, y, 0), 0x3a2c2c]),
+  [new THREE.CylinderGeometry(2.5, 2.6, 4.6, 9, 1, true).translate(0, 5.3, 0), 0x8a5a3e],
+  ...[4.4].map((y) => [new THREE.CylinderGeometry(2.72, 2.72, 0.35, 10, 1, true).translate(0, y, 0), 0x3a2c2c]),
   [new THREE.CylinderGeometry(0.1, 3, 2, 10, 1, true).translate(0, 8.6, 0), 0x5a3e36],
-  [new THREE.CylinderGeometry(2.7, 2.7, 0.4, 10).translate(0, 2.8, 0), 0x3a3034],
   ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [new THREE.CylinderGeometry(0.22, 0.22, 2.8, 3, 1, true).translate(a * 1.6, 1.4, b * 1.6), 0x3a3034]),
+]);
+
+/** A parked car: from up here a body, a cabin with dark glass and four lamps are a car. White, for the paint. */
+const parked = () => {
+  const glass = new THREE.CylinderGeometry(1.35, 1.95, 1.05, 4, 1, true).rotateY(Math.PI / 4).scale(0.86, 1, 1.35).translate(0, 1.92, -0.2);
+  const roof = new THREE.PlaneGeometry(1.64, 2.56).rotateX(-Math.PI / 2).translate(0, 2.45, -0.2);
+  return shape([
+    [new THREE.BoxGeometry(2.7, 1.05, 6.6).translate(0, 0.9, 0), 0xffffff], [glass, 0x2c3440], [roof, 0xf4f4f4],
+    [new THREE.BoxGeometry(2.2, 0.3, 0.1).translate(0, 1.05, 3.33), 0xfff0c0], [new THREE.BoxGeometry(2.4, 0.26, 0.1).translate(0, 1.05, -3.33), 0xc02018],
+    ...[-2.1, 2.1].map((z) => [new THREE.BoxGeometry(2.8, 0.85, 1.15).translate(0, 0.42, z), 0x17161c]),
+  ]);
+};
+/** What stands in an alley. */
+const skip = () => shape([
+  [new THREE.BoxGeometry(4, 2.1, 2.4).translate(0, 1.2, 0), 0x2f6a4c], [new THREE.BoxGeometry(4.2, 0.24, 1.3).rotateX(0.2).translate(0, 2.4, 0.62), 0x23483a], [new THREE.BoxGeometry(4.2, 0.24, 1.3).rotateX(-0.2).translate(0, 2.4, -0.62), 0x1d3c30],
 ]);
 
 /** The same trees for somebody who is far away. */
@@ -140,11 +154,11 @@ export class Town {
       return;
     }
     const kind = this.trees === 'cactus' && this.rand() < 0.4 ? 'palm' : TREES[this.trees] ? this.trees : null;
-    if (!kind) { this.kit.prop(`tree${Math.floor(this.rand() * 3)}`, x, y, z, this.rand() * 6, scale, this.snow ? 0xdfe8ee : null); return; }
+    if (!kind) { this.kit.prop(`tree${this.rand() < 0.7 ? 0 : 1}`, x, y, z, this.rand() * 6, scale, this.snow ? 0xdfe8ee : null); return; }
     this.kit.stand(once(kind + this.snow, () => TREES[kind](this.snow)), x, y, z, this.rand() * 6, scale);
   }
 
-  car(x, z, turn = 0, y = Y) { if (!this.far && !this.faint) this.kit.prop(this.rand() < 0.2 ? 'stationwagon' : 'sedan', x, y, z, turn, 1, this.pick(PAINTS)); }
+  car(x, z, turn = 0, y = Y) { if (!this.far && !this.faint) this.kit.stand(once('parked', parked), x, y, z, turn, 1, this.pick(PAINTS)); }
 
   /** A lamp on a post, its light on the ground around it. */
   lamp(x, z, h = 5.4) {
@@ -211,7 +225,7 @@ export class Town {
     // Three places that never touch: at the back on either side, and in front.
     const spots = [[x0 + w * 0.24, z0 + d * 0.3], [x1 - w * 0.24, z0 + d * 0.3], [x0 + w * (0.3 + rand() * 0.4), z1 - d * 0.28]].sort(() => rand() - 0.5);
     const things = {
-      tank: () => kit.stand(once('tank', tank), sx, u, sz, rand() * 3, 1),
+      tank: () => kit.stand(once('tank', tank), 0, 0, 0, rand() * 3),
       hut: () => {
         kit.box(4.6, 3.8, 4.4, brick ? 0x6e4a42 : 0x9a938c, 0, 0, 0);
         kit.box(5.2, 0.4, 5, 0x4c4650, 0, 3.8, 0);
@@ -330,7 +344,7 @@ export class Town {
   }
 
   /** Something for the wall that looks at nothing. */
-  bins(x, z) { this.kit.prop('dumpster', x, Y, z, this.rand() < 0.5 ? 0 : Math.PI / 2); }
+  bins(x, z) { if (!this.far) this.kit.stand(once('skip', skip), x, Y, z, this.rand() < 0.5 ? 0 : Math.PI / 2); }
 
   rows(c, reach) {
     const { rand } = this;

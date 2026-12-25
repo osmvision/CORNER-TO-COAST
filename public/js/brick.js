@@ -202,7 +202,17 @@ export class Walls {
 
   /** Every heap as a mesh. */
   meshes(keep) {
-    return [this, ...Object.values(this.more ?? {})].map((w) => w.mesh(keep));
+    return [this, ...Object.values(this.more ?? {})].map((w) => {
+      const mesh = w.mesh(keep);
+      if (!mesh || w.kind !== 'floor') return mesh;
+      // The ground is lit by the lamps of the scene, and shadows fall on it.
+      const up = new Float32Array(mesh.geometry.attributes.position.array.length).map((_, i) => (i % 3 === 1 ? 1 : 0));
+      mesh.geometry.setAttribute('normal', new THREE.BufferAttribute(up, 3));
+      mesh.material = keep(new THREE.MeshLambertMaterial({ map: mesh.material.map, vertexColors: true, side: THREE.DoubleSide }));
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      return mesh;
+    });
   }
 
   mesh(keep) {
@@ -212,12 +222,8 @@ export class Walls {
     geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.t), 2));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.c), 3));
     const { t, ready } = sheet(this.night, !!this.kind);
-    const lies = this.kind === 'floor';
-    if (lies) geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.p.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    const Material = lies ? THREE.MeshLambertMaterial : THREE.MeshBasicMaterial;
-    const mesh = new THREE.Mesh(geo, keep(new Material({ map: t, vertexColors: true, side: THREE.DoubleSide })));
-    mesh.castShadow = !lies;
-    mesh.receiveShadow = lies;
+    const mesh = new THREE.Mesh(geo, keep(new THREE.MeshBasicMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide })));
+    mesh.castShadow = true;
     // Black walls until the picture is there would look broken; no walls at all look unfinished.
     mesh.visible = false;
     ready.then((ok) => { mesh.visible = ok; });
