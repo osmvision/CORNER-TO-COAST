@@ -31,6 +31,7 @@ pub mod saves;
 mod shapes;
 mod sound;
 mod street;
+mod wall;
 
 use engine::{City, Era, GameDate, Intent, News, Player, Power, Rung, Situation, WorldEvent};
 use leptos::prelude::*;
@@ -370,6 +371,13 @@ pub async fn list_lives(id: String) -> Result<Lives, ServerFnError> {
     })
 }
 
+/// The front pages of every life this player finished, erased ones too.
+#[server]
+pub async fn read_wall(id: String) -> Result<engine::Wall, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    saves()?.wall(&id).await.map_err(ServerFnError::new)
+}
+
 /// Plays the life in `slot` from now on: an empty slot starts a new one at the join screen.
 #[server]
 pub async fn pick_life(id: String, slot: u8) -> Result<(), ServerFnError> {
@@ -462,10 +470,19 @@ pub async fn join_game(id: String, form: JoinForm) -> Result<PlayerView, ServerF
     )
     .ok_or_else(|| ServerFnError::new("bad identity"))?;
     let difficulty = engine::Difficulty::parse(&form.difficulty).unwrap_or_default();
-    saves()?
+    let saves = saves()?;
+    let owned = !form.keepsake.is_empty()
+        && (saves.wall(&id).await)
+            .map_err(ServerFnError::new)?
+            .owns(&form.keepsake);
+    saves
         .write(&id, true, |w| {
             w.join_as(&id, &form.name, &form.nickname, &form.city, who, difficulty)
                 .map_err(|e| e.to_string())?;
+            // Refused when this life has already begun: joining again changes nothing.
+            if owned {
+                let _ = w.carry_keepsake(&id, &form.keepsake);
+            }
             view_for(w, &id).map_err(|e| e.to_string())
         })
         .await
@@ -485,6 +502,9 @@ pub struct JoinForm {
     /// easy, medium or hard; anything else, or nothing, is medium.
     #[serde(default)]
     pub difficulty: String,
+    /// The keepsake of another life to start with, or nothing.
+    #[serde(default)]
+    pub keepsake: String,
 }
 
 /// The player's own move against their rival.

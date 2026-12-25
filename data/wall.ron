@@ -1,0 +1,43 @@
+// The Wall: a hint for the front page of every ending nobody has reached yet, and what a finished
+// life left undone (crates/engine/src/legacy.rs). One short line each, in the street's voice.
+(
+    hints: [
+        ("book_open", (en: "Print every page. Even the one with your name.", fr: "Imprimer chaque page. Même celle avec ton nom.")),
+        ("betrayed_at_the_top", (en: "Climb high. Forget who holds the ladder.", fr: "Monter haut. Oublier qui tient l'échelle.")),
+        ("corner_to_coast", (en: "Two oceans. One gang.", fr: "Deux océans. Un seul gang.")),
+        ("dynasty", (en: "Raise somebody who can wear your name.", fr: "Élever quelqu'un qui pourra porter ton nom.")),
+        ("saint_of_laundry_row", (en: "Feed the whole street. Never sell it.", fr: "Nourrir toute la rue. Ne jamais la vendre.")),
+        ("the_witness", (en: "Say the names. All of them. Then say goodbye.", fr: "Dire les noms. Tous. Puis dire adieu.")),
+        ("people_v", (en: "Twelve strangers will decide.", fr: "Douze inconnus vont décider.")),
+        ("ghost", (en: "Know where the boat is before they knock.", fr: "Savoir où est le bateau avant qu'ils frappent.")),
+        ("crown_of_ashes", (en: "Win it all. See who still comes to dinner.", fr: "Tout gagner. Voir qui vient encore dîner.")),
+        ("last_kingpin", (en: "Every other boss falls. You don't.", fr: "Tous les autres boss tombent. Pas toi.")),
+        ("man_downtown", (en: "Somebody has to pay for the mayor's posters.", fr: "Quelqu'un doit payer les affiches du maire.")),
+        ("brodys_badge", (en: "Somebody has to forgive him.", fr: "Quelqu'un doit lui pardonner.")),
+        ("clean_money", (en: "What if the laundromat just washed clothes?", fr: "Et si la laverie lavait seulement du linge ?")),
+        ("reporters_book", (en: "She has a pencil and all night. Tell her everything.", fr: "Elle a un crayon et toute la nuit. Dis-lui tout.")),
+        ("long_table", (en: "Sit down with people who wanted you dead.", fr: "T'asseoir avec ceux qui voulaient ta mort.")),
+        ("end_of_the_line", (en: "Grow old on the street you never left.", fr: "Vieillir dans la rue que tu n'as jamais quittée.")),
+        ("the_informer", (en: "They got one name out of you. They'll be back.", fr: "Ils ont eu un nom de toi. Ils reviendront.")),
+        ("upstate", (en: "Some doors only open from outside.", fr: "Certaines portes ne s'ouvrent que de l'extérieur.")),
+        ("pops_store", (en: "An old man needs somebody behind his counter.", fr: "Un vieil homme cherche quelqu'un pour son comptoir.")),
+        ("straight_life", (en: "The bus company is hiring.", fr: "La compagnie de bus embauche.")),
+        ("bus_out_of_town", (en: "How far can forty dollars go?", fr: "On va jusqu'où, avec quarante dollars ?")),
+        ("gone_too_young", (en: "Live fast. You know the rest.", fr: "Vivre vite. Tu connais la suite.")),
+        ("cut_short", (en: "Nobody ready to take your place.", fr: "Personne de prêt à prendre ta place.")),
+    ],
+    // Roads not taken. All of a road's conditions must hold; `below` is an arc that never reached
+    // that step, `begun` one that was at least started. The last road always fits.
+    roads: [
+        (below: Some(("the_page", 8)), line: (en: "You never found out who bought you.", fr: "Tu n'as jamais su qui t'avait [acheté|achetée].")),
+        (requires: ["robin_dead"], line: (en: "Robin could have grown old. There was a way.", fr: "Robin aurait pu vieillir. Il y avait un moyen.")),
+        (requires: ["knows:grace"], lacks: ["love_grace", "married", "together"], line: (en: "Grace Kim waited a while before she stopped waiting.", fr: "Grace Kim a attendu un moment avant de ne plus attendre.")),
+        (requires: ["knows:marcus"], lacks: ["odell_peace", "odell_dead"], line: (en: "You and Marcus Odell never made peace.", fr: "Marcus Odell et toi, vous n'avez jamais fait la paix.")),
+        (requires: ["knows:brody"], lacks: ["brody_closed"], line: (en: "You never learned what Brody wrote in his notebooks.", fr: "Tu n'as jamais su ce que Brody écrivait dans ses carnets.")),
+        (requires: ["knows:reporter"], lacks: ["story_told"], line: (en: "Iris Calder kept a blank page for you. It's still blank.", fr: "Iris Calder t'avait gardé une page blanche. Elle est toujours blanche.")),
+        (lacks: ["book_published"], begun: Some("black_book"), line: (en: "The Black Book is still out there, and nobody has read it all.", fr: "Le Carnet noir est toujours quelque part, et personne ne l'a lu en entier.")),
+        (below: Some(("dutch_comes_home", 3)), line: (en: "Dutch got out one day. You never heard how his story ended.", fr: "Dutch est sorti un jour. Tu n'as jamais su la fin de son histoire.")),
+        (lacks: ["left_town", "exit_planned"], line: (en: "There was a bus every night at four. You never took it.", fr: "Il y avait un bus toutes les nuits à quatre heures. Tu ne l'as jamais pris.")),
+        (line: (en: "On the first night, there was another door.", fr: "La première nuit, il y avait une autre porte.")),
+    ],
+)

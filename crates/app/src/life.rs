@@ -9,6 +9,7 @@ use leptos::prelude::*;
 use crate::PlayerView;
 use crate::cast;
 use crate::i18n::{self, Lang};
+use crate::wall::{AfterLife, WallDesk};
 
 /// The moves a life card can ask for; the server checks each one.
 #[derive(Clone, Debug, PartialEq)]
@@ -90,6 +91,7 @@ pub fn LifePanel(me: Me, lang: RwSignal<Lang>, fill: Fill) -> impl IntoView {
                     <p class="life-age"><b>{age}</b><span>{stage}</span>{line.map(|g| view! { <em>{g}</em> })}</p>
                     <div class="gauges">{gauges}</div>
                     <ul class="life-tags">{traits}{children}</ul>
+                    {crate::wall::pocket(l, &m.player)}
                     {inside.map(|t| view! { <p class="threat"><b>"!"</b>{t}</p> })}
                     {hurt.map(|t| view! { <p class="threat"><b>"!"</b>{t}</p> })}
                 </div>
@@ -244,6 +246,7 @@ pub fn LifeCards(
     busy: RwSignal<bool>,
     on_move: Callback<Move>,
 ) -> impl IntoView {
+    let wall = use_context::<WallDesk>().expect("the game provides the wall");
     let handover = Memo::new(move |_| {
         me.with(|m| {
             m.as_ref()?
@@ -275,9 +278,13 @@ pub fn LifeCards(
             return Some(view! { <HeirCard me lang fill busy on_move/> }.into_any());
         }
         if ended.get() {
-            return show_end
-                .get()
-                .then(|| view! { <EndPage me lang fill show_end show_lives/> }.into_any());
+            return show_end.get().then(|| {
+                if wall.pinning() {
+                    view! { <AfterLife lang show_end show_lives/> }.into_any()
+                } else {
+                    view! { <EndPage me lang fill show_end wall/> }.into_any()
+                }
+            });
         }
         if let Some(y) = year.get() {
             return Some(view! { <YearCard y lang fill year/> }.into_any());
@@ -519,12 +526,8 @@ fn EndPage(
     lang: RwSignal<Lang>,
     fill: Fill,
     show_end: RwSignal<bool>,
-    show_lives: RwSignal<bool>,
+    wall: WallDesk,
 ) -> impl IntoView {
-    let new_life = move |_| {
-        show_end.set(false);
-        show_lives.set(true);
-    };
     view! {
         <div class="life-backdrop">
             <section class="life-card front ending" role="dialog" aria-modal="true" aria-labelledby="end-title">
@@ -578,7 +581,7 @@ fn EndPage(
                     })
                 }}
                 <div class="life-choices">
-                    <button class="go" on:click=new_life>{move || lang.get().of("Start another life", "Commencer une autre vie")}</button>
+                    <button class="go" on:click=move |_| wall.turn_page()>{move || lang.get().of("Pin it on the wall", "L'accrocher au mur")}</button>
                     <button on:click=move |_| show_end.set(false)>{move || lang.get().of("Look at the city one last time", "Regarder la ville une dernière fois")}</button>
                 </div>
             </section>
