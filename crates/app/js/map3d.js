@@ -1603,9 +1603,29 @@ function wipe(cover, title, kicker) {
   ).finished;
 }
 
-/** data: see dive.js. Flies in, wipes to the city at night. */
+/** data: see dive.js. Flies in, wipes to the city at night. A city that fails gives the map back. */
 export async function enterCity(json) {
   if (!m || m.dive) return;
+  try {
+    await openCity(json);
+  } catch (err) {
+    console.error('The city did not open', err);
+    const d = m.dive;
+    for (const p of d?.pins ?? []) p.el.remove();
+    for (const el of m.container.querySelectorAll('.place-pin, .corner-pin')) el.remove();
+    d?.controls.dispose();
+    d?.city?.dispose();
+    m.dive = null;
+    m.controls.enabled = true;
+    m.container.classList.remove('diving');
+    m.wipe.style.display = 'none';
+    m.touched = performance.now();
+    wake(900);
+    m.onPick('dive', '');
+  }
+}
+
+async function openCity(json) {
   wake(3000);
   const data = JSON.parse(json);
   const pin = m.cities.get(data.id);

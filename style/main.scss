@@ -1516,6 +1516,14 @@ button.primary {
     spin 30s linear infinite;
 }
 
+// A phone draws this sheet at three times its size: it stays small there, and stops once it is in.
+@media (max-width: 700px), (max-height: 500px) {
+  .cel-burst {
+    width: 118vmax;
+    animation: burst-in 600ms var(--snap) both;
+  }
+}
+
 .celebrate.page .cel-burst {
   background: repeating-conic-gradient(#3b3326 0 9deg, var(--ink) 9deg 18deg);
 }

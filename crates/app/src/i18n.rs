@@ -263,8 +263,8 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
         WholeCountry => l.of("Whole country", "Tout le pays"),
         Loading => l.of("The presses are running…", "Les rotatives tournent…"),
         MapFailed => l.of(
-            "This device dropped the map. Your life is safe.",
-            "Cet appareil a lâché la carte. Ta vie est bien gardée.",
+            "This device dropped the map. Your life is safe. If the map stays away, give it a minute.",
+            "Cet appareil a lâché la carte. Ta vie est bien gardée. Si la carte ne revient pas, attends une minute.",
         ),
         MapAgain => l.of("Bring the map back", "Remettre la carte"),
         JoinTitle => l.of("January 1980. Pick your corner.", "Janvier 1980. Choisis ton coin."),

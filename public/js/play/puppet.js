@@ -49,6 +49,8 @@ export const mix = (a, b, k) => {
 // ── Pictures ──
 
 const kept = new Map(); // id -> { im, sizes, wait }
+// Whole people take room in memory: a phone keeps the last ones met, more than any one game shows.
+const CROWD = 14;
 
 /** The puppet of a portrait's name or address, or null when that person has no body. */
 export const bodyOf = (face) => {
@@ -98,9 +100,15 @@ function sized(it, scale) {
 
 function load(id) {
   let it = kept.get(id);
-  if (it) return it.wait;
+  if (it) {
+    // Seen again: last in line to be let go.
+    kept.delete(id);
+    kept.set(id, it);
+    return it.wait;
+  }
   it = { sizes: {} };
   kept.set(id, it);
+  if (kept.size > CROWD) kept.delete(kept.keys().next().value);
   const im = new Image();
   it.wait = new Promise((done) => {
     im.onload = () => {
