@@ -12,6 +12,7 @@ mod hood;
 mod identity;
 mod jobs;
 mod law;
+mod legacy;
 mod life;
 mod money;
 mod nemesis;
@@ -60,6 +61,7 @@ pub use law::{
     Answer, BREAK_IN, CASE_DOOR, COLD, CaseFile, Clue, Cop, Evidence, Inside, TOO_HOT, Way,
     parse_case,
 };
+pub use legacy::{FrontPage, Keepsake, Wall, ending_hint, keepsake, keepsakes};
 pub use life::{Ending, endings, life_events, scene};
 pub use money::{DOCTOR_COST, FRONT_COST, LAWYER_COST, SAFEHOUSE_COST, SCOUT_COST, Spend};
 pub use nemesis::{

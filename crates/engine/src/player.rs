@@ -477,6 +477,7 @@ pub fn situations() -> &'static [Situation] {
         let rest: Vec<Situation> = ron::from_str(include_str!("../../../data/situations.ron"))
             .expect("data/situations.ron is valid");
         all.extend(rest);
+        crate::legacy::add_to(&mut all);
         all
     })
 }
@@ -584,7 +585,7 @@ impl Player {
     pub fn in_first_night(&self) -> bool {
         self.situation
             .as_deref()
-            .is_some_and(|id| FIRST_NIGHT.contains(&id))
+            .is_some_and(|id| FIRST_NIGHT.contains(&id) || crate::legacy::is_keepsake_card(id))
     }
 
     /// A raid or the rivals are at the door: nothing else moves until the player answers.
@@ -765,7 +766,7 @@ impl Player {
         self.situation = if self.campaign_over() || self.life.fallen.is_some() {
             None
         } else {
-            c.next.clone()
+            self.turned_by_keepsake(c.next.clone())
         };
         self.last_situation = tick;
         self.after_choice(tick, s.weight > 0);
