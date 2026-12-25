@@ -50,7 +50,6 @@ impl Lang {
 #[derive(Clone, Copy)]
 pub enum Key {
     Rep,
-    NextTitle,
     TopTitle,
     Jobs,
     JobsLocked,
@@ -191,7 +190,6 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
     let l = lang;
     match key {
         Rep => l.of("Rep", "Réputation"),
-        NextTitle => l.of("{title} at {n}", "{title} à {n}"),
         TopTitle => l.of("The top of the ladder", "Le sommet de l'échelle"),
         Jobs => l.of("Jobs", "Les jobs"),
         JobsLocked => l.of("Jobs open once the First Night is over.", "Les jobs ouvrent une fois la Première Nuit passée."),
@@ -300,7 +298,7 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
         Heat => l.of("Heat", "Pression"),
         Respect => l.of("Respect", "Respect"),
         Standing => l.of("The block", "Le quartier"),
-        Hustle => l.of("Hustle", "Énergie"),
+        Hustle => l.of("Energy", "Énergie"),
         Corners => l.of("Corners", "Coins"),
         Crew => l.of("Crew", "Équipe"),
         NoCrew => l.of("Nobody yet.", "Personne pour l'instant."),
@@ -543,6 +541,25 @@ pub fn dateline(lang: Lang, d: &GameDate) -> String {
             d.week, WEEKDAYS_FR[wd], d.day, MONTHS_FR[mo], d.year
         ),
     }
+}
+
+/// "March" / "mars".
+pub fn month_name(lang: Lang, month: u32) -> String {
+    let mo = (month.clamp(1, 12) - 1) as usize;
+    lang.of(MONTHS_EN[mo], MONTHS_FR[mo]).to_string()
+}
+
+/// "Feb 1981" / "févr. 1981".
+pub fn month_short(lang: Lang, month: u32, year: i32) -> String {
+    const EN: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "June", "July", "Aug", "Sept", "Oct", "Nov", "Dec",
+    ];
+    const FR: [&str; 12] = [
+        "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
+        "déc.",
+    ];
+    let mo = (month.clamp(1, 12) - 1) as usize;
+    format!("{} {year}", lang.of(EN[mo], FR[mo]))
 }
 
 /// "March 1981" / "mars 1981".

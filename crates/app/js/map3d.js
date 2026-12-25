@@ -24,7 +24,9 @@ const EDGE = 0x14110e;
 // States lie almost flat, like a political map on a desk; the relief is painted into them.
 const FLAT = 2.5;
 // Counters are wider than tall, like the pieces of a war game.
-const COUNTER = 1.6;
+const COUNTER = 1;
+// However far the eye is, a counter that shows is between these heights on screen, in pixels.
+const COUNTER_PX = [30, 74];
 
 // One map for the whole world. America's board (us-atlas pixels, Albers USA) is put back on the
 // globe: a board point goes to its longitude and latitude, then to an equirectangular world whose
@@ -213,32 +215,24 @@ function lineMaterial(opts) {
   return mat;
 }
 
-/** A counter: the gang's colour as a flag on the left, its logo on the right. Drawn once per gang. */
-function emblemTexture(owner, ink) {
+/** A counter: the gang's logo, cut out like a sticker, with a soft shadow. Drawn once per gang. */
+function emblemTexture(owner) {
   if (m.emblems.has(owner)) return m.emblems.get(owner);
   const c = document.createElement('canvas');
-  c.width = 160; c.height = 100;
+  c.width = c.height = 192;
   const g = c.getContext('2d');
-  const lit = '#' + new THREE.Color(ink).lerp(new THREE.Color(PAPER), 0.25).getHexString();
-  const draw = (img) => {
-    g.clearRect(0, 0, 160, 100);
-    g.fillStyle = '#0f0e0d';
-    g.fillRect(0, 0, 160, 100);
-    g.fillStyle = lit;
-    g.fillRect(7, 7, 50, 86);
-    g.fillStyle = 'rgba(15, 14, 13, 0.25)';
-    for (let y = 13; y < 93; y += 12) g.fillRect(7, y, 50, 4);
-    if (img) g.drawImage(img, 66, 9, 84, 84);
-    g.lineWidth = 4;
-    g.strokeStyle = lit;
-    g.strokeRect(2, 2, 156, 96);
-  };
-  draw(null);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   const img = new Image();
-  img.onload = () => { draw(img); tex.needsUpdate = true; };
+  img.onload = () => {
+    g.shadowColor = 'rgba(15, 14, 13, 0.55)';
+    g.shadowBlur = 9;
+    g.shadowOffsetY = 6;
+    g.drawImage(img, 14, 9, 164, 164);
+    tex.needsUpdate = true;
+    wake(300);
+  };
   img.src = `/logos/${owner}.svg`;
   m.emblems.set(owner, tex);
   return tex;
@@ -396,8 +390,8 @@ function makeArc(from, to, ink) {
   const target = makeRing(new THREE.Color(RED));
   target.position.copy(cityWorld(to)).setY(cityWorld(to).y + 0.9);
   // The attacker's counter rides the arrow from its city to the target.
-  const token = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(from.owner || 'table', ink), depthTest: false }));
-  token.scale.set(11 * COUNTER, 11, 1);
+  const token = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture(from.owner || 'table'), depthTest: false, fog: false, toneMapped: false }));
+  token.scale.set(16, 16, 1);
   token.renderOrder = 5;
   const group = new THREE.Group();
   group.add(tube, head, target, token);
@@ -681,9 +675,9 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       m.heads.setColorAt(k, new THREE.Color(PAPER));
       head.userData = { kind: 'city', id: c.id };
       const worth = Math.min(c.income, 4800) / 4800;
-      const size = 13 + worth * 15;
+      const size = 19 + worth * 13;
       const tall = 4 + worth * 6;
-      const emblem = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture('table', '#555555'), alphaTest: 0.5 }));
+      const emblem = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTexture('table'), alphaTest: 0.03, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
       emblem.scale.set(size * COUNTER, size, 1);
       emblem.position.y = tall + size / 2;
       emblem.userData = { kind: 'city', id: c.id };
@@ -872,7 +866,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
           c.rise += (to[1] * (c.lift ?? 0) - c.rise) * k;
         }
         c.tuck += ((to ? 0 : 1) - c.tuck) * k;
-        const size = c.size * (c.hover ? 1.25 : 1) * (since < 1 ? 1 + Math.sin(since * Math.PI) * 0.4 : 1) * (1 - c.tuck);
+        const size = c.size * (c.grow ?? 1) * (c.hover ? 1.18 : 1) * (since < 1 ? 1 + Math.sin(since * Math.PI) * 0.4 : 1) * (1 - c.tuck);
         c.emblem.visible = c.tuck < 0.97;
         c.emblem.scale.set(size * COUNTER * (flip < 1 ? Math.abs(Math.cos(flip * Math.PI)) : 1), size, 1);
         c.emblem.center.x = 0.5 - c.hang;
@@ -1170,10 +1164,13 @@ function layout(now) {
 
   const yours = m.player?.id ?? '';
   if (m.player && !out) {
-    const c = m.player.counter;
-    at3.copy(m.player.group.position).add(c.position);
+    const { counter: c, mast, group } = m.player;
+    const flat = c.scale.y * scale / toScreen(group.position, 0, camera, w, h).z;
+    const grow = Math.min(Math.max(flat, 46), 100) / flat;
+    mast.scale.setScalar(grow);
+    at3.copy(c.position).multiplyScalar(grow).add(group.position);
     const p = toScreen(at3, 0, camera, w, h);
-    const [cw, ch] = [c.scale.x * scale / p.z / 2, c.scale.y * scale / p.z / 2];
+    const [cw, ch] = [c.scale.x * grow * scale / p.z / 2, c.scale.y * grow * scale / p.z / 2];
     P.block(p.x - cw, p.y - ch, p.x + cw, p.y + ch);
   }
 
@@ -1193,10 +1190,14 @@ function layout(now) {
     shown(l, l.el, named);
     if (!near) continue;
 
-    const mid = c.tall + c.size / 2;
+    // Never a speck, never a wall: its size on screen stays readable at every distance.
+    const flat = c.size * scale / deep;
+    c.grow = Math.min(Math.max(flat, COUNTER_PX[0]), COUNTER_PX[1]) / flat;
+    const size = c.size * c.grow;
+    const mid = c.tall + size / 2;
     let p = toScreen(c.group.position, mid, camera, w, h);
     const [cx, cy, px] = [p.x, p.y, scale / p.z];
-    let ch = c.size * px;
+    let ch = size * px;
     let cw = ch * COUNTER;
     const f = c.flag;
     // Counters may touch at the edges, like pieces on a board; they never cover each other.
@@ -1205,7 +1206,7 @@ function layout(now) {
     c.lift = (ch * 1.05) / Math.max(0.05, (by - cy) / mid);
     p = toScreen(c.group.position, mid + c.lift, camera, w, h);
     // Nearer to the eye, a raised counter is a little larger.
-    const up = c.size * scale / p.z;
+    const up = size * scale / p.z;
     for (let k = 0; k < HANGS.length; k++) {
       spots[k][0] = HANGS[k][1] ? p.x + HANGS[k][0] * up * COUNTER : cx + HANGS[k][0] * cw;
       spots[k][1] = HANGS[k][1] ? p.y : cy;
@@ -1284,7 +1285,7 @@ export function update(statesJson, citiesJson, movesJson, animate = true) {
   for (const c of pins.values()) {
     const pin = m.cities.get(c.id);
     if (!pin) continue;
-    const tex = emblemTexture(c.owner, c.ink);
+    const tex = emblemTexture(c.owner);
     if (pin.owner && pin.owner !== c.owner) {
       flipped ??= pin;
       if (live) {
@@ -1350,32 +1351,57 @@ export function update(statesJson, citiesJson, movesJson, animate = true) {
   applyMode();
 }
 
-/** The player's own counter, red, with the crew's size: drawn on a canvas, redrawn when it changes. */
-function playerTexture(label, crew) {
-  return canvasTexture(180, 110, (g) => {
+/** The player's own badge: their face in a red ring, and how many they are. */
+function playerTexture(label, crew, face) {
+  const paint = (g, img) => {
+    g.clearRect(0, 0, 220, 240);
+    g.save();
+    g.shadowColor = 'rgba(15, 14, 13, 0.6)';
+    g.shadowBlur = 9;
+    g.shadowOffsetY = 6;
+    g.fillStyle = '#f6f1e3';
+    g.beginPath(); g.arc(110, 106, 96, 0, Math.PI * 2); g.fill();
+    g.restore();
     g.fillStyle = '#0f0e0d';
-    g.fillRect(0, 0, 180, 110);
+    g.beginPath(); g.arc(110, 106, 89, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#e0261d';
-    g.fillRect(6, 6, 168, 98);
-    g.strokeStyle = '#f6f1e3';
-    g.lineWidth = 3;
-    g.strokeRect(12, 12, 156, 86);
+    g.beginPath(); g.arc(110, 106, 83, 0, Math.PI * 2); g.fill();
+    if (img) {
+      g.save();
+      g.beginPath(); g.arc(110, 106, 83, 0, Math.PI * 2); g.clip();
+      // The head fills the badge: portraits stand on their shoulders.
+      const wide = 190;
+      const tall = wide * img.height / img.width;
+      g.drawImage(img, 110 - wide / 2, 34, wide, tall);
+      g.restore();
+    }
+    g.save();
+    g.translate(110, 196);
+    g.transform(1, 0, -0.18, 1, 0, 0);
+    const text = `${label} ${crew}`;
+    g.font = '900 40px "Libre Franklin", sans-serif';
+    const half = g.measureText(text).width / 2 + 34;
+    g.fillStyle = '#f6f1e3'; g.fillRect(-half - 6, -31, half * 2 + 12, 62);
+    g.fillStyle = '#0f0e0d'; g.fillRect(-half, -25, half * 2, 50);
     g.fillStyle = '#f6f1e3';
     g.textBaseline = 'middle';
-    g.font = '900 30px "Libre Franklin", sans-serif';
-    g.fillText(label, 22, 38);
-    g.font = '900 46px "Playfair Display", serif';
-    g.textAlign = 'right';
-    g.fillText(String(crew), 158, 68);
+    g.fillText(text, 26 - half, 2);
     // A small figure for "people", so the number reads as the crew without words.
-    g.beginPath(); g.arc(34, 70, 7, 0, Math.PI * 2); g.fill();
-    g.fillRect(25, 79, 18, 12);
-  });
+    g.beginPath(); g.arc(half - 20, -9, 6.5, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(half - 20, 14, 11, Math.PI, 0); g.fill();
+    g.restore();
+  };
+  let draw = null;
+  const tex = canvasTexture(220, 240, (g) => { draw = g; paint(g, null); });
+  const img = new Image();
+  img.onload = () => { paint(draw, img); tex.needsUpdate = true; wake(300); };
+  img.src = `/cast/${face}.webp`;
+  return tex;
 }
 
-export function setPlayer(cityId, crew = 1, label = 'YOU') {
+export function setPlayer(cityId, crew = 1, label = 'YOU', face = 'you') {
   if (!m) return;
-  const key = `${cityId}|${crew}|${label}`;
+  const key = `${cityId}|${crew}|${label}|${face}`;
   if (m.player?.key === key) return;
   if (m.player) {
     m.scene.remove(m.player.group);
@@ -1387,9 +1413,9 @@ export function setPlayer(cityId, crew = 1, label = 'YOU') {
   }
   if (!cityId || !m.cities.has(cityId)) return;
   const group = new THREE.Group();
-  const counter = new THREE.Sprite(new THREE.SpriteMaterial({ map: playerTexture(label, crew), depthTest: false }));
-  counter.scale.set(26, 15.9, 1);
-  counter.position.set(-24, 22, 0);
+  const counter = new THREE.Sprite(new THREE.SpriteMaterial({ map: playerTexture(label, crew, face), depthTest: false, fog: false, toneMapped: false }));
+  counter.scale.set(25, 27.3, 1);
+  counter.position.set(-23, 25, 0);
   counter.renderOrder = 6;
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 22, 8), new THREE.MeshBasicMaterial({ color: RED }));
   stem.position.set(-11, 8, 0);
@@ -1398,9 +1424,11 @@ export function setPlayer(cityId, crew = 1, label = 'YOU') {
   glow.position.y = 2;
   const ring = makeRing(RED);
   ring.position.y = 0.6;
-  group.add(glow, stem, counter, ring);
+  const mast = new THREE.Group();
+  mast.add(stem, counter);
+  group.add(glow, mast, ring);
   m.scene.add(group);
-  m.player = { id: cityId, key, group, ring, counter };
+  m.player = { id: cityId, key, group, ring, counter, mast };
   wake();
   m.labels.forEach((l) => l.el.classList.toggle('mine', l.id === cityId));
   remeasure();

@@ -1,6 +1,7 @@
 mod act;
 mod almost;
 pub mod auth;
+mod calendar;
 mod cast;
 mod crew;
 mod cutin;
@@ -140,6 +141,9 @@ pub struct PlayerView {
     pub tick: u64,
     /// Set once the campaign is over.
     pub ending: Option<engine::Ending>,
+    /// What is behind and ahead, as far as the character knows.
+    #[serde(default)]
+    pub agenda: engine::Agenda,
 }
 
 /// Whether a choice can be picked.
@@ -258,6 +262,7 @@ fn player_view(w: &engine::World, p: &Player) -> PlayerView {
         first_night: p.in_first_night(),
         tick: w.tick,
         ending: p.life.ending.as_deref().and_then(engine::ending).cloned(),
+        agenda: w.agenda(p),
         player,
     }
 }

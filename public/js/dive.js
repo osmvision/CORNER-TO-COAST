@@ -114,7 +114,7 @@ const SPRITE = 1 / Math.tan((FOV * Math.PI) / 360);
  *        places: [{id, label, kind, icon, holder}] — the gang's four places, the boss's room, and at home the shop and the law,
  *        corners: [{id, district, label, holder, contested, take}], districts: [{id, name}]}
  *        — corners and districts only in the player's own city.
- * emblem(owner, ink) gives a gang badge texture.
+ * emblem(owner) gives a gang badge texture.
  */
 export function buildCity(data, emblem) {
   const rand = rng(data.id);
@@ -297,7 +297,7 @@ export function buildCity(data, emblem) {
   // A neon gang sign on the tallest roof of every district.
   const signs = [];
   for (const { h, pos, crew } of tallest.values()) {
-    const sprite = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: emblem(crew.owner, crew.ink), alphaTest: 0.5 })));
+    const sprite = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: emblem(crew.owner), alphaTest: 0.03, transparent: true, depthWrite: false, toneMapped: false })));
     sprite.scale.setScalar(22);
     sprite.position.copy(pos).setY(pos.y + 16);
     const halo = makeGlow(new THREE.Color(crew.ink), 60, 0.6);

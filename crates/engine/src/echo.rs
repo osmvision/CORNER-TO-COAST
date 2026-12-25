@@ -118,6 +118,22 @@ impl Player {
         self.event(tick, kind);
     }
 
+    /// When each choice still owed would come back at the earliest, one after the other. For the
+    /// calendar, which marks the week and never says what it is.
+    pub(crate) fn echoes_ahead(&self, tick: u64) -> Vec<u64> {
+        let mut due: Vec<u64> = (self.life.echoes.iter())
+            .filter(|o| echo(&o.flag).is_some_and(|e| self.can_echo(e)))
+            .map(|o| o.due)
+            .collect();
+        due.sort_unstable();
+        let mut free = (self.life.echo_at + GAP_WEEKS * TICKS_PER_WEEK).max(tick + 1);
+        for d in &mut due {
+            *d = free.max(*d);
+            free = *d + GAP_WEEKS * TICKS_PER_WEEK;
+        }
+        due
+    }
+
     /// The people it needs are still alive.
     fn can_echo(&self, e: &Echo) -> bool {
         let gone = match e.by.as_str() {

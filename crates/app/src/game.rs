@@ -9,6 +9,7 @@ use leptos::{prelude::*, task::spawn_local};
 use crate::act;
 use crate::almost::AlmostBar;
 use crate::auth::{Account, SignIn, SignOut, auth_status};
+use crate::calendar::{CalendarSheet, DateBlock, Passing, WeekChange};
 use crate::cast;
 use crate::crew;
 use crate::cutin::{Callout, Intro, LangPick, SituationStage};
@@ -16,7 +17,7 @@ use crate::empire::{self, CityList, EmpireBar};
 use crate::hood::CornerSheet;
 use crate::i18n::{self, Key, Lang, t};
 use crate::inspect::PlaceInspector;
-use crate::life::{LifeCards, LifePanel, Move, Passing, RetireButton, TimeBar, WeeksGoBy};
+use crate::life::{LifeCards, LifePanel, Move, RetireButton, TimeBar};
 use crate::lives::LivesMenu;
 use crate::map3d::{self, Hover, Map3D, MapMode, fx};
 use crate::modes::MapModes;
@@ -25,7 +26,7 @@ use crate::paper::Paper;
 use crate::place::PlaceScene;
 use crate::play;
 use crate::resbar::ResourceBar;
-use crate::rise::{Celebration, JobsPanel, RecapCard, RepBar};
+use crate::rise::{Celebration, JobsPanel, RecapCard};
 use crate::runs::{self, Desk, RunLine, RunOrder, Runs};
 use crate::sound::{self, SoundControl};
 use crate::street::{self, DiveBar, SpotScene};
@@ -282,6 +283,7 @@ pub fn GameScreen() -> impl IntoView {
     // Headlines printed since the paper was last opened: a red dot on the menu.
     let unread_news = RwSignal::new(false);
     let menu = RwSignal::new(false);
+    let calendar = RwSignal::new(false);
     let toasts = StoredValue::new(0u64);
     let voice = StoredValue::new("pops");
     let last_seq = StoredValue::new(None::<u64>);
@@ -294,7 +296,7 @@ pub fn GameScreen() -> impl IntoView {
     let printed = Memo::new(move |_| year.with(Option::is_some));
     let show_end = RwSignal::new(false);
     let busy = RwSignal::new(false);
-    // Weeks skipped, shown going by before their news.
+    // Weeks gone by, shown before their news.
     let passing = RwSignal::new(None::<Passing>);
     // On a phone the player's file is a strip that opens into the full dossier. On a wide
     // screen the file is always open, and this opens the second column.
@@ -452,11 +454,17 @@ pub fn GameScreen() -> impl IntoView {
         }
         let label = lang.get().of("YOU", "TOI");
         match me.with(|m| {
-            m.as_ref()
-                .map(|m| (m.player.city.clone(), m.player.crew.len() as u32 + 1))
+            m.as_ref().map(|m| {
+                let p = &m.player;
+                (
+                    p.city.clone(),
+                    p.crew.len() as u32 + 1,
+                    p.identity.portrait.clone(),
+                )
+            })
         }) {
-            Some((city, crew)) => {
-                fx::set_player(&city, crew, label);
+            Some((city, crew, face)) => {
+                fx::set_player(&city, crew, label, &face);
                 if !flown.get_value() {
                     flown.set_value(true);
                     fx::fly_to_city(&city);
@@ -655,6 +663,8 @@ pub fn GameScreen() -> impl IntoView {
         }
         if menu.get_untracked() {
             menu.set(false);
+        } else if calendar.get_untracked() {
+            calendar.set(false);
         } else if show_lives.get_untracked() {
             show_lives.set(false);
         } else if paper.get_untracked() {
@@ -960,6 +970,22 @@ pub fn GameScreen() -> impl IntoView {
         })
     });
 
+    // From a date in the calendar to the place where something can be done about it.
+    let on_go = Callback::new(move |go: engine::Go| match go {
+        engine::Go::Nowhere => {}
+        engine::Go::City(id) => {
+            fx::fly_to_city(&id);
+            inspect.set(Some(("city".into(), id)));
+        }
+        engine::Go::Street => {
+            if let Some(city) = my_city().filter(|_| dive.with_untracked(Option::is_none)) {
+                on_pick.run(("enter".into(), city));
+            }
+        }
+        engine::Go::Corner(id) => sheet.set(Some(id)),
+        engine::Go::Crew => dossier.set(true),
+    });
+
     // Everything that moves the life on: a turn, a skip, a promotion, an heir, retirement.
     let on_move = Callback::new(move |what: Move| {
         let Some(id) = pid.get_untracked().filter(|_| !busy.get_untracked()) else {
@@ -980,7 +1006,7 @@ pub fn GameScreen() -> impl IntoView {
             match answer {
                 Ok(v) => {
                     let skip = (v.player.life.skip.clone()).filter(|s| skipping && s.turns > 0);
-                    let (line, tick) = (skip.clone(), v.tick);
+                    let (line, now) = (skip.clone(), v.clone());
                     let then = Callback::new(move |()| {
                         busy.set(false);
                         turned.set_value(true);
@@ -990,8 +1016,12 @@ pub fn GameScreen() -> impl IntoView {
                         }
                         ticks.update(|t| *t += 1);
                     });
-                    match skip.filter(|_| !crate::cutin::reduced_motion()) {
-                        Some(skip) => passing.set(Some(Passing { skip, tick, then })),
+                    let show = me.with_untracked(|m| {
+                        let was = m.as_ref().filter(|_| !crate::cutin::reduced_motion())?;
+                        Passing::between(was, &now, skip, then)
+                    });
+                    match show {
+                        Some(p) => passing.set(Some(p)),
                         None => then.run(()),
                     }
                 }
@@ -1099,7 +1129,7 @@ pub fn GameScreen() -> impl IntoView {
             <p class="sr-only" aria-live="polite">{move || toast.get().map(|(_, text, ..)| text)}</p>
             <Transition>
             <Map3D world=shown animate lang on_pick hover mounted/>
-            <TopBar me world lang paper show_lives menu unread_news/>
+            <TopBar me world lang paper show_lives menu unread_news calendar/>
             <LivesMenu open=show_lives lives pid playing=Signal::derive(move || joined.get()) lang/>
             <WorldCard country lang/>
             {move || ready.get().then(|| if joined.get() {
@@ -1166,7 +1196,8 @@ pub fn GameScreen() -> impl IntoView {
             })}
             <RecapCard recap=away lang fill=fill_here weekly on_paper=Callback::new(move |_| paper.set(true))/>
             {move || (ready.get() && joined.get()).then(|| view! { <LifeCards me lang fill=fill_here year show_end show_lives busy on_move/> })}
-            <WeeksGoBy passing lang/>
+            <WeekChange passing lang/>
+            <CalendarSheet me lang fill=fill_here open=calendar on_go/>
             <Celebration queue=celebrations lang fill=fill_here/>
             <HoverCard hover world me lang/>
             <DiveBar dive place world me lang/>
@@ -1229,6 +1260,7 @@ fn TopBar(
     show_lives: RwSignal<bool>,
     menu: RwSignal<bool>,
     unread_news: RwSignal<bool>,
+    calendar: RwSignal<bool>,
 ) -> impl IntoView {
     Effect::new(move |_| {
         if paper.get() {
@@ -1239,7 +1271,8 @@ fn TopBar(
         <header class="topbar">
             <span class="brand">"The Daily Ledger"</span>
             <div class="topdate">
-                {move || world.get().map(|w| {
+                <DateBlock me lang open=calendar/>
+                {move || world.get().filter(|_| me.with(Option::is_none)).map(|w| {
                     let (date, era) = (w.date, w.era);
                     view! {
                         <b class="stamp">{move || i18n::day(lang.get(), &date)}</b>
@@ -1514,8 +1547,7 @@ fn FilePanel(
     let get = move |f: fn(&PlayerView) -> i64| {
         Signal::derive(move || me.with(|m| m.as_ref().map_or(0, f)))
     };
-    // Cash, pressure, corners and energy live in the resource strip at the top.
-    let respect = get(|v| v.player.respect.into());
+    // Cash, respect, rank, pressure, corners and energy live in the strip at the top.
     let standing = get(|v| v.player.standing.into());
     let name = move || {
         me.with(|m| {
@@ -1571,10 +1603,8 @@ fn FilePanel(
             </header>
             <LifePanel me lang fill/>
             <dl class="esteem">
-                <dt>{tx(Key::Respect)}</dt><dd>{respect}</dd>
                 <dt>{tx(Key::Standing)}</dt><dd>{standing}</dd>
             </dl>
-            <RepBar me lang/>
             {move || {
                 let l = lang.get();
                 let (text, city, corner, target) = me.with(|m| {
@@ -1719,7 +1749,8 @@ fn ActionBar(
                         } else {
                             i18n::act_effect(lang.get(), act)
                         }}</em>
-                        <span class="cost">{(0..cost).map(|_| view! { <i></i> }).collect_view()}</span>
+                        // The same tiles as the energy at the top; the ones you are missing are hollow.
+                        <span class="cost">{(0..cost).map(|c| view! { <i class:short=move || { c >= hustle() }></i> }).collect_view()}</span>
                     </button>
                 }
             }).collect_view()}

@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use engine::{Event, EventKind, Job, Recap, Text, titles};
+use engine::{Event, EventKind, Job, Recap, Text};
 use leptos::prelude::*;
 
 use crate::PlayerView;
@@ -12,38 +12,6 @@ fn tr(lang: Lang, key: Key, pairs: &[(&str, String)]) -> String {
     pairs.iter().fold(t(lang, key).to_string(), |s, (k, v)| {
         s.replace(&format!("{{{k}}}"), v)
     })
-}
-
-#[component]
-pub fn RepBar(me: RwSignal<Option<PlayerView>>, lang: RwSignal<Lang>) -> impl IntoView {
-    let state = Memo::new(move |_| {
-        me.with(|m| {
-            m.as_ref()
-                .map(|m| (m.player.rep, m.player.level(), m.player.identity.gender))
-        })
-    });
-    move || {
-        let (rep, level, g) = state.get()?;
-        let say = move |l: Lang, x: &engine::Text| engine::gendered(l.pick(x), g);
-        let all = titles();
-        let cur = &all[level];
-        let next = all.get(level + 1);
-        let pct = next.map_or(100.0, |n| {
-            f64::from(rep - cur.rep) / f64::from((n.rep - cur.rep).max(1)) * 100.0
-        });
-        Some(view! {
-            <div class="rank">
-                <span class="title-badge">{move || say(lang.get(), &cur.name)}</span>
-                <div class="repbar"><div style=format!("width: {pct:.1}%")></div></div>
-                <small>
-                    {move || match next {
-                        Some(n) => tr(lang.get(), Key::NextTitle, &[("title", say(lang.get(), &n.name)), ("n", n.rep.to_string())]),
-                        None => t(lang.get(), Key::TopTitle).to_string(),
-                    }}
-                </small>
-            </div>
-        })
-    }
 }
 
 #[component]
