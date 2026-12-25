@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Walls, propGeometry } from '/js/brick.js';
 import { PAINTS } from '/js/places.js';
+import { gable } from '/js/town.js';
 
 const T = (water, trees, mark, more = {}) => ({ water, trees, mark, ...more });
 const THEMES = {
@@ -120,9 +121,12 @@ export class Kit {
     if (geo.index) geo.dispose();
   }
 
-  /** A box standing on `y`. */
+  /** A box standing on `y`. Nobody ever sees the side it stands on. */
   box(w, h, d, color, x, y, z, lit = false, turn = 0) {
     const geo = new THREE.BoxGeometry(w, h, d);
+    // Faces in order: east, west, top, bottom, south, north. The home view never looks from the north.
+    const face = [...geo.index.array];
+    geo.setIndex(this.south ? [...face.slice(0, 18), ...face.slice(24, 30)] : [...face.slice(0, 18), ...face.slice(24)]);
     if (turn) geo.rotateY(turn);
     this.add(geo, color, x, y + h / 2, z, lit);
   }
@@ -141,7 +145,7 @@ export class Kit {
     const from = new THREE.Vector3(...a);
     const to = new THREE.Vector3(...b);
     const way = to.clone().sub(from);
-    const geo = new THREE.CylinderGeometry(r, r, way.length(), 5);
+    const geo = new THREE.CylinderGeometry(r, r, way.length(), 5, 1, true);
     geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize()));
     from.add(to).multiplyScalar(0.5);
     this.add(geo, color, from.x, from.y, from.z, lit);
@@ -159,7 +163,8 @@ export class Kit {
       }
       for (const g of list) g.dispose();
       const Material = lit ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
-      const mesh = new THREE.Mesh(out, keep(new Material({ vertexColors: true })));
+      // Boxes have no bottom: their shadow is cast by the faces that look at the light.
+      const mesh = new THREE.Mesh(out, keep(new Material({ vertexColors: true, shadowSide: THREE.FrontSide })));
       mesh.castShadow = !lit;
       return mesh;
     })].filter(Boolean);
@@ -167,26 +172,38 @@ export class Kit {
 }
 
 /** The landmark, standing at (x, z) at the far edge of the city. */
-export function landmark(kit, kind, x, z, theme, name) {
+export function landmark(kit, kind, x, z, theme, name, town) {
   const at = (dx, y, dz = 0) => [x + dx, y, z + dz];
+  const { night } = town;
+  /** A piece of building with real windows, `w` wide and `d` deep, its foot at `y`. */
+  const wall = (front, w, h, d, dx, y = 0, dz = 0, more = {}) => town.block(x + dx - w / 2, x + dx + w / 2, z + dz - d / 2, z + dz + d / 2, h, { s: front, e: front, y, roof: 'r_gravel', ...more });
+  /** Light thrown up a wall, or lying on the ground. */
+  const flood = (dx, y, dz, w, h, color = 0xffb060, strength = 0.5, up = true) => { if (night) kit.walls.light(x + dx, y, z + dz, w, h, color, strength, up); };
   const stone = 0xb9b2a2;
   const make = {
     spire() {
-      kit.box(34, 90, 30, 0x4d5261, ...at(0, 0));
-      kit.box(24, 40, 21, 0x5b6172, ...at(0, 90));
-      kit.box(14, 22, 13, 0x6a7184, ...at(0, 130));
-      kit.post(3, 0.4, 40, 0xe8e2d2, ...at(0, 152));
-      for (const h of [90, 130, 152]) kit.box(h === 90 ? 35 : h === 130 ? 25 : 15, 1.6, h === 90 ? 31 : h === 130 ? 22 : 14, 0xffd27a, ...at(0, h), true);
-      for (let i = 0; i < 9; i++) kit.box(30, 1.6, 0.8, 0xffcf7a, ...at(0, 10 + i * 9, 15.4), true);
-      kit.ball(1.8, 0xff3b30, ...at(0, 193), true);
+      let y = 0;
+      for (const [w, h, d, part] of [[50, 34, 38, [0, 0, 1, 0.42]], [38, 74, 30, [0.05, 0.2, 0.95, 1]], [28, 34, 23, [0.1, 0.55, 0.9, 1]], [17, 20, 15, [0.2, 0.7, 0.8, 1]]]) {
+        y = wall('t_step', w, h, d, 0, y, 0, { part, tint: 0xfff0dc, rim: 1.4 });
+        flood(0, y - 5, d / 2 + 0.8, w * 1.5, 22, 0xffb45a, 0.55);
+      }
+      kit.post(5, 3.4, 12, 0xd8ccb8, ...at(0, y), false, 10);
+      kit.post(3.6, 2.6, 5, 0xffd890, ...at(0, y + 12), night, 10);
+      kit.post(1.6, 0.3, 38, 0xe8e2d2, ...at(0, y + 17), false, 6);
+      kit.ball(1.6, 0xff3b30, ...at(0, y + 55), true);
+      flood(0, y + 14, 6, 60, 60, 0xffb860, 0.5);
     },
     hall() {
-      kit.box(70, 34, 50, stone, ...at(0, 0));
-      kit.box(24, 80, 24, stone, ...at(0, 34));
-      kit.post(14, 8, 22, 0x6f8f86, ...at(0, 114));
-      kit.post(1.6, 1, 14, 0xe8b330, ...at(0, 136));
-      kit.ball(5, 0xfff2c8, ...at(0, 100, 12), true);
-      for (let i = 0; i < 7; i++) kit.box(5, 16, 0.8, 0xffcf7a, ...at(-27 + i * 9, 8, 25.4), true);
+      wall('precinct', 38, 26, 44, -19, 0, 0, { tint: 0xfff4e4 });
+      wall('precinct', 38, 26, 44, 19, 0, 0, { tint: 0xfff4e4 });
+      const y = wall('t_step', 25, 82, 25, 0, 0, 2, { tint: 0xfff4e4 });
+      kit.post(6, 6, 0.8, night ? 0xfff2c8 : 0xf4ecd8, ...at(0, y - 9, 14.6), night, 20);
+      kit.add(new THREE.CylinderGeometry(5.6, 5.6, 1, 20).rotateX(Math.PI / 2), night ? 0xfff2c8 : 0xf4ecd8, ...at(0, y - 9, 14.8), night);
+      kit.box(0.6, 4.4, 0.4, 0x2a2028, ...at(0, y - 9, 15.4)); kit.box(3.4, 0.6, 0.4, 0x2a2028, ...at(1.4, y - 9.3, 15.4));
+      kit.post(13, 9, 10, 0x6f9a8c, ...at(0, y), false, 8);
+      kit.post(9, 1.4, 20, 0x5f8a7e, ...at(0, y + 10), false, 8);
+      kit.post(1.2, 0.8, 12, 0xe8b330, ...at(0, y + 30), false, 6);
+      flood(0, 60, 15.6, 50, 90, 0xffb860, 0.45);
     },
     bridge() {
       const ink = theme.ink ?? 0xc2452d;
@@ -224,30 +241,35 @@ export function landmark(kit, kind, x, z, theme, name) {
       make.dome(60);
     },
     dome(dx = 0) {
-      kit.box(80, 20, 34, 0xd9d3c4, ...at(dx, 0));
-      for (let i = 0; i < 9; i++) kit.post(1.6, 1.6, 18, 0xfaf5e8, ...at(dx - 34 + i * 8.5, 1, 19));
+      for (const s of [-1, 1]) wall('precinct', 40, 21, 34, dx + s * 20, 0, 0, { tint: 0xffffff, rim: 1.4 });
+      flood(dx, 40, 19, 80, 60, 0xffd890, 0.5);
+      for (let i = 0; i < 9; i++) kit.post(1.3, 1.3, 20, 0xfaf5e8, ...at(dx - 18 + i * 4.5, 1, 20.4));
       kit.post(17, 17, 18, 0xe8e2d2, ...at(dx, 20), false, 16);
       const cap = new THREE.SphereGeometry(18, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2);
       kit.add(cap, theme.snow ? 0xe8b330 : 0xefe9da, ...at(dx, 38));
       kit.post(3, 2, 9, 0xe8b330, ...at(dx, 55), true);
-      kit.box(60, 5, 0.8, 0xffcf7a, ...at(dx, 7, 17.4), true);
+      kit.box(42, 2, 6, 0xf4eee0, ...at(dx, 21, 19));
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; kit.box(1.6, 9, 1.6, night ? 0xffd488 : 0x5a5a6a, ...at(dx + Math.cos(a) * 16.6, 24, Math.sin(a) * 16.6), night); }
     },
     lighthouse() {
       for (let i = 0; i < 5; i++) kit.post(11 - i * 1.3, 9.7 - i * 1.3, 18, i % 2 ? 0xd43b2c : 0xf4efe2, ...at(0, i * 18, -14), false, 14);
       kit.post(5, 5, 8, 0xfff2b0, ...at(0, 90, -14), true, 12);
       kit.post(7, 0.4, 8, 0xd43b2c, ...at(0, 98, -14), false, 12);
       kit.box(16, 14, 0.4, 0xfff6c8, ...at(-13, 87, -14), true);
-      kit.box(44, 6, 40, 0x5b564c, ...at(0, -3, -14));
+      for (let i = 0; i < 9; i++) kit.post(9 + (i % 3) * 3, 5, 5 + (i % 4) * 2, 0x5b564c, ...at(Math.cos(i * 0.7) * 17, -2, -14 + Math.sin(i * 0.7) * 15), false, 5);
+      town.house('t_home', x + 14, x + 28, z - 20, z - 11, { y: 3, h: 6 });
+      kit.add(gable(15, 5, 10), 0x7a3a30, ...at(21, 9, -15.5));
+      flood(0, 94, -8, 90, 90, 0xfff0b0, 0.8);
     },
     stacks() {
-      kit.box(120, 26, 40, 0x3f3a38, ...at(0, 0));
-      for (let i = 0; i < 6; i++) kit.add(new THREE.CylinderGeometry(0.1, 14, 10, 4).rotateY(Math.PI / 4), 0x55504b, ...at(-50 + i * 20, 31));
+      for (let i = 0; i < 4; i++) wall('warehouse', 30, 24, 40, -45 + i * 30, 0, 0, { e: 'side', tint: 0xd8c0b8 });
+      flood(0, 0.5, 26, 150, 40, 0xff8a40, 0.5, false);
+      for (let i = 0; i < 6; i++) { kit.add(gable(34, 6, 16).rotateY(Math.PI / 2), 0x55504b, ...at(-50 + i * 20, 24)); kit.box(0.4, 3.4, 28, night ? 0xffa850 : 0x8aa0ac, ...at(-45.6 + i * 20, 25.4), night); }
       [-42, -14, 14, 42].forEach((dx, i) => {
         kit.post(6, 4.4, 88 + (i % 2) * 14, 0x7a5046, ...at(dx, 26, -10), false, 12);
         kit.post(4.7, 4.7, 3, 0xff6a2a, ...at(dx, 112 + (i % 2) * 14, -10), true, 12);
         for (let s = 0; s < 4; s++) kit.ball(5 + s * 2.5, 0x4b4c55, ...at(dx + s * 9, 126 + s * 10 + (i % 2) * 14, -10));
       });
-      for (let i = 0; i < 14; i++) kit.box(5, 9, 0.8, 0xff9a3c, ...at(-55 + i * 8.5, 7, 20.4), true);
     },
     silos() {
       for (let i = 0; i < 7; i++) {
@@ -289,11 +311,14 @@ export function landmark(kit, kind, x, z, theme, name) {
       for (let i = 0; i < 8; i++) kit.box(5, 2, 3, PAINTS[i % 5], ...at(-40 + i * 11, 1.8, i % 2 ? 33 : 28));
     },
     hotels() {
-      [0xf7a8b8, 0x9fe0d0, 0xffe0a0, 0xc9b6f0, 0xffb38a].forEach((c, i) => {
-        const h = 42 + ((i * 17) % 30);
-        kit.box(26, h, 18, c, ...at(-68 + i * 34, 0));
-        kit.box(4, h + 14, 2, [0xff3fa4, 0x37e0ff][i % 2], ...at(-68 + i * 34, 0, 10), true);
-        for (let r = 0; r * 9 + 12 < h; r++) kit.box(27, 1, 19, [0x37e0ff, 0xff3fa4][i % 2], ...at(-68 + i * 34, 9 + r * 9), true);
+      [[0xffb8c8, 't_deco', 34], [0xb0f0e0, 't_slab', 66], [0xffe8b0, 't_deco', 42], [0xd8c4ff, 't_slab', 54], [0xffc09a, 't_deco', 36], [0xb8e0ff, 't_slab', 74]].forEach(([c, front, h], i) => {
+        const dx = -88 + i * 34;
+        const y = wall(front, 28, h, 20, dx, 0, i % 2 ? -4 : 2, { tint: new THREE.Color(c).multiplyScalar(1.15).getHex() });
+        const neon = [0xff3fa4, 0x37e0ff][i % 2];
+        kit.box(2.4, 14, 1.4, neon, ...at(dx, y - 3, i % 2 ? 6.6 : 12.6), true);
+        kit.box(29, 0.7, 0.8, neon, ...at(dx, y + 0.6, i % 2 ? 6.4 : 12.4), true);
+        flood(dx, y, i % 2 ? 8 : 14, 46, 34, neon, 0.5);
+        for (const k of [-10, 10]) town.tree(x + dx + k, z + 21, 1.1, 1);
       });
     },
     boat() {
@@ -313,7 +338,9 @@ export function landmark(kit, kind, x, z, theme, name) {
       kit.box(7, 74, 4, 0x5a3015, ...at(0, 88));
       kit.box(12, 18, 4, 0xffd27a, ...at(0, 160), true);
       for (const dx of [-2, 0, 2]) kit.box(0.6, 118, 6.4, 0xfff6d8, ...at(dx, 44), true);
-      kit.box(60, 16, 26, 0x4a3226, ...at(0, 0));
+      wall('cinema', 34, 21, 26, -17, 0, 0, { tint: 0xf0c8b0 });
+      wall('store', 34, 21, 26, 17, 0, 0, { tint: 0xf0c8b0 });
+      flood(0, 60, 8, 120, 130, 0xffa040, 0.5);
     },
     derricks() {
       for (const [dx, s] of [[-52, 0.8], [0, 1.15], [48, 0.9]]) {
@@ -333,21 +360,27 @@ export function landmark(kit, kind, x, z, theme, name) {
       for (const [dx, dz] of [[0, 0], [7, 5], [-7, 5]]) kit.post(2.4, 2.4, 118, 0xc9c4b6, ...at(dx, 0, dz));
       kit.add(new THREE.IcosahedronGeometry(18, 1), 0xffc45a, ...at(0, 130, 3), true);
       kit.post(12, 12, 4, 0x4d5261, ...at(0, 110, 3), false, 16);
-      kit.box(70, 36, 24, 0x6a8fb0, ...at(48, 0, -10));
+      wall('t_glass', 32, 74, 24, 46, 0, -12);
+      wall('t_glass', 28, 52, 24, -44, 0, -12, { part: [0, 0, 1, 0.7] });
+      kit.post(20, 20, 3, 0x6a6478, ...at(0, 118, 3), false, 20);
+      flood(0, 131, 6, 110, 110, 0xffc45a, 0.8);
     },
     mission() {
-      kit.box(76, 26, 30, 0xd9b98a, ...at(0, 0));
-      kit.box(30, 38, 6, 0xe6c898, ...at(0, 0, 15));
+      wall('t_side', 76, 26, 30, 0, 0, 0, { tint: 0xffe2b8, roof: 'r_tile' });
+      wall('t_side', 30, 38, 6, 0, 0, 15, { tint: 0xfff0d0, rim: 0 });
+      flood(0, 20, 20, 90, 60, 0xffb860, 0.6);
       const top = new THREE.CylinderGeometry(15, 15, 6, 20, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2);
       kit.add(top, 0xe6c898, ...at(0, 38, 15));
       kit.box(9, 16, 1, 0xffb25a, ...at(0, 0, 18.4), true);
       kit.ball(3, 0xe8b330, ...at(0, 44, 18), true);
-      for (const dx of [-32, 32]) { kit.box(14, 52, 14, 0xd9b98a, ...at(dx, 0, 8)); kit.box(8, 8, 15, 0xffd27a, ...at(dx, 40, 8), true); }
+      for (const dx of [-32, 32]) { wall('t_side', 14, 52, 14, dx, 0, 8, { tint: 0xffe8c4 }); kit.post(8, 1, 9, 0xa8482c, ...at(dx, 52, 8), false, 8); kit.box(8, 8, 15, 0xffd27a, ...at(dx, 40, 8), true); }
     },
     casino() {
       [[-60, 70, 0xffc933, 0xff3fa4], [0, 104, 0xff3fa4, 0x37e0ff], [58, 60, 0x37e0ff, 0xffc933]].forEach(([dx, h, a, b]) => {
-        kit.box(30, h, 26, 0x33203a, ...at(dx, 0));
-        for (let r = 0; r * 10 < h; r++) kit.box(31, 1.8, 27, r % 2 ? a : b, ...at(dx, 4 + r * 10), true);
+        wall('t_slab', 32, h, 26, dx, 0, 0, { tint: 0xf0d8f0 });
+        for (const s of [-1, 1]) kit.box(1.2, h, 1.2, s < 0 ? a : b, ...at(dx + s * 16.4, 0, 13.4), true);
+        for (let r = 1; r * 26 < h + 20; r++) kit.box(33.4, 1.2, 27.6, r % 2 ? a : b, ...at(dx, Math.min(h, r * 26)), true);
+        flood(dx, h, 16, 70, 70, a, 0.6);
         kit.box(8, 30, 3, a, ...at(dx, h), true);
       });
       kit.box(5, 56, 5, 0xf4efe2, ...at(-28, 0, 26));
@@ -357,10 +390,10 @@ export function landmark(kit, kind, x, z, theme, name) {
     },
     mesa() {
       for (const [dx, r, h] of [[-46, 34, 62], [34, 46, 44], [84, 20, 74]]) {
-        kit.post(r, r * 0.72, h, 0x9c5232, ...at(dx, 0, -24), false, 9);
-        kit.post(r * 0.74, r * 0.7, 6, 0xc4744a, ...at(dx, h, -24), false, 9);
+        // Layers of rock, each a little narrower and of another red.
+        kit.post(r * 1.7, r * 1.02, h * 0.34, 0x9a5836, ...at(dx, -2, -24), false, 11);
+        [0xa85a38, 0xc47a4e, 0x9c4e30, 0xcf8658].forEach((c, i) => kit.post(r * (1 - i * 0.05), r * (0.97 - i * 0.05), h * 0.18, c, ...at(dx, h * 0.3 + i * h * 0.18, -24), false, 11));
       }
-      kit.ball(17, 0xffc06a, ...at(-2, 112, -60), true);
     },
     balloons() {
       [[-70, 96, 0xe0261d], [-24, 132, 0xffc933], [22, 88, 0x37a0e0], [64, 126, 0xff7ab0], [96, 78, 0x6fcf7a]].forEach(([dx, y, c]) => {
@@ -412,9 +445,10 @@ export function landmark(kit, kind, x, z, theme, name) {
       kit.ball(1.8, 0xff3b30, ...at(0, 173), true);
     },
     temple() {
-      kit.box(58, 40, 34, 0xd9d6cf, ...at(0, 0));
+      wall('t_side', 58, 40, 34, 0, 0, 0, { tint: 0xffffff });
+      flood(0, 45, 20, 110, 100, 0xffe0b0, 0.7);
       for (const [dx, h] of [[-26, 74], [0, 96], [26, 74]]) for (const dz of [-14, 14]) {
-        kit.box(9, h - 20, 9, 0xe8e5de, ...at(dx, 0, dz));
+        wall('t_side', 9, h - 20, 9, dx, 0, dz, { tint: 0xffffff });
         kit.post(6.4, 0.2, 26, 0xf4f1e8, ...at(dx, h - 20, dz), false, 4);
       }
       kit.ball(2.4, 0xffd27a, ...at(0, 104, 14), true);
@@ -437,8 +471,9 @@ export function landmark(kit, kind, x, z, theme, name) {
         kit.beam(at(Math.cos(t) * 36, 3, Math.sin(t) * 36), at(Math.cos(t) * 14, 42, Math.sin(t) * 14), 1, 0xbfe9ff, true);
       }
       kit.post(5, 0.6, 72, 0xe4f7ff, ...at(0, 3), true, 10);
-      kit.box(20, 86, 20, 0x8a7f6b, ...at(82, 0));
-      kit.box(21, 6, 21, 0xffcf7a, ...at(82, 78), true);
+      wall('t_step', 24, 84, 22, 82, 0, -8);
+      wall('t_glass', 28, 62, 22, -82, 0, -8);
+      flood(0, 0.6, 0, 150, 130, 0x50c0ff, 0.5, false);
     },
     star() {
       kit.post(120, 20, 104, theme.hills, ...at(0, 0, -86), false, 7);
@@ -453,6 +488,16 @@ export function landmark(kit, kind, x, z, theme, name) {
     },
   };
   make[kind]?.();
+  // What stands in the water needs a foot; what stands on land, a square with lamps.
+  const afloat = ['ship', 'boat', 'bridge', 'lighthouse'].includes(kind);
+  if (kind !== 'mesa' && kind !== 'star' && kind !== 'letters' && !(afloat && theme.water === 'sea')) {
+    const [w, d] = [230, 78];
+    if (theme.water === 'sea') kit.box(w, 5, d, 0x6a625c, x, -4.4, z + 4);
+    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) {
+      kit.walls.floor('g_yard', w / 6, d / 2, x - w / 2 + (i + 0.5) * (w / 6), 0.75, z + 4 + (s * d) / 4, theme.land ? 0xf0d0a8 : 0xe0d4cc);
+      if (s > 0) { town.lamp(x - w / 2 + (i + 0.5) * (w / 6), z + 4 + d / 2 - 4, 7); town.tree(x - w / 2 + i * (w / 6) + 4, z + d / 2, 1, 0.7); }
+    }
+  }
 }
 
 /** Hills along the horizon, behind the city and beside it. */
@@ -461,12 +506,14 @@ export function hills(kit, theme, half, rand) {
   for (let i = 0; i < 22; i++) {
     const t = Math.PI * (-0.12 + (i / 21) * 1.24);
     const back = i % 2;
-    const r = half + (back ? 520 : 390) + rand() * 90;
-    const h = (back ? 120 : 62) + rand() * 70;
+    const r = half + (back ? 720 : 520) + rand() * 110;
+    const h = (back ? 130 : 56) + rand() * 70;
     const w = 120 + rand() * 80;
     const [x, z] = [Math.cos(t) * r, -Math.sin(t) * r];
     const sides = 7 + (i % 3);
-    kit.add(new THREE.CylinderGeometry(w * 0.1, w, h, sides).rotateY(rand() * 3).scale(1.25, 1, 1), theme.hills, x, h / 2 - 3, z);
+    const rock = new THREE.CylinderGeometry(w * 0.1, w, h, sides, 2).rotateY(rand() * 3).scale(1.25, 1, 1).toNonIndexed();
+    rock.computeVertexNormals();
+    kit.add(rock, theme.hills, x, h / 2 - 3, z);
     if (theme.snow || (back && h > 150)) kit.add(new THREE.CylinderGeometry(w * 0.09, w * 0.42, h * 0.38, sides).scale(1.27, 1, 1), 0xe4ebf4, x, h * 0.82 - 2, z);
   }
 }

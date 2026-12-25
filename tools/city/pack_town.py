@@ -1,6 +1,6 @@
 """The second sheet: what fronts_town.py made, and what lies on the ground or hangs on a roof: python pack_town.py ROOT OUT"""
 import sys,json,os,random,math
-from PIL import Image,ImageDraw,ImageFilter,ImageChops
+from PIL import Image,ImageDraw,ImageFont,ImageFilter,ImageChops
 R,O=sys.argv[1:3]; S=3; rnd=random.Random(5)
 def speck(w,h,color,amount=10,seed=0):
     """Plain ground is never one colour."""
@@ -71,13 +71,20 @@ def signs():
     o['b_palm']=im
     im,d=board((242,196,62)); c(52,36,30,fill=(24,20,24,255)); [c(52,36,q,outline=(74,66,72,255),width=S) for q in(26,22,18,14)]; c(52,36,10,fill=(206,40,46,255)); c(52,36,2,fill=(242,196,62,255))
     d.line((112*S,8*S,112*S,34*S,78*S,50*S),fill=(24,20,24,255),width=3*S); c(112,10,6,fill=(24,20,24,255)); d.polygon([(p[0]*S,p[1]*S) for p in((72,48),(82,44),(86,52),(76,56))],fill=(206,40,46,255)); o['b_disc']=im
-    # Spray paint for a blind wall: fat letters nobody can read, a crown, drips.
-    im,d=board((94,62,56),170,72)
-    for k,(x,col) in enumerate(((22,(250,196,60)),(56,(232,70,110)),(92,(64,182,200)),(128,(126,206,96)))):
-        pts=[(x+dx*17+rnd.uniform(-3,3),38+dy*20+rnd.uniform(-3,3)) for dx,dy in((-1,-.7),(-.2,-1),(.5,-.6),(1.1,-.9),(.9,.1),(1.2,.9),(.2,.6),(-.5,1),(-1.1,.6),(-.7,0))]
-        for grow,c2 in((7,(20,18,30)),(4,(250,246,236)),(0,col)): d.line([(a*S,b*S) for a,b in pts+pts[:2]],fill=(*c2,255),width=(6+grow)*S,joint='curve'); d.polygon([(a*S,b*S) for a,b in pts],fill=(*c2,255))
-        d.ellipse(((x-4)*S,33*S,(x+4)*S,41*S),fill=(20,18,30,255)); d.line(((x-8)*S,26*S,(x+3)*S,22*S),fill=(255,255,255,200),width=2*S); d.line((x*S,58*S,x*S,(64+k%3*2)*S),fill=(*col,255),width=2*S)
-    d.polygon([(p[0]*S,p[1]*S) for p in((62,13),(60,2),(68,8),(74,0),(80,8),(88,2),(86,13))],fill=(250,196,60,255),outline=(20,18,30,255)); o['b_wall']=im
+    # Spray paint for a blind wall: three fat letters falling over each other, a crown, an arrow, drips.
+    im,d=board((94,62,56),170,72); f=ImageFont.truetype(R+'/dl/f/AlfaSlabOne-Regular.ttf',58*S)
+    for x,y,q in((20,20,26),(60,52,30),(112,16,28),(150,50,24)): d.ellipse(((x-q)*S,(y-q*.6)*S,(x+q)*S,(y+q*.6)*S),fill=(56,120,150,120))
+    for k,(ch,x,turn,a,b) in enumerate((('C',34,9,(255,214,70),(240,96,40)),('T',84,-7,(255,120,170),(190,40,120)),('C',132,8,(150,240,220),(40,140,190)))):
+        g=Image.new('L',im.size); ImageDraw.Draw(g).text((x*S,40*S),ch,font=f,fill=255,anchor='mm',stroke_width=2*S); g=g.rotate(turn,Image.BICUBIC,center=(x*S,40*S))
+        grow=lambda n: g.filter(ImageFilter.MaxFilter(n*2+1))
+        fill=Image.new('RGB',im.size); fd=ImageDraw.Draw(fill)
+        for y in range(im.height): e=y/im.height; fd.line((0,y,im.width,y),fill=tuple(int(p+(q-p)*e) for p,q in zip(a,b)))
+        im.paste((18,16,30),(3*S,3*S),grow(7)); im.paste((250,246,236),(0,0),grow(6)); im.paste((18,16,30),(0,0),grow(4)); im.paste(fill,(0,0),g)
+    d=ImageDraw.Draw(im,'RGBA')
+    d.polygon([(p[0]*S,p[1]*S) for p in((70,11),(67,1),(76,6),(84,0),(92,6),(101,1),(98,11))],fill=(255,214,70,255),outline=(18,16,30,255))
+    d.line([(p[0]*S,p[1]*S) for p in((146,66),(160,60),(158,40))],fill=(255,120,170,255),width=4*S); d.polygon([(p[0]*S,p[1]*S) for p in((151,42),(165,42),(157,30))],fill=(255,120,170,255))
+    for x,l in((30,8),(88,12),(128,9)): d.line((x*S,58*S,x*S,(58+l)*S),fill=(250,246,236,220),width=S)
+    o['b_wall']=im
     # One car of the elevated line, sprayed from end to end; its windows are lit.
     im,d=board((142,44,40),200,44); d.rectangle((0,0,200*S,5*S),fill=(150,146,140,255)); d.rectangle((0,38*S,200*S,44*S),fill=(38,34,36,255))
     for i,col in enumerate(((250,190,50),(60,170,196),(230,80,130),(240,236,220),(110,190,90),(240,120,40))): d.polygon([((i*34-8+a)*S,b*S) for a,b in((0,38),(12,24),(20,30),(34,22),(42,38))],fill=(*col,255))

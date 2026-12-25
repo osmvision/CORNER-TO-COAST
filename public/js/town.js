@@ -30,8 +30,8 @@ const STYLES = {
     towers: ['t_slab', 't_glass', 't_slab'], kinds: { rows: 5, ring: 2, court: 0.6, park: 1, lot: 1.2, pool: 2.2, church: 0.6, homes: 1 },
   },
   adobe: {
-    houses: { t_adobe: 7, t_pueblo: 6, t_stucco: 2, t_dingbat: 1, t_deco: 1, t_slab: 1.4, t_glass: 1 },
-    paint: [0xffffff, 0xffe6cc, 0xffd4b4, 0xf6dcc8, 0xffeedc], side: ['t_side'], sideTint: 0xf0a878, roofs: ['r_gravel'], roofTint: 0xf0c8a0, rim: 0xe0a47c,
+    houses: { t_adobe: 6, t_pueblo: 6, t_stucco: 4, t_dingbat: 2, t_deco: 2.5, t_slab: 2, t_glass: 1.4, store: 1 },
+    paint: [0xffffff, 0xffdcb8, 0xffc49c, 0xf6e4d0, 0xffeedc, 0xf0c0a8], side: ['t_side'], sideTint: 0xf0a878, lawn: 0xe8c894, roofs: ['r_gravel', 'r_gravel', 'r_tile'], roofTint: 0xf0c8a0, rim: 0xe0a47c,
     towers: ['t_slab', 't_glass'], kinds: { rows: 4, ring: 1, court: 0.3, park: 0.5, lot: 1.4, pool: 1.2, church: 1, dirt: 1.6, homes: 1.6 },
   },
   creole: {
@@ -98,6 +98,15 @@ const TREES = {
   ]),
 };
 
+/** A barrel on four legs, as every roof over six floors has one. */
+const tank = () => shape([
+  [new THREE.CylinderGeometry(2.5, 2.6, 4.6, 10, 1, true).translate(0, 5.3, 0), 0x8a5a3e],
+  ...[3.6, 6.6].map((y) => [new THREE.CylinderGeometry(2.72, 2.72, 0.35, 10, 1, true).translate(0, y, 0), 0x3a2c2c]),
+  [new THREE.CylinderGeometry(0.1, 3, 2, 10, 1, true).translate(0, 8.6, 0), 0x5a3e36],
+  [new THREE.CylinderGeometry(2.7, 2.7, 0.4, 10).translate(0, 2.8, 0), 0x3a3034],
+  ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [new THREE.CylinderGeometry(0.22, 0.22, 2.8, 3, 1, true).translate(a * 1.6, 1.4, b * 1.6), 0x3a3034]),
+]);
+
 /** The same trees for somebody who is far away. */
 const FAR = {
   tree: (snow) => shape([[new THREE.IcosahedronGeometry(3, 0).scale(1, 0.9, 1).translate(0, 4.6, 0), snow ? 0xb8c8d0 : 0x4a7848], [new THREE.CylinderGeometry(0.3, 0.4, 2.4, 3, 1, true).translate(0, 1.2, 0), 0x5a4030]]),
@@ -110,7 +119,9 @@ export class Town {
   /** `kind` of trees; `night` lights the lamps. */
   constructor(kit, { style = 'brick', trees = 'tree', snow = false } = {}, rand, night) {
     Object.assign(this, { kit, trees, snow, rand, night, s: STYLES[style] ?? STYLES.brick });
-    this.dim = night ? 0.62 : 0.68;
+    this.dim = night ? 0.66 : 0.62;
+    /** The light that falls on every wall: the last sun, or the lamps. */
+    this.sun = new THREE.Color(night ? 0xffe8e0 : 0xfff0d6).multiplyScalar(night ? 1.22 : 1.12);
   }
 
   pick(list) { return list[Math.floor(this.rand() * list.length)]; }
@@ -122,18 +133,18 @@ export class Town {
   }
 
   tree(x, z, scale = 0.8 + this.rand() * 0.45, y = Y) {
-    if (this.far) {
+    if (this.far || this.faint) {
       if (this.rand() < 0.4) return;
-      const kind = TREES[this.trees] ? this.trees : 'tree';
+      const kind = FAR[this.trees] ? this.trees : 'tree';
       this.kit.stand(once(`far-${kind}${this.snow}`, () => FAR[kind](this.snow)), x, y, z, this.rand() * 6, scale);
       return;
     }
-    const kind = TREES[this.trees] ? this.trees : null;
+    const kind = this.trees === 'cactus' && this.rand() < 0.4 ? 'palm' : TREES[this.trees] ? this.trees : null;
     if (!kind) { this.kit.prop(`tree${Math.floor(this.rand() * 3)}`, x, y, z, this.rand() * 6, scale, this.snow ? 0xdfe8ee : null); return; }
     this.kit.stand(once(kind + this.snow, () => TREES[kind](this.snow)), x, y, z, this.rand() * 6, scale);
   }
 
-  car(x, z, turn = 0, y = Y) { if (!this.far) this.kit.prop(this.rand() < 0.2 ? 'stationwagon' : 'sedan', x, y, z, turn, 1, this.pick(PAINTS)); }
+  car(x, z, turn = 0, y = Y) { if (!this.far && !this.faint) this.kit.prop(this.rand() < 0.2 ? 'stationwagon' : 'sedan', x, y, z, turn, 1, this.pick(PAINTS)); }
 
   /** A lamp on a post, its light on the ground around it. */
   lamp(x, z, h = 5.4) {
@@ -149,6 +160,8 @@ export class Town {
   block(x0, x1, z0, z1, h, { s, n = s, e, w = e, roof, tint = 0xffffff, sideTint = tint, roofTint, y = Y, rim = 1, part }) {
     const W = this.kit.walls;
     const u = y + h;
+    const lit = (c, k = 1) => new THREE.Color(c).multiply(this.sun).multiplyScalar(k);
+    [tint, sideTint] = [lit(tint), lit(sideTint)];
     const wall = (name, a, b, len, shade) => {
       const color = name === s && name !== e ? tint : sideTint;
       const quad = (y0, y1, cut) => W.quad(name, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], shade, name === s ? tint : color, cut);
@@ -171,7 +184,7 @@ export class Town {
   /** The low wall around a roof: what makes a box a building when it is seen from above. */
   rim(x0, x1, z0, z1, u, h = 1, tint = 0xffffff) {
     const W = this.kit.walls;
-    const color = new THREE.Color(this.s.rim).multiply(new THREE.Color(tint).lerp(new THREE.Color(0xffffff), 0.5)).multiplyScalar(this.night ? 0.42 : 0.95).getHex();
+    const color = new THREE.Color(this.s.rim).multiply(new THREE.Color(tint).lerp(new THREE.Color(0xffffff), 0.6)).multiplyScalar(this.night ? 0.42 : 0.95);
     const t = 0.7;
     const v = u + h;
     const q = (a, b, c, d, shade) => W.quad('m_white', a, b, c, d, shade, color);
@@ -198,7 +211,7 @@ export class Town {
     // Three places that never touch: at the back on either side, and in front.
     const spots = [[x0 + w * 0.24, z0 + d * 0.3], [x1 - w * 0.24, z0 + d * 0.3], [x0 + w * (0.3 + rand() * 0.4), z1 - d * 0.28]].sort(() => rand() - 0.5);
     const things = {
-      tank: () => kit.prop('watertower', 0, 0, 0, rand() * 3, 0.95),
+      tank: () => kit.stand(once('tank', tank), sx, u, sz, rand() * 3, 1),
       hut: () => {
         kit.box(4.6, 3.8, 4.4, brick ? 0x6e4a42 : 0x9a938c, 0, 0, 0);
         kit.box(5.2, 0.4, 5, 0x4c4650, 0, 3.8, 0);
@@ -244,7 +257,7 @@ export class Town {
     if (this.night) kit.walls.light(x, y + 3 + h / 2, z + 0.4, w * 1.9, h * 2.4, 0xffc890, 0.3, true);
   }
 
-  paint() { return new THREE.Color(this.pick(this.s.paint)).multiplyScalar(0.9 + this.rand() * 0.22).getHex(); }
+  paint() { return new THREE.Color(this.pick(this.s.paint)).multiplyScalar(0.82 + this.rand() * 0.18).getHex(); }
 
   /** The front that suits a height, the tall ones first when there is room for them. */
   front(reach, wide = 99) {
@@ -264,6 +277,23 @@ export class Town {
     }
   }
 
+  /** A sign sticking out over the pavement: light in one colour, too far away to read. */
+  neon(name, x0, x1, z, h) {
+    const { kit, rand } = this;
+    if (this.far || !/^f_(low|tene|loft|stone|pale|tower)|store|t_(deco|stucco|creole|glass|step|pueblo)/.test(name) || rand() > (this.kit.south ? 0.6 : 0.36)) return;
+    const c = this.pick([0xff2f6e, 0x30d8ff, 0xff5a28, 0xffb52e, 0x4fe08a, 0xff3fa4]);
+    const tall = Math.min(h - 7, 4 + rand() * 5);
+    const x = rand() < 0.5 ? x0 + 1.6 : x1 - 1.6;
+    if (tall < 3) return;
+    kit.box(1, tall + 0.8, 2.6, 0x1c1a26, x, Y + 6, z + 1.4);
+    kit.box(1.2, tall, 1.9, this.night ? c : new THREE.Color(c).lerp(new THREE.Color(0x8a7a70), 0.35).getHex(), x, Y + 6.4, z + 1.5, true);
+    if (!this.night) return;
+    kit.walls.light(x, Y + 6.4 + tall / 2, z + 2.9, 11, tall * 2.4, c, 0.6, true);
+    kit.walls.light(x, Y + 0.5, z + 4, 12, 12, c, 0.4);
+    // The street is still wet from the afternoon.
+    if (this.kit.south) kit.walls.light(x, 0.4, z + 13, 4.5, 26, c, 0.42);
+  }
+
   /** One house between two walls. Returns the height of its roof. */
   house(name, x0, x1, z0, z1, { back, y = Y, h } = {}) {
     const [fw, fh] = sizeOf(name);
@@ -276,6 +306,7 @@ export class Town {
     const u = this.block(x0, x1, z0, z1, high, { s: name, n: back ?? all, e: all, tint, sideTint: all === name ? tint : this.s.sideTint ?? plain, y });
     this.clutter(x0, x1, z0, z1, u, high);
     this.spill(name, (x0 + x1) / 2, z1, x1 - x0);
+    this.neon(name, x0, x1, z1, high);
     this.mark?.(high, (x0 + x1) / 2, u, (z0 + z1) / 2);
     return u;
   }
@@ -367,7 +398,7 @@ export class Town {
 
   park(c) {
     const { rand, kit } = this;
-    kit.walls.floor('g_park', R * 2, R * 2, c.x, Y + 0.08, c.z, this.snow ? 0xe6f0ff : 0xffffff);
+    kit.walls.floor('g_park', R * 2, R * 2, c.x, Y + 0.08, c.z, this.snow ? 0xe6f0ff : this.s.lawn ?? 0xffffff);
     for (const [a, b] of [[-14, -5], [-14, 5], [14, -5], [14, 5], [-5, -14], [5, -14], [-5, 15], [5, 15], [-9, -15.5], [15.5, -11]]) {
       if (rand() < 0.92) this.tree(c.x + a + rand() * 2 - 1, c.z + b + rand() * 2 - 1, 0.85 + rand() * 0.5);
     }
@@ -412,7 +443,7 @@ export class Town {
     const z = c.z + 6.5;
     kit.walls.floor('g_lot', R * 2, 25, c.x, Y + 0.08, z);
     // The stalls of the picture: twelve posts, 16.4 of its 200 units apart.
-    for (let i = 0; i < 11; i++) for (const s of [-1, 1]) if (rand() < 0.42) this.car(c.x - R + 3.45 + i * 3.12, z + s * 7.7, rand() < 0.5 ? 0 : Math.PI);
+    for (let i = 0; i < 11; i++) for (const s of [-1, 1]) if (rand() < 0.3) this.car(c.x - R + 3.45 + i * 3.12, z + s * 7.7, rand() < 0.5 ? 0 : Math.PI);
     kit.box(3.4, 3.2, 3, 0xc9a24a, c.x + 16, Y, z);
     kit.box(4, 0.4, 3.6, 0x8a2f2a, c.x + 16, Y + 3.2, z);
     kit.box(2.4, 1.2, 0.2, 0xffd896, c.x + 16, Y + 1.5, z + 1.55, true);
@@ -440,14 +471,15 @@ export class Town {
 
   church(c) {
     const { kit, night, s } = this;
-    kit.walls.floor('g_park', R * 2, R * 2, c.x, Y + 0.08, c.z, this.snow ? 0xe6f0ff : 0xe8dcc0);
+    kit.walls.floor('g_park', R * 2, R * 2, c.x, Y + 0.08, c.z, this.snow ? 0xe6f0ff : this.s.lawn ?? 0xe8dcc0);
+    const south = !!this.s.lawn || s === STYLES.stucco;
     const stone = s === STYLES.adobe || s === STYLES.stucco || s === STYLES.creole ? 0xffe8cc : 0xd8c8c0;
     const at = c.x - 4;
     const wall = { s: 't_side', e: 't_side', tint: stone, rim: 0, roof: 'r_gravel' };
     this.block(at - 7, at + 7, c.z - 16, c.z + 8, 12, wall);
-    kit.add(gable(24.6, 7, 15.4).rotateY(Math.PI / 2), this.snow ? 0xe8eef6 : 0x5a4450, at, Y + 12, c.z - 4);
+    kit.add(gable(24.6, 7, 15.4).rotateY(Math.PI / 2), this.snow ? 0xe8eef6 : south ? 0xa8502f : 0x5a4450, at, Y + 12, c.z - 4);
     const u = this.block(at - 4, at + 4, c.z + 6, c.z + 13, 24, { ...wall, rim: 1 });
-    kit.add(new THREE.CylinderGeometry(0.1, 5.2, 14, 4).rotateY(Math.PI / 4), this.snow ? 0xe8eef6 : 0x4a5a58, at, u + 7, c.z + 9.5);
+    kit.add(new THREE.CylinderGeometry(0.1, 5.2, 14, 4).rotateY(Math.PI / 4), this.snow ? 0xe8eef6 : south ? 0xa8502f : 0x4a5a58, at, u + 7, c.z + 9.5);
     kit.box(0.3, 3.4, 0.3, 0xe8b330, at, u + 13.6, c.z + 9.5); kit.box(1.8, 0.3, 0.3, 0xe8b330, at, u + 15.6, c.z + 9.5);
     kit.add(new THREE.CylinderGeometry(1.8, 1.8, 0.4, 12).rotateX(Math.PI / 2), night ? 0xff8a4a : 0x8a4a5a, at, Y + 11, c.z + 13.1, night);
     kit.box(2.6, 4.6, 0.4, 0x5a2a1c, at, Y, c.z + 13); kit.box(1.8, 3, 0.3, night ? 0xffc870 : 0x3a2a24, at, Y + 17, c.z + 13.1, night);
@@ -513,7 +545,7 @@ export class Town {
     for (let i = 0; i < 4; i++) {
       const x = c.x - R + 3.6 + i * 6.3;
       kit.add(gable(17, 3.4, 5.6).rotateY(Math.PI / 2), this.snow ? 0xe8eef6 : 0x57505c, x, u, c.z - 2.5);
-      kit.box(0.3, 2, 14, night ? 0xffb85e : 0x9ab8c4, x + 1.6, u + 0.9, c.z - 2.5, night, 0);
+      kit.box(0.3, 1.1, 13, night ? 0xd88a3c : 0x9ab8c4, x + 1.9, u + 0.9, c.z - 2.5, night);
     }
     kit.post(2.1, 1.4, 30, 0x8a4a3c, c.x + 12, Y, c.z - 13, false, 10);
     for (const y of [22, 26]) kit.post(1.75, 1.7, 1.4, 0xe8dcc8, c.x + 12, Y + y, c.z - 13, false, 10);

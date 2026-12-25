@@ -5,7 +5,7 @@ import { makeLife } from '/js/life.js';
 import { building } from '/js/places.js';
 import { Kit, hills, landmark, themeOf } from '/js/skyline.js';
 import { Town, elevated } from '/js/town.js';
-import { farLights, highway, hourOf, landPicture, lastBlock, lastStreets, skyDome, skyOf, waterPicture } from '/js/outside.js';
+import { farLights, farSide, highway, hourOf, landPicture, lastBlock, lastStreets, seaShape, shoreBand, boats, skyDome, skyOf, waterPicture } from '/js/outside.js';
 import { CORNERS_AT, DAY, PLACES_AT, SUDS_AT, dressHome, lowAt } from '/js/blocks.js';
 import { cornerBuilding } from '/js/corners.js';
 
@@ -80,6 +80,7 @@ export function buildCity(data, emblem) {
   const night = home || data.hour >= 19 || data.hour < 6;
   const theme = themeOf(data.id);
   const kit = new Kit(night);
+  kit.south = home;
   const when = home ? 'night' : hourOf(data.hour);
   const colors = skyOf(when, theme);
   const sky = home ? DAY.mist : colors[0];
@@ -125,7 +126,8 @@ export function buildCity(data, emblem) {
   const river = theme.water === 'river' && !home;
   const shoreAt = -HALF - STREET - 12;
   const riverAt = blockCenter(RIVER, 0).x;
-  const wet = (x, z) => (sea && z < shoreAt) || (river && Math.abs(x - riverAt) < BLOCK / 2 + 6);
+  const coast = sea ? seaShape(keep, shoreAt, HALF + PITCH * 3, rand) : null;
+  const wet = (x, z) => (sea && z < coast.edge(x)) || (river && Math.abs(x - riverAt) < BLOCK / 2 + 6);
 
   // Nobody lives where the water is, or at the foot of the landmark.
   const markAt = [-HALF * 0.22, -HALF - (sea ? 82 : 92)];
@@ -158,7 +160,7 @@ export function buildCity(data, emblem) {
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(p.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
-    return new THREE.Mesh(geo, keep(new THREE.MeshLambertMaterial({ map: road.t, color: night ? 0x8a84a8 : 0xffffff })));
+    return new THREE.Mesh(geo, keep(new THREE.MeshLambertMaterial({ map: road.t, color: night ? 0x8a84a8 : 0xffeed8, emissive: 0xffffff, emissiveMap: road.t, emissiveIntensity: night ? 0 : 0.22 })));
   })();
   ground.receiveShadow = true;
   scene.add(ground);
@@ -166,19 +168,28 @@ export function buildCity(data, emblem) {
   /** A plane under everything, its picture `size` units wide. */
   const plane = (w, d, map, size, color, x, y, z) => {
     map.repeat.set(w / size, d / size);
-    const mesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, d)), keep(new THREE.MeshLambertMaterial({ map, color })));
-    mesh.rotation.x = -Math.PI / 2;
+    laid(keep(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2)), map, color, x, y, z);
+  };
+  const laid = (geo, map, color, x, y, z) => {
+    const mesh = new THREE.Mesh(geo, keep(new THREE.MeshLambertMaterial({ map, color })));
     mesh.position.set(x, y, z);
     mesh.receiveShadow = true;
     scene.add(mesh);
   };
   const dry = theme.land !== undefined;
-  const land = theme.snow ? 0xdfe8f4 : dry ? 0xd0a074 : 0x8f9c66;
+  const land = theme.snow ? 0xdfe8f4 : dry ? 0xe0a470 : night ? 0x5a6450 : 0x9cb45c;
   if (home) plane(5000, 5000, landPicture(keep, rand, false), 420, 0x2a2436, 0, -1.4, 0);
   else plane(4200, 4200, landPicture(keep, rand, !dry && !theme.snow), dry || theme.snow ? 420 : 640, land, 0, -1.4, 0);
   if (theme.water) {
-    const blue = night ? 0x2f5a8c : when === 'dusk' ? 0x8a6a80 : 0x5fa0b4;
-    if (sea) plane(4200, 1800, waterPicture(keep, rand), 190, blue, 0, 0.1, shoreAt - 900);
+    const blue = night ? 0x4a74b4 : when === 'dusk' ? 0x9a7890 : 0x64bcd0;
+    if (sea) {
+      laid(coast.geo, waterPicture(keep, rand), blue, 0, 0.1, 0);
+      if (!home) shoreBand(kit, coast.line, theme.trees === 'palm' ? 26 : 9, theme.snow ? 0xd8e2ee : theme.trees === 'palm' ? 0xe0bc8a : 0x8a7f6e, 0.05);
+      if (!home) shoreBand(kit, coast.line, 2.2, 0xe4eef0, 0.16);
+      if (!home) boats(kit, [[-250, -330], [-30, -470], [170, -360], [300, -520], [60, -700], [-420, -600]].map(([x, z]) => [x + rand() * 60, z + rand() * 40]), night);
+      // The lamps of the quay stand on their heads in the water.
+      if (night) for (let x = -HALF - 150; x < HALF + 150; x += 21) kit.walls.light(x + rand() * 8, 0.5, shoreAt - 26 - rand() * 16, 5 + rand() * 3, 60 + rand() * 60, rand() < 0.8 ? 0xffa048 : 0xff5a8a, 0.3 + rand() * 0.25);
+    }
     if (river) plane(BLOCK + 12, 3600, waterPicture(keep, rand), 120, blue, riverAt, 0.25, 0);
   }
 
@@ -231,7 +242,7 @@ export function buildCity(data, emblem) {
   keep(slabs);
   slabs.frustumCulled = false;
   slabs.receiveShadow = true;
-  // The kerb of a block glows in the colour of its gang, and the pavement leans towards it.
+  // The kerb of a block glows in the colour of its gang, and the pavement leans towards it. Grey is nobody's.
   if (!home) slabs.material.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `
       vec3 gang = vColor.rgb;
@@ -241,7 +252,7 @@ export function buildCity(data, emblem) {
       diffuseColor.rgb *= mix(gang, mix(vec3(0.5), gang, 0.6), seat);`)
       .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += gang * edge * ${night ? '1.5' : '0.75'};`);
   };
-  const plainSlab = new THREE.Color(theme.snow ? 0xd8e0ee : home ? 0x9a94b4 : 0xb4b4b4);
+  const plainSlab = new THREE.Color(home ? 0x9a94b4 : theme.snow ? 0xe4e4e4 : night ? 0xa4a4a4 : 0xcccccc);
   scene.add(slabs);
   const town = new Town(kit, theme, rand, night);
   for (let i = 0; i < GRID; i++) {
@@ -266,6 +277,8 @@ export function buildCity(data, emblem) {
       const site = siteOf(i, j);
       if (site) {
         building(kit, site.kind, c.x, c.z);
+        for (const s of [-1, 1]) town.tree(c.x + s * 17.5, c.z + 17, 0.75);
+        if (site.kind !== 'boss') town.lamp(c.x + 17.5, c.z + 8, 6);
         blocks.push({ n, i, j, k, c, crew, site });
         continue;
       }
@@ -275,15 +288,18 @@ export function buildCity(data, emblem) {
         if (!top || top.h < h) tallest.set(k, { h, pos: new THREE.Vector3(x, y, z), crew });
       };
       const low = inFront(i, j);
+      // Whatever stands in the mist, or behind the first rows, is drawn plainly.
+      town.faint = home && (i < 1 || i > 7 || j < 2);
       const reach = home
         ? (j >= 6 ? 18 : low ? (i >= 6 ? 25 : 20) : [96, 66, 42, 34, 30, 26][j] * (0.85 + rand() * 0.3))
-        : low ? 20 : 20 + centre * centre * (44 + worth * 66) * (0.5 + rand()) * (theme.tall ?? 1);
+        : low ? 20 : 20 + centre ** (theme.tall > 1 ? 1.5 : 2) * (44 + worth * 66) * (0.5 + rand()) * (theme.tall ?? 1);
       if (rand() < 0.4) town.tree(c.x + BLOCK / 2 - 1, c.z + (rand() - 0.5) * 30, 0.7);
       town.fill(home ? HOME_KINDS[`${i},${j}`] : null, c, reach);
       blocks.push({ n, i, j, k, c, crew });
     }
   }
   town.mark = null;
+  town.faint = false;
   town.far = true;
   outer.forEach((o, n) => {
     slabs.setMatrixAt(blocks.length + n, new THREE.Matrix4().makeTranslation(o.c.x, 0.6, o.c.z));
@@ -315,11 +331,20 @@ export function buildCity(data, emblem) {
   // The named corners of the player's own neighbourhood, each on its own block.
   const corners = [];
   const named = data.corners ?? [];
+  // A place wears its colour as a band around its block, and only a breath of it on the pavement.
+  const frame = (() => {
+    const [a, b] = [BLOCK / 2 + 1.4, BLOCK / 2 - 1.6];
+    const [p, c] = [[], []];
+    const quad = (list, alpha) => { for (const i of [0, 1, 2, 0, 2, 3]) { p.push(list[i][0], 0, list[i][1]); c.push(1, 1, 1, alpha); } };
+    for (const [x0, x1, z0, z1, alpha] of [[-a, a, b, a, 1], [-a, a, -a, -b, 1], [-a, -b, -b, b, 1], [b, a, -b, b, 1], [-b, b, -b, b, 0.14]]) quad([[x0, z1], [x1, z1], [x1, z0], [x0, z0]], alpha);
+    const geo = keep(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(c), 4));
+    return geo;
+  })();
   const padFor = (b, color, opacity) => {
-    const pad = new THREE.Mesh(keep(new THREE.BoxGeometry(BLOCK + 4, 1.6, BLOCK + 4)), new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity, depthWrite: false,
-    }));
-    pad.position.set(b.c.x, 0.5, b.c.z);
+    const pad = new THREE.Mesh(frame, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, vertexColors: true }));
+    pad.position.set(b.c.x, 1.45, b.c.z);
     const beam = new THREE.Sprite(new THREE.SpriteMaterial({
       map: glow, color, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending,
     }));
@@ -385,7 +410,8 @@ export function buildCity(data, emblem) {
     cars.position.set(-30, train.y, train.z);
     scene.add(cars);
   }
-  if (night) farLights({ keep, scene, glow, rand, from: home ? 300 : HALF + 90, to: 1250, wet, order: home ? 21 : 0 });
+  if (home) farSide({ keep, scene, rand, half: HALF });
+  if (night) farLights({ keep, scene, glow, rand, from: home ? 285 : HALF + 90, to: 1250, wet, order: home ? 21 : 0 });
   scene.add(...kit.meshes(keep));
   // The shadows are drawn again when the walls arrive.
   const face = { fresh: true, ready: Promise.all([sheet(night), sheet(night, true), street(), pavement()].map((p) => p.ready)).then(() => { face.fresh = true; }) };

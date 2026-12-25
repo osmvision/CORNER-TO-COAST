@@ -1,12 +1,13 @@
 // What lies around the blocks: the sky, the last streets thinning out into gardens and fields, the
 // water with the city's lights on it, the roads that lead away. Nothing ends in a straight edge.
 import * as THREE from 'three';
+import { Walls } from '/js/brick.js';
 
 /** The light of an hour: [the haze that everything melts into, the sky at 8, 30 and 90 degrees]. */
 const HOURS = {
-  night: [0x2b2142, 0x54305a, 0x1c1c48, 0x0a0d28],
-  dusk: [0xc07a72, 0xe29a70, 0x8a5f88, 0x34406e],
-  day: [0xe6bf98, 0xf0d2a8, 0xa9bcc6, 0x5488b4],
+  night: [0x33244c, 0x6a3860, 0x23205a, 0x0c0f30],
+  dusk: [0xc8806e, 0xf0a870, 0x8a5f88, 0x34406e],
+  day: [0xf2c890, 0xf8dca8, 0xb4c8cc, 0x5a96c4],
 };
 const COLD = { day: [0xccd8e4, 0xe8dcd4, 0xa4bed4, 0x5a8cba] };
 export const hourOf = (hour) => (hour >= 19 || hour < 6 ? 'night' : hour < 9 || hour >= 17 ? 'dusk' : 'day');
@@ -76,8 +77,8 @@ export function landPicture(keep, rand, green) {
         g.strokeStyle = `rgba(60,60,50,${rand() * 0.35})`;
         const flat = rand() < 0.5;
         for (let k = 4; k < 64; k += 6) { g.beginPath(); g.moveTo(flat ? x : x + k, flat ? y + k : y); g.lineTo(flat ? x + 64 : x + k, flat ? y + k : y + 64); g.stroke(); }
-        g.strokeStyle = 'rgba(40,56,40,0.7)';
-        g.lineWidth = 2; g.strokeRect(x, y, 64, 64); g.lineWidth = 1;
+        g.strokeStyle = 'rgba(60,76,50,0.45)';
+        g.strokeRect(x, y, 64, 64);
       }
     }
     for (let i = 0; i < 260; i++) {
@@ -103,6 +104,54 @@ export function waterPicture(keep, rand) {
       const v = rand() < 0.62 ? 255 : 30;
       g.fillStyle = `rgba(${v},${v},${v},${0.06 + rand() * 0.2})`;
       for (const dx of [0, w]) g.fillRect(x - dx, y, l, 1 + rand() * 1.6);
+    }
+  });
+}
+
+/** The sea, from a shore that bends once the quays are behind it, to the horizon. */
+export function seaShape(keep, shore, quay, rand) {
+  const [a, b, c] = [rand() * 6, rand() * 6, rand() * 6];
+  const edge = (x) => {
+    const far = Math.max(0, Math.abs(x) - quay);
+    const k = Math.min(1, far / 200);
+    return shore + k * (Math.sin(x * 0.011 + a) * 46 + Math.sin(x * 0.027 + b) * 20 + Math.sin(x * 0.0041 + c) * 90);
+  };
+  const [p, uv, line] = [[], [], []];
+  const step = 24;
+  for (let x = -2100; x < 2100; x += step) {
+    const [z0, z1] = [edge(x), edge(x + step)];
+    for (const [q, z] of [[x, z0], [x + step, z1], [x + step, -2100], [x, z0], [x + step, -2100], [x, -2100]]) { p.push(q, 0, z); uv.push(q / 190, z / 190); }
+    line.push([x, z0, x + step, z1]);
+  }
+  const geo = keep(new THREE.BufferGeometry());
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(p.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+  return { geo, edge, line };
+}
+
+/** The edge of the sea, `w` wide on the land side and a little less in the water: sand, foam. */
+export function shoreBand(kit, line, w, color, y) {
+  const p = [];
+  for (const [x0, z0, x1, z1] of line) {
+    if (Math.abs(x0) > 1400) continue;
+    for (const [x, z] of [[x0, z0 + w], [x1, z1 + w], [x1, z1 - w * 0.2], [x0, z0 + w], [x1, z1 - w * 0.2], [x0, z0 - w * 0.2]]) p.push(x, 0, z);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(p.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  kit.add(geo, color, 0, y, 0);
+}
+
+/** Boats: a tug with its lamp by night, sails by day. */
+export function boats(kit, spots, night) {
+  spots.forEach(([x, z], i) => {
+    if (night || i % 2) {
+      kit.box(17, 3, 6, [0x8a2f2a, 0x2f4a5a, 0x3a3a44][i % 3], x, 0, z); kit.box(6, 4, 4.4, 0xe8e0d0, x - 2, 3, z); kit.box(6.4, 1.4, 4.6, night ? 0xffd890 : 0x4a5a6a, x - 2, 4.8, z, night); kit.post(1, 1, 4, 0x2a2628, x + 2.6, 3, z);
+      if (night) { kit.walls.light(x, 5, z + 3, 22, 18, 0xffc070, 0.6, true); kit.walls.light(x, 0.5, z + 20, 8, 44, 0xffb060, 0.4); }
+    } else {
+      kit.box(12, 1.6, 3.6, 0xf4efe2, x, 0, z);
+      kit.add(new THREE.CylinderGeometry(0.05, 5, 15, 3).scale(1, 1, 0.12), 0xfffaf0, x, 9.4, z);
     }
   });
 }
@@ -133,7 +182,7 @@ export function lastBlock(town, cell, tall) {
 }
 
 /** Lamps along streets that nobody drew: the suburbs by night, out to where the haze takes them. */
-export function farLights({ keep, scene, glow, rand, from, to, wet, order = 0, strength = 1 }) {
+export function farLights({ keep, scene, glow, rand, from, to, wet, order = 0, strength = 1, size = 17 }) {
   const [p, c] = [[], []];
   const ink = new THREE.Color();
   const put = (x, z, bright) => {
@@ -144,18 +193,20 @@ export function farLights({ keep, scene, glow, rand, from, to, wet, order = 0, s
     ink.set(rand() < 0.75 ? 0xffa850 : rand() < 0.6 ? 0xffe2b0 : 0x9ac4ff).multiplyScalar(k);
     p.push(x, 5, z); c.push(ink.r, ink.g, ink.b);
   };
-  // Streets a block apart, their lamps never quite in step.
+  // Roads a few blocks apart, each lit for as long as somebody lives along it; and windows in between.
   for (let a = -to; a < to; a += 54) {
-    const [u, v] = [rand() * 0.6, rand() * 0.6];
-    for (let b = -to; b < to; b += 27) {
-      if (rand() > u) put(a + rand() * 3, b + rand() * 8, 0.35 + rand() * 0.6);
-      if (rand() > v) put(b + rand() * 8, a + rand() * 3, 0.35 + rand() * 0.6);
+    const main = Math.round(a / 54) % 3 === 0;
+    for (let b = -to; b < to; b += main ? 13.5 : 27) {
+      const [u, v] = [Math.sin(a * 0.013 + b * 0.007) + Math.sin(b * 0.011 - a * 0.004), Math.sin(b * 0.009 - a * 0.012) + Math.sin(a * 0.006 + b * 0.01 + 2)];
+      if (main || u > 0.2) put(a + rand() * 3, b + rand() * 6, main ? 0.5 + rand() * 0.5 : 0.25 + rand() * 0.4);
+      if (main || v > 0.2) put(b + rand() * 6, a + rand() * 3, main ? 0.5 + rand() * 0.5 : 0.25 + rand() * 0.4);
+      if (u + v > 0.6 && rand() < 0.7) put(a + rand() * 54, b + rand() * 27, 0.15 + rand() * 0.35);
     }
   }
   const geo = keep(new THREE.BufferGeometry());
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(c), 3));
-  const points = new THREE.Points(geo, keep(new THREE.PointsMaterial({ map: glow, vertexColors: true, size: 34, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
+  const points = new THREE.Points(geo, keep(new THREE.PointsMaterial({ map: glow, vertexColors: true, size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
   points.frustumCulled = false;
   points.renderOrder = order;
   scene.add(points);
@@ -177,7 +228,7 @@ export function highway(kit, way, night) {
     last = now;
     const far = 1 - i / n;
     if (night) {
-      for (const [s, color] of [[-0.45, 0xffe6bc], [0.45, 0xff3a24]]) kit.walls.light(at.x + t.z * w * s, 1.1, at.z - t.x * w * s, 7 + Math.abs(t.x) * 16, 7 + Math.abs(t.z) * 16, color, 0.55 * far + 0.12);
+      for (const [s, color] of [[-0.45, 0xffe6bc], [0.45, 0xff3a24]]) kit.walls.light(at.x + t.z * w * s, 1.1, at.z - t.x * w * s, 4 + Math.abs(t.x) * 13, 4 + Math.abs(t.z) * 13, color, 0.42 * far + 0.1);
       if (i % 2 === 0) lamps.push([at.x + t.z * (w + 2), at.z - t.x * (w + 2), far]);
     }
   }
@@ -188,4 +239,53 @@ export function highway(kit, way, night) {
   geo.attributes.normal.array.forEach((_, i, a) => { a[i] = i % 3 === 1 ? 1 : 0; });
   kit.add(geo, 0x4c4854, 0, 0.2, 0);
   for (const [x, z, far] of lamps) kit.walls.light(x, 1.4, z, 30, 30, 0xff9a48, 0.3 * far);
+}
+
+/**
+ * The other side of the river, for the player's own streets: towers that rise out of the evening haze
+ * and a bridge that is only a string of lamps. Drawn after the mist, which hides their feet.
+ */
+export function farSide({ keep, scene, rand, half }) {
+  const [towers, lamps] = [new Walls(true, 'town'), new Walls(true)];
+  const fronts = [['t_step', 23, 87], ['t_glass', 27, 95], ['t_slab', 27, 66], ['t_proj', 30, 58], ['t_step', 23, 87], ['t_glass', 27, 95]];
+  for (let row = 0; row < 3; row++) {
+    for (let x = -430; x < 430; x += 34 + rand() * 26) {
+      // Highest where the middle of town must be, and nothing on the water between here and there.
+      const hill = Math.exp(-(((x + 60) / 190) ** 2)) + 0.55 * Math.exp(-(((x - 230) / 90) ** 2));
+      const [front, w, h0] = fronts[Math.floor(rand() * fronts.length)];
+      const h = h0 * (0.45 + hill * (0.75 + rand() * 0.75));
+      const z = -half - 105 - row * 62 - rand() * 26;
+      const tint = new THREE.Color([0xffffff, 0xffe0d0, 0xd8dcff][row]).multiplyScalar(1.25 - row * 0.22).getHex();
+      const part = [0, Math.max(0, 1 - h / h0), 1, 1];
+      const look = { front, cut: part, top: 'm_dot', tint, tar: 0x3a3048 };
+      towers.box(w, h, 24, x, 0, z, look);
+      if (front === 't_step' && h > 80) {
+        towers.box(w * 0.62, h * 0.2, 14, x, h, z, { ...look, cut: [0.15, 0.7, 0.85, 1] });
+        lamps.light(x, h * 1.18, z + 8, 34, 34, 0xffa850, 0.5, true);
+      }
+      if (h > 95) lamps.light(x, h * 1.24 + 6, z, 9, 9, 0xff3b30, 0.9, true);
+    }
+  }
+  // Two towers and the cables between them, off to the right.
+  const [bx, bz] = [half + 60, -half - 40];
+  for (let i = -26; i <= 26; i++) {
+    const u = i / 13;
+    const sag = Math.abs(u) <= 1 ? u * u : Math.max(0, 1 - (Math.abs(u) - 1)) ** 2;
+    const [x, z] = [bx + i * 6.4, bz - i * 2.6];
+    lamps.light(x, 26 + sag * 58, z, 6, 6, 0xffe6b8, 0.9, true);
+    if (i % 2 === 0) lamps.light(x, 22, z, 7, 7, 0xffa048, 0.7, true);
+    if (i === -13 || i === 13) for (let y = 24; y < 86; y += 8) lamps.light(x, y, z, 8, 9, 0x9ab8ff, 0.5, true);
+  }
+  const mesh = towers.mesh(keep);
+  Object.assign(mesh.material, { transparent: true, fog: false });
+  mesh.material.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp = position.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= smoothstep(4.0, 78.0, vUp) * 0.92;');
+  };
+  mesh.castShadow = false;
+  const lights = lamps.glow(keep);
+  mesh.renderOrder = 22;
+  lights.renderOrder = 23;
+  scene.add(mesh, lights);
 }
