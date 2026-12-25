@@ -12,7 +12,7 @@
             name: (en: "Silver Tongue", fr: "Langue de velours"),
             line: (en: "Talking works 8% more often, on anybody.", fr: "Parler marche 8 % plus souvent, avec n'importe qui.")),
         (id: "haggle", level: 2, theme: Mouth,
-            name: (en: "Born Haggler", fr: "Roi du marché"),
+            name: (en: "Born Haggler", fr: "Marchandage"),
             line: (en: "Every corner you buy costs 15% less.", fr: "Chaque coin que tu achètes coûte 15 % de moins.")),
         (id: "dice", level: 2, theme: Money,
             name: (en: "Warm Dice", fr: "Dés chauds"),

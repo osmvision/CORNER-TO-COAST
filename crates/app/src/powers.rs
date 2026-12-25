@@ -39,6 +39,16 @@ fn theme_class(t: Theme) -> &'static str {
     }
 }
 
+/// A power's words, in the player's language and gender.
+fn worded(me: Me, l: Lang, x: &Text) -> String {
+    me.with(|m| {
+        m.as_ref().map_or_else(
+            || l.pick(x).to_string(),
+            |m| l.pick(&m.player.says(x)).to_string(),
+        )
+    })
+}
+
 /// The card of a choice that waits: for an older life, an heir, or a player who said "later".
 pub fn waiting_card(v: &PlayerView) -> Option<Event> {
     let (level, _) = offer(v)?;
@@ -72,7 +82,7 @@ pub type Asked = Option<(u32, usize)>;
 /// Asked once; after that it waits in the player's file.
 pub fn come_due(v: &PlayerView, fresh: &[Event], asked: &mut Asked) -> Option<Event> {
     let (level, _) = offer(v)?;
-    let this = Some((v.player.life.generation as u32, level));
+    let this = Some((v.player.life.generation, level));
     if *asked == this {
         return None;
     }
@@ -146,8 +156,8 @@ pub fn LevelCard(
                         disabled=move || picking.get()
                         on:click=move |ev| { ev.stop_propagation(); pick(p.id.clone()); }>
                         <i>{move || lang.get().pick(&p.theme.name()).to_string()}</i>
-                        <b>{move || lang.get().pick(&p.name)}</b>
-                        <span>{move || lang.get().pick(&p.line)}</span>
+                        <b>{move || worded(me, lang.get(), &p.name)}</b>
+                        <span>{move || worded(me, lang.get(), &p.line)}</span>
                     </button>
                 }).collect_view()}
             </div>
@@ -215,8 +225,8 @@ pub fn StreetFile(me: Me, lang: RwSignal<Lang>, on_open: Callback<()>) -> impl I
             .map(|p| {
                 view! {
                     <li class=format!("p-{}", theme_class(p.theme))>
-                        <b>{l.pick(&p.name)}</b>
-                        <span>{l.pick(&p.line)}</span>
+                        <b>{worded(me, l, &p.name)}</b>
+                        <span>{worded(me, l, &p.line)}</span>
                     </li>
                 }
             })
@@ -246,4 +256,43 @@ pub fn only_tag(l: Lang, why: &Text) -> AnyView {
         </span>
     }
     .into_any()
+}
+
+#[cfg(all(test, feature = "ssr"))]
+mod tests {
+    use super::*;
+
+    const ID: &str = "card-test-0001";
+
+    /// An older life, several levels up and without a single power.
+    fn old_life() -> engine::World {
+        let mut w = engine::starting_world(3).unwrap();
+        let city = w.cities[0].id.clone();
+        w.join(ID, "Rosa Vance", "", &city).unwrap();
+        w.players[0].situation = None;
+        w.players[0].rep = titles()[5].rep;
+        w
+    }
+
+    #[test]
+    fn a_waiting_choice_is_asked_once_and_never_beside_a_level_up() {
+        let mut w = old_life();
+        let v = crate::view_for(&w, ID).unwrap();
+        let mut asked = None;
+        let card = come_due(&v, &[], &mut asked).expect("the first level waits");
+        assert!(matches!(card.kind, EventKind::LevelUp { level: 1, .. }));
+        assert_eq!(come_due(&v, &[], &mut asked), None, "asked once");
+        assert!(waiting_card(&v).is_some(), "it still waits in the file");
+
+        let mut fresh_page = None;
+        assert_eq!(come_due(&v, &[card], &mut fresh_page), None);
+
+        w.pick_power(ID, "stare").unwrap();
+        let v = crate::view_for(&w, ID).unwrap();
+        assert_eq!(come_due(&v, &[], &mut asked), None, "time to breathe");
+        w.tick += 60 * engine::TICKS_PER_WEEK;
+        let v = crate::view_for(&w, ID).unwrap();
+        let next = come_due(&v, &[], &mut asked).expect("then the second one");
+        assert!(matches!(next.kind, EventKind::LevelUp { level: 2, .. }));
+    }
 }

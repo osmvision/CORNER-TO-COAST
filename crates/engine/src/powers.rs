@@ -296,6 +296,9 @@ impl Player {
                 .chain(c.requires.iter().cloned())
                 .find_map(|f| match f.split_once(':')? {
                     ("trait", t) => trait_why(t),
+                    ("temper", "hothead") => trait_why("Hothead"),
+                    ("temper", "smooth") => trait_why("Charmer"),
+                    ("temper", "careful") => trait_why("Careful"),
                     ("temper", _) => Some(tx("you keep a cool head", "tu gardes la tête froide")),
                     ("from", "juvie") => Some(tx(
                         "you did two years in juvie",
@@ -643,6 +646,29 @@ mod tests {
                 }
             }
         }
+        // Each kind of player reads their own reason.
+        let mut reasons: Vec<String> = [
+            "temper:cool",
+            "temper:hothead",
+            "temper:smooth",
+            "temper:careful",
+            "from:block",
+            "from:juvie",
+            "from:greyhound",
+            "street:muscle",
+        ]
+        .iter()
+        .map(|f| {
+            let mut c = situations()[0].choices[0].clone();
+            c.requires = vec![f.to_string()];
+            p.only_you(&c).expect(f).en
+        })
+        .collect();
+        assert_eq!(reasons[0], "you keep a cool head");
+        assert_eq!(reasons[1], "you're a hothead");
+        reasons.sort();
+        reasons.dedup();
+        assert_eq!(reasons.len(), 8, "{reasons:?}");
         let plain = &situations()[0].choices[0];
         assert_eq!(p.only_you(plain), None);
     }
