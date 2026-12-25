@@ -51,16 +51,24 @@ const THEMES = {
   kansascity: T('river', 'tree', 'fountain', { tall: 0.7 }),
   minneapolis: T('river', 'pine', 'silos', { snow: true }),
 };
-/** Brick, sandstone, stucco or concrete: the walls of a city. */
-const BRICK = ['boston', 'philly', 'baltimore', 'providence', 'buffalo', 'newark', 'stlouis', 'cincinnati', 'milwaukee', 'louisville', 'birmingham', 'pittsburgh'];
-const STUCCO = ['miami', 'tampa', 'neworleans', 'sandiego', 'la', 'sf'];
+/** The stone a city is built of: see STYLES in town.js. */
+const STYLE = {
+  snow: ['buffalo', 'milwaukee', 'minneapolis', 'denver', 'saltlake'],
+  stucco: ['miami', 'tampa', 'la', 'sandiego', 'sf', 'vegas'],
+  adobe: ['phoenix', 'albuquerque', 'elpaso', 'sanantonio'],
+  creole: ['neworleans'],
+  steel: ['chicago', 'houston', 'dallas', 'atlanta', 'charlotte', 'seattle', 'portland', 'nashville', 'oakland', 'kansascity', 'indianapolis', 'okc'],
+};
+/** Trains over the streets in the old cities, a road on stilts in those built for cars. */
+const RAIL = ['nyc', 'chicago', 'philly', 'boston'];
+const ROAD = ['la', 'houston', 'dallas', 'atlanta', 'detroit', 'miami', 'sandiego', 'phoenix', 'kansascity', 'charlotte', 'okc', 'oakland', 'seattle'];
 export function themeOf(id) {
   const t = THEMES[id] ?? T(null, 'tree', 'spire');
-  const walls = STUCCO.includes(id) ? [0xd9a08c, 0xd8c48e, 0x8fbfb4, 0xc9a3c4]
-    : t.land ? [0xc48a5c, 0xb8794a, 0xd1a877]
-    : BRICK.includes(id) ? [0x9c5140, 0x7f4438, 0xa8765a]
-    : t.snow ? [0x8a94a8, 0xa3a9b5, 0x7c8596] : [0x8a8f9e, 0x9a8f80, 0x74809a];
-  return { ...t, walls };
+  return {
+    ...t,
+    style: Object.keys(STYLE).find((s) => STYLE[s].includes(id)) ?? 'brick',
+    line: RAIL.includes(id) ? 'rail' : ROAD.includes(id) ? 'road' : null,
+  };
 }
 
 /** Collects simple shapes, then draws them all in two calls: lit by the street, or glowing. The walls are a third. */
@@ -68,6 +76,23 @@ export class Kit {
   constructor(night = false) {
     this.heaps = [[], []];
     this.walls = new Walls(night);
+    this.off = [0, 0, 0];
+  }
+
+  /** Everything `make` draws stands around this point. */
+  at(x, y, z, make) {
+    this.off = [x, y, z];
+    make();
+    this.off = [0, 0, 0];
+  }
+
+  /** A shape with colours of its own. */
+  stand(source, x, y, z, turn = 0, scale = 1) {
+    const geo = source.clone();
+    if (scale !== 1) geo.scale(scale, scale, scale);
+    if (turn) geo.rotateY(turn);
+    geo.translate(x, y, z);
+    this.heaps[0].push(geo);
   }
 
   /** A car, a lamp or a tree from the open kits, standing on `y`. */
@@ -75,7 +100,7 @@ export class Kit {
     const geo = propGeometry(name).clone();
     if (scale !== 1) geo.scale(scale, scale, scale);
     if (turn) geo.rotateY(turn);
-    geo.translate(x, y, z);
+    geo.translate(x + this.off[0], y + this.off[1], z + this.off[2]);
     if (tint !== null) {
       const c = new THREE.Color(tint);
       const at = geo.attributes.color;
@@ -85,7 +110,7 @@ export class Kit {
   }
 
   add(geo, color, x, y, z, lit = false) {
-    geo.translate(x, y, z);
+    geo.translate(x + this.off[0], y + this.off[1], z + this.off[2]);
     const c = new THREE.Color(color);
     const n = geo.attributes.position.count;
     const all = new Float32Array(n * 3);
@@ -123,7 +148,7 @@ export class Kit {
   }
 
   meshes(keep) {
-    return [this.walls.glow(keep), this.walls.mesh(keep), ...this.heaps.map((list, lit) => {
+    return [this.walls.glow(keep), ...this.walls.meshes(keep), ...this.heaps.map((list, lit) => {
       if (!list.length) return null;
       const out = keep(new THREE.BufferGeometry());
       for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3]]) {
@@ -142,7 +167,7 @@ export class Kit {
 }
 
 /** The landmark, standing at (x, z) at the far edge of the city. */
-function landmark(kit, kind, x, z, theme, name) {
+export function landmark(kit, kind, x, z, theme, name) {
   const at = (dx, y, dz = 0) => [x + dx, y, z + dz];
   const stone = 0xb9b2a2;
   const make = {
@@ -430,37 +455,18 @@ function landmark(kit, kind, x, z, theme, name) {
   make[kind]?.();
 }
 
-/** Everything around the blocks. `half` is where the grid ends, `lots` where trees may stand. */
-export function surroundings(kit, theme, { half, name, rand, lots }) {
-  const shore = -half - 74;
-  landmark(kit, theme.mark, -half * 0.22, shore, theme, name);
-  if (theme.hills) {
-    for (let i = 0; i < 13; i++) {
-      const t = Math.PI * (0.62 + (i / 12) * 0.95);
-      const r = half + 190 + rand() * 70;
-      const h = 50 + rand() * 85;
-      const w = 80 + rand() * 60;
-      const [x, z] = [Math.cos(t) * r, -Math.sin(t) * r * 0.9];
-      kit.post(w, w * 0.12, h, theme.hills, x, -2, z, false, 6);
-      if (theme.snow && h > 80) kit.post(w * 0.34, w * 0.1, h * 0.25, 0xeef2f7, x, h * 0.75 - 1, z, false, 6);
-    }
-  }
-  for (const [x, z] of theme.trees ? lots : []) {
-    const s = 0.8 + rand() * 0.5;
-    if (theme.trees === 'palm') {
-      kit.post(0.8, 0.5, 13 * s, 0x7a5c3c, x, 1, z, false, 5);
-      for (let i = 0; i < 5; i++) {
-        const t = (i / 5) * Math.PI * 2 + rand();
-        kit.beam([x, 13 * s + 1, z], [x + Math.cos(t) * 5, 11 * s + 1, z + Math.sin(t) * 5], 0.7, 0x4f9a4a);
-      }
-    } else if (theme.trees === 'cactus') {
-      kit.post(1.1, 0.9, 9 * s, 0x5d8f4a, x, 1, z, false, 6);
-      kit.box(5, 1.4, 1.4, 0x5d8f4a, x, 5 * s, z);
-      kit.box(1.4, 4, 1.4, 0x5d8f4a, x + 2.4, 5 * s, z);
-    } else if (theme.trees === 'pine') {
-      kit.post(3.4, 0.2, 13 * s, theme.snow ? 0xc9d8d2 : 0x2f6b45, x, 2, z, false, 6);
-    } else {
-      kit.prop(`tree${Math.floor(rand() * 3)}`, x, 1, z, rand() * 6, s);
-    }
+/** Hills along the horizon, behind the city and beside it. */
+export function hills(kit, theme, half, rand) {
+  if (!theme.hills) return;
+  for (let i = 0; i < 22; i++) {
+    const t = Math.PI * (-0.12 + (i / 21) * 1.24);
+    const back = i % 2;
+    const r = half + (back ? 520 : 390) + rand() * 90;
+    const h = (back ? 120 : 62) + rand() * 70;
+    const w = 120 + rand() * 80;
+    const [x, z] = [Math.cos(t) * r, -Math.sin(t) * r];
+    const sides = 7 + (i % 3);
+    kit.add(new THREE.CylinderGeometry(w * 0.1, w, h, sides).rotateY(rand() * 3).scale(1.25, 1, 1), theme.hills, x, h / 2 - 3, z);
+    if (theme.snow || (back && h > 150)) kit.add(new THREE.CylinderGeometry(w * 0.09, w * 0.42, h * 0.38, sides).scale(1.27, 1, 1), 0xe4ebf4, x, h * 0.82 - 2, z);
   }
 }

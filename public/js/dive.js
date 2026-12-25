@@ -1,9 +1,11 @@
 // A city at night, built from its id: blocks held by gangs, your corners, traffic, the law, the places you can walk into.
 import * as THREE from 'three';
-import { SUN, early, pavement, sheet, sizeOf, street } from '/js/brick.js';
+import { SUN, early, pavement, sheet, street } from '/js/brick.js';
 import { makeLife } from '/js/life.js';
 import { building } from '/js/places.js';
-import { Kit, surroundings, themeOf } from '/js/skyline.js';
+import { Kit, hills, landmark, themeOf } from '/js/skyline.js';
+import { Town, elevated } from '/js/town.js';
+import { farLights, highway, hourOf, landPicture, lastBlock, lastStreets, skyDome, skyOf, waterPicture } from '/js/outside.js';
 import { CORNERS_AT, DAY, PLACES_AT, SUDS_AT, dressHome, lowAt } from '/js/blocks.js';
 import { cornerBuilding } from '/js/corners.js';
 
@@ -12,8 +14,6 @@ const STREET = 14;
 const GRID = 8;
 const PITCH = BLOCK + STREET;
 const HALF = (GRID * PITCH - STREET) / 2;
-/** The blocks and the street that runs around them. */
-const GROUND = (HALF + STREET) * 2;
 const RED = 0xe0261d;
 /** The column of blocks a river takes. */
 const RIVER = 2;
@@ -53,14 +53,11 @@ function glowTexture() {
 
 const blockCenter = (i, j) => new THREE.Vector3(-HALF + i * PITCH + BLOCK / 2, 0, -HALF + j * PITCH + BLOCK / 2);
 
-/**
- * The houses that fill the blocks: [front, how often in a low street, how often in a high one].
- * Every city has the same ones, washed in its own colours.
- */
-const HOUSES = [
-  ['f_low', 5, 1], ['f_ware', 3, 1], ['brown1', 2, 1], ['brown3', 2, 1], ['store', 3, 0], ['f_tan', 0, 4], ['f_tene', 0, 5], ['f_mans', 0, 4],
-  ['f_loft', 0, 3], ['f_pale', 0, 4], ['f_stone', 0, 3], ['f_tower', 0, 0],
-];
+/** The player's own streets are laid out by hand; every other block is houses. By [column, row]. */
+const HOME_KINDS = {
+  '2,3': 'church', '2,4': 'court', '2,5': 'ring', '2,6': 'lot', '6,3': 'dirt', '6,4': 'ring', '6,5': 'park', '6,6': 'rows', '1,4': 'flats', '7,3': 'works', '7,4': 'flats',
+  '1,3': 'ring', '3,2': 'rows', '4,2': 'ring', '5,2': 'rows', '2,2': 'flats', '6,2': 'works', '1,6': 'dirt', '3,7': 'rows', '4,7': 'park', '5,7': 'rows', '2,7': 'rows', '6,7': 'lot',
+};
 early();
 
 /** A point drawn as large as a sprite of the same size, for a camera of `FOV` degrees. */
@@ -83,11 +80,13 @@ export function buildCity(data, emblem) {
   const night = home || data.hour >= 19 || data.hour < 6;
   const theme = themeOf(data.id);
   const kit = new Kit(night);
-  const sky = home ? DAY.mist : night ? 0x141a2c : data.hour < 9 || data.hour >= 17 ? 0x4a2f45 : 0x5f7590;
+  const when = home ? 'night' : hourOf(data.hour);
+  const colors = skyOf(when, theme);
+  const sky = home ? DAY.mist : colors[0];
   scene.background = new THREE.Color(sky);
-  scene.fog = home ? new THREE.Fog(sky, 1300, 3600) : new THREE.Fog(sky, 520, 1250);
-  scene.add(new THREE.HemisphereLight(night ? 0x93a5d6 : home ? 0xfff2de : 0xd6def0, night ? 0x3a2f48 : 0x4a3b30, night ? 1.7 : 1.5));
-  const moon = new THREE.DirectionalLight(night ? 0xff9a78 : 0xffe2c0, night ? 1.3 : 2.4);
+  scene.fog = home ? new THREE.Fog(sky, 1300, 3600) : new THREE.Fog(sky, 430, 1500);
+  scene.add(new THREE.HemisphereLight(night ? 0x93a5d6 : when === 'dusk' ? 0xf0c0c8 : 0xd6def0, night ? 0x3a2f48 : 0x6a5040, night ? 1.7 : 1.5));
+  const moon = new THREE.DirectionalLight(night ? 0xff9a78 : when === 'dusk' ? 0xffa070 : 0xffd9a8, night ? 1.3 : 2.6);
   moon.position.copy(SUN).multiplyScalar(700);
   moon.castShadow = true;
   // The streets stand still: their shadows are drawn once, see `fresh`.
@@ -104,7 +103,7 @@ export function buildCity(data, emblem) {
   const glow = keep(glowTexture());
   const makeGlow = (color, size, opacity = 1) => {
     const s = new THREE.Sprite(keep(new THREE.SpriteMaterial({
-      map: glow, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
+      map: glow, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     })));
     s.scale.setScalar(size);
     return s;
@@ -114,41 +113,76 @@ export function buildCity(data, emblem) {
     const geo = keep(new THREE.BufferGeometry());
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
     const points = new THREE.Points(geo, keep(new THREE.PointsMaterial({
-      map: glow, color, size: size * SPRITE, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
+      map: glow, color, size: size * SPRITE, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     })));
     points.frustumCulled = false;
     scene.add(points);
     return points;
   };
 
-  // One picture a block wide, laid so that its crossings fall on ours.
-  const road = keep(street().t.clone());
-  road.repeat.set(GROUND / PITCH, GROUND / PITCH);
-  road.offset.set(-STREET / PITCH, (STREET - GROUND) / PITCH);
-  const ground = new THREE.Mesh(
-    keep(new THREE.PlaneGeometry(GROUND, GROUND)),
-    keep(new THREE.MeshLambertMaterial({ map: road, color: night ? 0x8a84a8 : 0xffffff })),
-  );
+  if (!home) scene.add(...skyDome(keep, colors, night, rand));
+  const sea = theme.water === 'sea';
+  const river = theme.water === 'river' && !home;
+  const shoreAt = -HALF - STREET - 12;
+  const riverAt = blockCenter(RIVER, 0).x;
+  const wet = (x, z) => (sea && z < shoreAt) || (river && Math.abs(x - riverAt) < BLOCK / 2 + 6);
+
+  // Nobody lives where the water is, or at the foot of the landmark.
+  const markAt = [-HALF * 0.22, -HALF - (sea ? 82 : 92)];
+  const outer = lastStreets({
+    grid: GRID, rings: home ? 2 : 3, rand, at: (i, j) => blockCenter(i, j),
+    keepOut: (i, j) => {
+      const c = blockCenter(i, j);
+      return (sea && j < 0) || (river && i === RIVER) || (Math.abs(c.x - markAt[0]) < 125 && j < 0 && j > -3);
+    },
+  });
+
+  // The streets: one picture a block wide, laid under every block that is built on.
+  const road = street();
+  const ground = (() => {
+    const [p, uv] = [[], []];
+    const cells = [...outer.map((o) => [o.i, o.j])];
+    for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) if (!river || i !== RIVER) cells.push([i, j]);
+    // The river is crossed by every street.
+    if (river) for (let j = 0; j <= GRID; j++) cells.push([RIVER, j, true]);
+    for (const [i, j, bridge] of cells) {
+      const c = blockCenter(i, j);
+      const [x0, x1] = [c.x - PITCH / 2, c.x + PITCH / 2];
+      const [z0, z1] = [c.z - PITCH / 2, c.z + (bridge ? STREET - PITCH / 2 : PITCH / 2)];
+      for (const [x, z] of [[x0, z1], [x1, z1], [x1, z0], [x0, z1], [x1, z0], [x0, z0]]) {
+        p.push(x, bridge ? 0.7 : 0, z);
+        uv.push((x + HALF) / PITCH, -(z + HALF) / PITCH);
+      }
+    }
+    const geo = keep(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(p.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+    return new THREE.Mesh(geo, keep(new THREE.MeshLambertMaterial({ map: road.t, color: night ? 0x8a84a8 : 0xffffff })));
+  })();
   ground.receiveShadow = true;
-  ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
-  const flat = (w, d, color, x, y, z) => {
-    const mesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, d)), keep(new THREE.MeshBasicMaterial({ color })));
+
+  /** A plane under everything, its picture `size` units wide. */
+  const plane = (w, d, map, size, color, x, y, z) => {
+    map.repeat.set(w / size, d / size);
+    const mesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, d)), keep(new THREE.MeshLambertMaterial({ map, color })));
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(x, y, z);
+    mesh.receiveShadow = true;
     scene.add(mesh);
   };
-  const water = night ? 0x1d4668 : home ? 0x6d949c : 0x3d7fa8;
-  flat(home ? 9000 : 3000, home ? 9000 : 3000, home ? DAY.land : theme.land ?? (theme.snow ? 0x6a7486 : 0x29331f), 0, -2, 0);
-  if (theme.water === 'sea') flat(3000, 1400, water, 0, 0.3, -HALF - 24 - 700);
-  if (theme.water === 'river' && !home) {
-    // The river takes a column of blocks; the streets cross it as bridges.
-    for (let j = 0; j < GRID; j++) flat(BLOCK + 4, BLOCK + 2, water, blockCenter(RIVER, j).x, 0.5, blockCenter(RIVER, j).z);
-    for (const z of [-1, 1]) flat(BLOCK + 4, 1000, water, blockCenter(RIVER, 0).x, 0.4, z * (HALF + 500));
+  const dry = theme.land !== undefined;
+  const land = theme.snow ? 0xdfe8f4 : dry ? 0xd0a074 : 0x8f9c66;
+  if (home) plane(5000, 5000, landPicture(keep, rand, false), 420, 0x2a2436, 0, -1.4, 0);
+  else plane(4200, 4200, landPicture(keep, rand, !dry && !theme.snow), dry || theme.snow ? 420 : 640, land, 0, -1.4, 0);
+  if (theme.water) {
+    const blue = night ? 0x2f5a8c : when === 'dusk' ? 0x8a6a80 : 0x5fa0b4;
+    if (sea) plane(4200, 1800, waterPicture(keep, rand), 190, blue, 0, 0.1, shoreAt - 900);
+    if (river) plane(BLOCK + 12, 3600, waterPicture(keep, rand), 120, blue, riverAt, 0.25, 0);
   }
 
   // The places a player walks into stand low, on blocks of their own, with nothing tall in front.
-  const lots = [];
   const jitter = () => Math.floor(rand() * 2);
   const sites = home ? { ...PLACES_AT } : {
     s0: [1 - jitter(), 5 + jitter()], s1: [4 + jitter(), 6], s2: [6, 3 + jitter()], s3: [5 + jitter(), 0], boss: [3 + jitter(), 3],
@@ -192,40 +226,24 @@ export function buildCity(data, emblem) {
   const tallest = new Map();
   // One instanced slab per block, and one mesh of towers per window pattern.
   const slabs = new THREE.InstancedMesh(
-    keep(new THREE.BoxGeometry(BLOCK, 1.2, BLOCK)), keep(new THREE.MeshLambertMaterial({ map: pavement().t })), GRID * GRID,
+    keep(new THREE.BoxGeometry(BLOCK, 1.2, BLOCK)), keep(new THREE.MeshLambertMaterial({ map: pavement().t })), GRID * GRID + outer.length,
   );
   keep(slabs);
   slabs.frustumCulled = false;
   slabs.receiveShadow = true;
-  // The ground of a gang glows a little in its own colour.
-  slabs.material.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>',
-      `totalEmissiveRadiance += diffuseColor.rgb * ${home ? '0.06' : '0.46'};`);
+  // The kerb of a block glows in the colour of its gang, and the pavement leans towards it.
+  if (!home) slabs.material.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `
+      vec3 gang = vColor.rgb;
+      float seat = step(0.001, abs(gang.r - gang.g) + abs(gang.g - gang.b));
+      vec2 rim = abs(vMapUv - 0.5);
+      float edge = seat * smoothstep(0.455, 0.47, max(rim.x, rim.y));
+      diffuseColor.rgb *= mix(gang, mix(vec3(0.5), gang, 0.6), seat);`)
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += gang * edge * ${night ? '1.5' : '0.75'};`);
   };
+  const plainSlab = new THREE.Color(theme.snow ? 0xd8e0ee : home ? 0x9a94b4 : 0xb4b4b4);
   scene.add(slabs);
-  const wash = new THREE.Color();
-  /** A row of houses wall to wall, from `x0` to `x1`. `reach` is how high the block may go. */
-  const row = (x0, x1, z, d, reach, k, crew) => {
-    let x = x0;
-    while (x1 - x > 9.5) {
-      const room = x1 - x;
-      const fit = HOUSES.filter(([name]) => sizeOf(name)[0] < room * 1.25 && sizeOf(name)[1] < Math.max(reach, 21));
-      const odds = fit.map(([name, low, high]) => (reach < 22 ? low : name === 'f_tower' ? (reach > 60 ? 6 : 0) : high));
-      let pick = rand() * odds.reduce((a, b) => a + b, 0);
-      const name = (fit.find((_, i) => (pick -= odds[i]) < 0) ?? fit[0])[0];
-      let w = sizeOf(name)[0] * (0.92 + rand() * 0.16);
-      // The last one takes what is left, unless that would pull it out of shape.
-      if (room - w < 9) w = Math.min(room, sizeOf(name)[0] * 1.25);
-      const by = 0.86 + rand() * 0.2;
-      wash.set(theme.walls[Math.floor(rand() * theme.walls.length)]).multiplyScalar(1.5).lerp(new THREE.Color(0xffffff), home ? 0.8 : 0.45).multiplyScalar(by);
-      if (night && /^f_|store/.test(name) && name !== 'f_ware' && name !== 'f_tan' && name !== 'f_mans') kit.walls.light(x + w / 2, 1.4, z + d / 2 + 3, w * 1.1, 13, 0xff9a48, 0.5);
-      const h = kit.walls.house(name, w, d, x + w / 2, 1.2, z, { side: rand() < 0.5 ? 'side' : name, tint: wash.getHex() });
-      if (h > 22 && rand() < 0.3) kit.prop('watertower', x + w / 2 + (rand() - 0.5) * w * 0.3, 1.2 + h, z, rand() * 3, 0.9);
-      const top = tallest.get(k);
-      if (!top || top.h < h) tallest.set(k, { h, pos: new THREE.Vector3(x + w / 2, 1.2 + h, z), crew });
-      x += w;
-    }
-  };
+  const town = new Town(kit, theme, rand, night);
   for (let i = 0; i < GRID; i++) {
     for (let j = 0; j < GRID; j++) {
       if (theme.water === 'river' && i === RIVER && !home) continue;
@@ -236,7 +254,7 @@ export function buildCity(data, emblem) {
       const n = blocks.length;
       slabs.setMatrixAt(n, new THREE.Matrix4().makeTranslation(c.x, 0.6, c.z));
       // By day the pavement only leans towards the colour of the gang that runs the block.
-      slabs.setColorAt(n, home ? new THREE.Color(0x9a94b4) : ink.multiplyScalar(0.6));
+      slabs.setColorAt(n, home ? plainSlab : ink);
       const centre = 1 - Math.min(1, Math.hypot(i - GRID / 2 + 0.5, j - GRID / 2 + 0.5) / (GRID * 0.6));
       const named = home && Object.keys(CORNERS_AT).find((id) => CORNERS_AT[id][0] === i && CORNERS_AT[id][1] === j);
       if (named || (home && SUDS_AT[0] === i && SUDS_AT[1] === j)) {
@@ -251,17 +269,29 @@ export function buildCity(data, emblem) {
         blocks.push({ n, i, j, k, c, crew, site });
         continue;
       }
-      if (rand() < 0.55) lots.push([c.x + BLOCK / 2 - 1, c.z + (rand() - 0.5) * 30], [c.x + (rand() - 0.5) * 30, c.z + BLOCK / 2 - 1]);
-      // Two rows back to back, with a yard between them.
+      // The tallest roof of a district carries the sign of its gang.
+      town.mark = (h, x, y, z) => {
+        const top = tallest.get(k);
+        if (!top || top.h < h) tallest.set(k, { h, pos: new THREE.Vector3(x, y, z), crew });
+      };
       const low = inFront(i, j);
-      for (const side of [-1, 1]) {
-        const reach = low ? 20 : 20 + centre * centre * (40 + worth * 70) * (0.5 + rand()) * (theme.tall ?? 1);
-        row(c.x - BLOCK / 2 + 1, c.x + BLOCK / 2 - 1, c.z + side * 10, 15, reach, k, crew);
-      }
+      const reach = home
+        ? (j >= 6 ? 18 : low ? (i >= 6 ? 25 : 20) : [96, 66, 42, 34, 30, 26][j] * (0.85 + rand() * 0.3))
+        : low ? 20 : 20 + centre * centre * (44 + worth * 66) * (0.5 + rand()) * (theme.tall ?? 1);
+      if (rand() < 0.4) town.tree(c.x + BLOCK / 2 - 1, c.z + (rand() - 0.5) * 30, 0.7);
+      town.fill(home ? HOME_KINDS[`${i},${j}`] : null, c, reach);
       blocks.push({ n, i, j, k, c, crew });
     }
   }
-  slabs.count = blocks.length;
+  town.mark = null;
+  town.far = true;
+  outer.forEach((o, n) => {
+    slabs.setMatrixAt(blocks.length + n, new THREE.Matrix4().makeTranslation(o.c.x, 0.6, o.c.z));
+    slabs.setColorAt(blocks.length + n, plainSlab);
+    lastBlock(town, o, theme.style === 'steel' ? 16 : 9);
+  });
+  town.far = false;
+  slabs.count = blocks.length + outer.length;
 
   // A neon gang sign on the tallest roof of every district.
   const signs = [];
@@ -337,10 +367,28 @@ export function buildCity(data, emblem) {
   if (law) precinctLamp.position.copy(law.b.c).setY(18);
   scene.add(precinctLamp);
 
-  surroundings(kit, theme, { half: HALF, name: data.name, rand, lots });
+  if (!home) {
+    landmark(kit, theme.mark, ...markAt, theme, data.name, town);
+    hills(kit, theme, HALF, rand);
+    const [e, s] = [HALF + 60, HALF + 40];
+    highway(kit, [[e - 60, 20], [e + 120, 60], [e + 330, 10], [e + 620, 160], [e + 1000, 120]], night);
+    highway(kit, [[70, s - 30], [60, s + 160], [-60, s + 380], [10, s + 700], [-90, s + 1050]], night);
+    if (!river) highway(kit, [[-e + 60, -60], [-e - 130, -90], [-e - 380, 10], [-e - 700, -60], [-e - 1000, 60]], night);
+  }
+  // The trains pass behind the player's corners, on their way to somewhere else.
+  const line = home ? 'rail' : theme.line;
+  const trackAt = -HALF + (home ? 3 : 2) * PITCH - STREET / 2;
+  const train = line && elevated(town, { x0: -HALF - PITCH * 3, x1: HALF + PITCH * 3, z: trackAt, rail: line === 'rail', stop: home ? 108 : 27 });
+  let cars = null;
+  if (train) {
+    cars = train.walls.mesh(keep);
+    cars.position.set(-30, train.y, train.z);
+    scene.add(cars);
+  }
+  if (night) farLights({ keep, scene, glow, rand, from: home ? 300 : HALF + 90, to: 1250, wet, order: home ? 21 : 0 });
   scene.add(...kit.meshes(keep));
   // The shadows are drawn again when the walls arrive.
-  const face = { fresh: true, ready: Promise.all([sheet(night), street(), pavement()].map((p) => p.ready)).then(() => { road.needsUpdate = true; face.fresh = true; }) };
+  const face = { fresh: true, ready: Promise.all([sheet(night), sheet(night, true), street(), pavement()].map((p) => p.ready)).then(() => { face.fresh = true; }) };
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let placed = false;
@@ -350,6 +398,10 @@ export function buildCity(data, emblem) {
     if (still && placed) return;
     placed = true;
     life.update(now, dt);
+    if (cars) {
+      const end = HALF + PITCH * 3;
+      cars.position.x = still ? -30 : cars.position.x + dt * 46 > end ? -end : cars.position.x + dt * 46;
+    }
     for (const s of signs) {
       const buzz = Math.sin(now / 90 + s.phase) > 0.96 ? 0.35 : 1;
       s.halo.material.opacity = 0.55 * buzz;

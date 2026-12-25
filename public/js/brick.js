@@ -3,6 +3,7 @@
 // The pictures are made by tools/city; where they come from is written in public/city/SOURCES.md.
 import * as THREE from 'three';
 import KIT from '/js/citykit.js';
+import TOWN from '/js/townkit.js';
 
 /** Where the light of the pictures comes from; the shadows on the ground must agree with it. */
 export const SUN = new THREE.Vector3(-0.485, 0.616, 0.621);
@@ -24,19 +25,22 @@ function picture(name, set) {
   }
   return sheets.get(name);
 }
-export const sheet = (night) => picture(night ? 'dusk' : 'day');
+export const sheet = (night, town = false) => picture(`${town ? 'town-' : ''}${night ? 'dusk' : 'day'}`);
 export const street = () => picture('street', (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
 export const pavement = () => picture('pavement');
 /** Asked for as soon as the map is, so the streets are dressed by the time they are looked at. */
-export const early = () => { sheet(true); street(); pavement(); };
+export const early = () => { sheet(true); sheet(true, true); street(); pavement(); };
 
+/** The sheet a picture is on: the player's corners are on the first, the rest of the country on the second. */
+const bookOf = (name) => (KIT.at[name] ? KIT : TOWN);
 const uvOf = (name) => {
-  const [x, y, w, h] = KIT.at[name];
+  const book = bookOf(name);
+  const [x, y, w, h] = book.at[name];
   // Half a pixel in, or the neighbour on the sheet shows along the edge.
-  return [(x + 0.5) / KIT.w, 1 - (y + h - 0.5) / KIT.h, (x + w - 0.5) / KIT.w, 1 - (y + 0.5) / KIT.h];
+  return [(x + 0.5) / book.w, 1 - (y + h - 0.5) / book.h, (x + w - 0.5) / book.w, 1 - (y + 0.5) / book.h];
 };
 /** How wide and high a front is, in units of the map. */
-export const sizeOf = (name) => KIT.size[name].map((v) => v * UNIT);
+export const sizeOf = (name) => bookOf(name).size[name].map((v) => v * UNIT);
 
 const props = new Map();
 /** A car, a lamp, a tree: position, normal and colour, standing on the ground. */
@@ -82,8 +86,10 @@ const GLOW = { s_kim: 0x4fd07a, s_pawn: 0xffb52e, s_barber: 0xff5a4a, s_cab: 0xf
 const tone = new THREE.Color();
 /** Gathers the walls of a city, then draws them all at once. */
 export class Walls {
-  constructor(night = false) {
+  constructor(night = false, kind = '') {
     this.night = night;
+    /** '' for the first sheet, 'town' for the second, 'floor' for what lies on the ground and takes shadows. */
+    this.kind = kind;
     this.p = []; this.t = []; this.c = [];
     /** Light on the ground and in the air: [x, y, z, width, depth, colour, strength, flat]. */
     this.lights = [];
@@ -124,6 +130,8 @@ export class Walls {
 
   /** Four corners from the bottom left, as the eye sees them; `part` is the piece of the picture shown. */
   quad(name, a, b, c, d, shade = 1, tint = 0xffffff, part = [0, 0, 1, 1]) {
+    // A picture from the other sheet goes to a heap of its own: one draw call for each sheet.
+    if (!this.kind && !KIT.at[name]) { this.heap('town').quad(name, a, b, c, d, shade, tint, part); return; }
     const [u0, v0, u1, v1] = uvOf(name);
     const u = (k) => u0 + (u1 - u0) * k;
     const v = (k) => v0 + (v1 - v0) * k;
@@ -151,7 +159,7 @@ export class Walls {
 
   /** A front at its own proportions, `w` wide. Returns how high it stands. */
   house(name, w, d, x, y, z, more = {}) {
-    const [fw, fh] = KIT.size[name];
+    const [fw, fh] = bookOf(name).size[name];
     const h = more.h ?? (w * fh) / fw;
     // No two roofs have the same age: old tar, new gravel, silver paint.
     const age = Math.abs(Math.sin(x * 12.9 + z * 78.2)) * 3;
@@ -180,15 +188,36 @@ export class Walls {
     for (const e of [l, r]) this.quad('m_white', [e, y - drop, z], [e, y - drop, n], [e, y - drop, n], [e, y, z], 0.5);
   }
 
+  heap(kind) {
+    this.more ??= {};
+    return (this.more[kind] ??= new Walls(this.night, kind));
+  }
+
+  /** A picture lying on the ground, seen from the south and turned by quarters. */
+  floor(name, w, d, x, y, z, tint = 0xffffff, quarters = 0) {
+    const [a, b] = [w / 2, d / 2];
+    const c = [[x - a, y, z + b], [x + a, y, z + b], [x + a, y, z - b], [x - a, y, z - b]];
+    this.heap('floor').quad(name, ...[0, 1, 2, 3].map((i) => c[(i + quarters) % 4]), 1, tint);
+  }
+
+  /** Every heap as a mesh. */
+  meshes(keep) {
+    return [this, ...Object.values(this.more ?? {})].map((w) => w.mesh(keep));
+  }
+
   mesh(keep) {
     if (!this.p.length) return null;
     const geo = keep(new THREE.BufferGeometry());
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.t), 2));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.c), 3));
-    const { t, ready } = sheet(this.night);
-    const mesh = new THREE.Mesh(geo, keep(new THREE.MeshBasicMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide })));
-    mesh.castShadow = true;
+    const { t, ready } = sheet(this.night, !!this.kind);
+    const lies = this.kind === 'floor';
+    if (lies) geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.p.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    const Material = lies ? THREE.MeshLambertMaterial : THREE.MeshBasicMaterial;
+    const mesh = new THREE.Mesh(geo, keep(new Material({ map: t, vertexColors: true, side: THREE.DoubleSide })));
+    mesh.castShadow = !lies;
+    mesh.receiveShadow = lies;
     // Black walls until the picture is there would look broken; no walls at all look unfinished.
     mesh.visible = false;
     ready.then((ok) => { mesh.visible = ok; });
