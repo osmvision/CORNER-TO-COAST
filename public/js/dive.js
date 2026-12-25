@@ -58,7 +58,9 @@ const HOME_KINDS = {
   '2,3': 'church', '2,4': 'court', '2,5': 'ring', '2,6': 'lot', '6,3': 'dirt', '6,4': 'ring', '6,5': 'park', '6,6': 'rows', '1,4': 'flats', '7,3': 'works', '7,4': 'flats',
   '1,3': 'ring', '3,2': 'rows', '4,2': 'ring', '5,2': 'rows', '2,2': 'flats', '6,2': 'works', '1,6': 'dirt', '3,7': 'rows', '4,7': 'park', '5,7': 'rows', '2,7': 'rows', '6,7': 'lot',
 };
-early();
+// Asked for ahead of time, but only once the first screens have had the line to themselves. A player
+// who comes back needs them at once, and gets them through `sheet` when their streets are built.
+setTimeout(early, 4000);
 
 /**
  * data: {id, name, owner, ink, rivals: [{owner, ink}], heat, hour, mine, income,

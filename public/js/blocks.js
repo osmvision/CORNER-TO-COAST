@@ -70,20 +70,29 @@ export function tellApart(corners, own) {
 /** The letter a gang goes by, without the little word in front of its name. */
 export const initial = (who) => [...who.replace(/^((the|les|le|la)\s+|l['’])/i, '')][0]?.toUpperCase() ?? '';
 
-/** Smooth noise between 0 and 1: `n` patches across the picture, three sizes of them. */
-function cloud(x, y, n) {
-  const dot = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
-  const ease = (t) => t * t * (3 - 2 * t);
-  let sum = 0;
+const FOG = 320;
+let smokes = null;
+/** Smooth noise between 0 and 1 over a square of FOG pixels: 26 patches across it, and two smaller sizes of them. */
+function clouds() {
+  if (smokes) return smokes;
+  smokes = new Float32Array(FOG * FOG);
   let by = 0.57;
-  for (let k = 0; k < 3; k++) {
-    const [i, j] = [Math.floor(x * n), Math.floor(y * n)];
-    const [u, v] = [ease(x * n - i), ease(y * n - j)];
-    sum += by * THREE.MathUtils.lerp(THREE.MathUtils.lerp(dot(i, j), dot(i + 1, j), u), THREE.MathUtils.lerp(dot(i, j + 1), dot(i + 1, j + 1), u), v);
-    by /= 2;
-    n *= 2.1;
+  for (let n = 26; n < 120; n *= 2.1, by /= 2) {
+    const w = Math.ceil(n) + 1;
+    const dots = new Float32Array(w * w);
+    for (let q = 0; q < dots.length; q++) { const v = Math.sin((q % w) * 127.1 + Math.floor(q / w) * 311.7) * 43758.5453; dots[q] = v - Math.floor(v); }
+    const along = Array.from({ length: FOG }, (_, x) => { const t = (x / FOG) * n; const i = Math.floor(t); return [i, (t - i) ** 2 * (3 - 2 * (t - i))]; });
+    for (let y = 0, q = 0; y < FOG; y++) {
+      const [j, v] = along[y];
+      for (let x = 0; x < FOG; x++, q++) {
+        const [i, u] = along[x];
+        const at = j * w + i;
+        const top = dots[at] + (dots[at + 1] - dots[at]) * u;
+        smokes[q] += by * (top + (dots[at + w] + (dots[at + w + 1] - dots[at + w]) * u - top) * v);
+      }
+    }
   }
-  return sum;
+  return smokes;
 }
 
 /**
@@ -91,7 +100,8 @@ function cloud(x, y, n) {
  * the streets, violet and torn like smoke; behind that there is only the night.
  */
 function mistTexture(from, to, torn = 0.09) {
-  const size = 320;
+  const size = FOG;
+  const puffs = clouds();
   const [c, t] = canvasOf(size, size);
   const g = c.getContext('2d');
   const img = g.createImageData(size, size);
@@ -100,7 +110,7 @@ function mistTexture(from, to, torn = 0.09) {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const [dx, dy] = [(x / size) * 2 - 1, (y / size) * 2 - 1];
-      const smoke = cloud(x / size, y / size, 26);
+      const smoke = puffs[y * size + x];
       const far = Math.hypot(dx, dy) * 0.55 + Math.max(Math.abs(dx), Math.abs(dy)) * 0.45 + (smoke - 0.5) * torn;
       const a = THREE.MathUtils.smootherstep(far, from, to);
       const deep = THREE.MathUtils.smoothstep(far, from, to + (to - from) * 0.55);

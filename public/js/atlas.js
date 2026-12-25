@@ -5,8 +5,9 @@
 // Inputs are processed assets served by the app (tools/atlas/build_atlas.py):
 //   /atlas/countries.json  Natural Earth outlines with English and French names
 //   /atlas/rivers.json     Natural Earth major rivers
-//   /atlas/relief.png      Copernicus DEM GLO-90 elevation, equirectangular. Optional: flat without it.
+//   /atlas/relief.webp     Copernicus DEM GLO-90 elevation, equirectangular. Optional: flat without it.
 import * as THREE from 'three';
+import { fileAt } from '/js/brick.js';
 
 const PLAYABLE = 'USA';
 
@@ -227,9 +228,9 @@ export async function buildAtlas(opts) {
   const latZ = (lat) => -(lat - lat0) * k;
   const json = (url) => fetch(url).then((r) => (r.ok ? r.json() : [])).catch(() => []);
   const [countries, rivers, relief] = await Promise.all([
-    json('/atlas/countries.json'),
-    json('/atlas/rivers.json'),
-    loadImage('/atlas/relief.png'),
+    json(fileAt('/atlas/countries.json')),
+    json(fileAt('/atlas/rivers.json')),
+    loadImage(fileAt('/atlas/relief.webp')),
   ]);
   let lang = opts.lang;
 

@@ -106,6 +106,9 @@ async fn main() {
     // Served straight from disk so a browser that already has a file gets a 304, and from the
     // copies compressed at build time when there are any.
     let site = std::path::PathBuf::from(options.site_root.as_ref());
+    if options.env == Env::PROD {
+        app::assets::read(&site);
+    }
     let assets = STATIC_DIRS.iter().fold(Router::new(), |r, dir| {
         let files = ServeDir::new(site.join(dir))
             .precompressed_br()
@@ -268,13 +271,24 @@ async fn own_site_only(req: Request, next: Next) -> Response {
     next.run(req).await
 }
 
-/// Vendored libraries never change under the same path. Code keeps its name across deploys, so the
-/// browser asks again each time (a cheap 304 when nothing changed) instead of running last week's
-/// scripts. Pictures and fonts may change with a deploy, but stale ones break nothing.
+/// `/pkg/corner-to-coast.<print>.wasm`: the build names the game by what is in it.
+fn is_printed(path: &str) -> bool {
+    path.strip_prefix("/pkg/")
+        .is_some_and(|f| !f.contains('/') && f.split('.').count() == 3 && !f.ends_with(".d.ts"))
+}
+
+/// A file asked for by its print never changes and is kept for good. Vendored libraries never change
+/// under the same path either. Other code keeps its name across deploys, so the browser asks again
+/// each time (a cheap 304 when nothing changed) instead of running last week's scripts. Pictures and
+/// fonts may change with a deploy, but stale ones break nothing.
 async fn cache_control(req: Request, next: Next) -> Response {
     let path = req.uri().path().to_owned();
+    // Asked with the print of another version, for a moment during a deploy: not to be kept.
+    let kept = app::assets::is_print(&path, req.uri().query()) || is_printed(&path);
     let mut res = next.run(req).await;
-    let policy = if path.starts_with("/vendor/") {
+    let policy = if kept {
+        "public, max-age=31536000, immutable"
+    } else if path.starts_with("/vendor/") {
         "public, max-age=2592000, immutable"
     } else if ["/pkg/", "/js/"].iter().any(|p| path.starts_with(p)) {
         "no-cache"
@@ -284,7 +298,14 @@ async fn cache_control(req: Request, next: Next) -> Response {
     .iter()
     .any(|p| path.starts_with(p))
     {
-        "public, max-age=3600"
+        "public, max-age=86400, stale-while-revalidate=604800"
+    } else if res
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|t| t.as_bytes().starts_with(b"text/html"))
+    {
+        // The page carries the player's life as it is now.
+        "no-store"
     } else {
         return res;
     };

@@ -8,7 +8,7 @@ use leptos::{prelude::*, task::spawn_local};
 
 use crate::act;
 use crate::almost::AlmostBar;
-use crate::auth::{Account, SignIn, SignOut, auth_status};
+use crate::auth::{Account, SignIn, SignOut};
 use crate::backroom::{BackRoom, RoomRow};
 use crate::calendar::{CalendarSheet, DateBlock, Passing, WeekChange};
 use crate::cast;
@@ -35,10 +35,10 @@ use crate::runs::{self, Desk, RunLine, RunOrder, Runs};
 use crate::sound::{self, SoundControl};
 use crate::street::{self, DiveBar, SpotScene};
 use crate::{
-    JoinForm, Lives, Logo, PlayerView, WorldView, answer_case, decide, empire_order, end_week,
-    fast_forward, get_me, get_world, hustle, join_game, list_lives, meet_heir, move_on_rival,
-    name_gang, open_scene, pick_power, play_act, play_open, promotion, recap, retire, spend_money,
-    take_corner,
+    Arrival, JoinForm, Lives, Logo, PlayerView, WorldView, answer_case, arrive, decide,
+    empire_order, end_week, fast_forward, get_world, hustle, join_game, list_lives, meet_heir,
+    move_on_rival, name_gang, open_scene, pick_power, play_act, play_open, promotion, recap,
+    retire, spend_money, take_corner,
 };
 
 /// Fills {city}, {power}, {boss} and {rival} from the player's city.
@@ -235,10 +235,12 @@ pub fn GameScreen() -> impl IntoView {
     // Bumped when the world moved (a week ended): the map and the player are read again.
     let ticks = RwSignal::new(0u64);
     let world_res = Resource::new(
-        move || (pid.get(), ticks.get()),
-        |(id, _)| get_world(id.unwrap_or_default()),
+        move || ticks.get(),
+        move |_| get_world(pid.get_untracked().unwrap_or_default()),
     );
     let world = Signal::derive(move || world_res.get().and_then(Result::ok));
+    // The life of whoever the cookie names travels inside the page: nothing to ask for on the way in.
+    let arrival = Resource::new(|| (), |()| arrive(String::new()));
     let press = RwSignal::new(None::<(usize, Vec<WorldEvent>)>);
     // The changes since the last visit, kept so the player can look at the map as it was.
     let recent = RwSignal::new(Vec::<WorldEvent>::new());
@@ -428,11 +430,26 @@ pub fn GameScreen() -> impl IntoView {
 
     Effect::new(move |_| {
         spawn_local(async move {
-            let status = auth_status().await.unwrap_or_default();
             let mut id = stored_player_id();
-            if status.known() {
+            let ask = async |id: String| {
+                arrive(id).await.unwrap_or(Arrival {
+                    unread: true,
+                    ..Default::default()
+                })
+            };
+            let mut found = match arrival.await {
+                Ok(a) => a,
+                Err(_) => ask(id.clone().unwrap_or_default()).await,
+            };
+            if found.status.known() {
                 id = Some(id.unwrap_or_else(new_player_id));
             }
+            // Without accounts, or with a life begun before them, only this browser knows the id.
+            let asked = found.me.is_none() && id.is_some();
+            if let Some(id) = id.clone().filter(|_| asked) {
+                found = ask(id).await;
+            }
+            let status = found.status;
             // A guest sent back from Google or Discord never sees the sign-in panel that says why.
             if status.guest
                 && let Some(why) = crate::auth::sign_in_trouble()
@@ -441,25 +458,15 @@ pub fn GameScreen() -> impl IntoView {
             }
             auth.set(status);
             pid.set(id.clone());
-            if let Some(id) = id {
-                let kept = list_lives(id.clone()).await.ok();
-                let playing = match get_me(id.clone()).await {
-                    Ok(Some(v)) => {
-                        last_seq.set_value(Some(v.player.event_seq));
-                        me.set(Some(v));
-                        if let Ok(r) = recap(id.clone()).await
-                            && !r.is_quiet()
-                        {
-                            away.set(Some(r));
-                        }
-                        true
-                    }
-                    Ok(None) => false,
-                    Err(_) => {
-                        unread.set(true);
-                        false
-                    }
-                };
+            if id.is_some() {
+                let kept = found.kept;
+                let playing = found.me.is_some();
+                if let Some(v) = found.me {
+                    last_seq.set_value(Some(v.player.event_seq));
+                    me.set(Some(v));
+                } else if found.unread {
+                    unread.set(true);
+                }
                 // Lives kept but none in play: let the player choose which one to go back to.
                 let fresh = crate::lives::take_fresh();
                 // Somebody on another life has read the first paper already.
@@ -475,9 +482,23 @@ pub fn GameScreen() -> impl IntoView {
                 }
                 lives.set(kept);
             }
-            // The page was drawn with the untouched world; read the player's own America now.
-            world_res.refetch();
+            // The page came with the America of whoever the cookie names, or an untouched one.
+            if asked {
+                world_res.refetch();
+            }
             ready.set(true);
+            let Some(id) = id.filter(|_| me.with_untracked(Option::is_some)) else {
+                return;
+            };
+            if let Ok(r) = recap(id.clone()).await
+                && !r.is_quiet()
+            {
+                away.set(Some(r));
+            }
+            // Lives begun in this browser before accounts may still have to join the others.
+            if !asked && let Ok(kept) = list_lives(id).await {
+                lives.set(Some(kept));
+            }
         });
     });
 

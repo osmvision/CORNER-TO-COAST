@@ -20,11 +20,14 @@ export function frontsOf(walls) {
 /** The lit windows in a piece of the picture, as shares of its width and height, from the bottom left. */
 function litIn(image, [u0, v0, u1, v1], pen) {
   const [W, H] = [image.width, image.height];
-  const [x, y, w, h] = [u0 * W, (1 - v1) * H, (u1 - u0) * W, (v1 - v0) * H].map(Math.round);
+  // A picture unpacked for the graphics card lies on its head (see `load` in brick.js).
+  const head = image instanceof ImageBitmap;
+  const [x, y, w, h] = [u0 * W, (head ? v0 : 1 - v1) * H, (u1 - u0) * W, (v1 - v0) * H].map(Math.round);
   const k = Math.min(1, 200 / w);
   const [cw, ch] = [Math.round(w * k), Math.round(h * k)];
   if (cw < 20 || ch < 20) return [];
   pen.canvas.width = cw; pen.canvas.height = ch;
+  if (head) pen.setTransform(1, 0, 0, -1, 0, ch);
   pen.drawImage(image, x, y, w, h, 0, 0, cw, ch);
   const { data } = pen.getImageData(0, 0, cw, ch);
   const warm = new Uint8Array(cw * ch);
@@ -58,14 +61,20 @@ function litIn(image, [u0, v0, u1, v1], pen) {
 /** Up to `most` of the lit windows of these fronts get a life of their own, once the picture is there. */
 export function makeWindows({ air, keep, rand, fronts, most }) {
   const { t, ready } = sheet(true);
-  ready.then((ok) => {
+  ready.then(async (ok) => {
     if (!ok) return;
+    // The streets are shown first.
+    await new Promise((done) => setTimeout(done, 1500));
     const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     const known = new Map();
     const all = [];
     for (const [x0, x1, y0, y1, z, part] of fronts) {
       const key = part.join();
-      if (!known.has(key)) known.set(key, litIn(t.image, part, pen));
+      if (!known.has(key)) {
+        // One front at a time, so the streets keep moving.
+        await new Promise((done) => setTimeout(done, 0));
+        known.set(key, litIn(t.image, part, pen));
+      }
       for (const [l, b, r, a] of known.get(key)) all.push([x0 + (x1 - x0) * l, y0 + (y1 - y0) * b, x0 + (x1 - x0) * r, y0 + (y1 - y0) * a, z + 0.08]);
     }
     const p = []; const own = [];

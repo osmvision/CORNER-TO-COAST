@@ -23,23 +23,20 @@ impl Account {
     }
 }
 
-#[server]
-pub async fn auth_status() -> Result<Account, ServerFnError> {
+/// Who the cookie names, for the page that opens.
+#[cfg(feature = "ssr")]
+pub async fn status() -> Account {
     let Some(cfg) = ssr::config() else {
-        return Ok(Account::default());
+        return Account::default();
     };
     let user = ssr::session(&cfg).await;
     let guest = user.as_ref().is_some_and(ssr::User::is_guest);
-    if let Some(u) = user.as_ref().filter(|u| u.is_guest()) {
-        // Nothing else leads back to a guest's life, so each visit makes the pass last longer.
-        ssr::set_cookie(cfg.session_cookie(u));
-    }
-    Ok(Account {
+    Account {
         enabled: true,
         email_codes: cfg.email_codes(),
         email: user.filter(|u| !u.is_guest()).map(|u| u.email),
         guest,
-    })
+    }
 }
 
 /// Hands out a guest pass: a random id signed by the server, with nothing to fill in.
@@ -629,6 +626,15 @@ pub mod ssr {
             http::HeaderValue::from_str(&value),
         ) {
             res.append_header(http::header::SET_COOKIE, v);
+        }
+    }
+
+    /// Nothing else leads back to a guest's life, so each visit makes the pass last longer.
+    pub async fn renew_guest() {
+        if let Some(cfg) = config()
+            && let Some(u) = session(&cfg).await.filter(User::is_guest)
+        {
+            set_cookie(cfg.session_cookie(&u));
         }
     }
 

@@ -42,6 +42,11 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
+// The page arrives in pieces: dark until the first one, not a flash of paper.
+body:not(:has(> *)) {
+  background: var(--ink);
+}
+
 ::selection {
   background: var(--red);
   color: var(--paper);
@@ -1958,6 +1963,15 @@ button.primary {
       font: italic 400 0.45em/1.2 var(--body);
     }
   }
+}
+
+// Asked by first.js before the game has arrived.
+.langpick.first {
+  position: fixed;
+}
+
+.first-asked :is(.langpick h1, .edition:not(.chosen, .dropped)) {
+  animation: none;
 }
 
 .editions {

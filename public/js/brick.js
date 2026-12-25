@@ -10,14 +10,32 @@ export const SUN = new THREE.Vector3(-0.485, 0.616, 0.621);
 /** Units of the map for one metre of the kit. */
 export const UNIT = 1.9;
 
-const loader = new THREE.TextureLoader();
+/** The full address of a file, with its print, so the browser keeps it for good (see assets.rs). */
+export const fileAt = (path) => { try { return import.meta.resolve(path); } catch { return path; } };
+const UPRIGHT = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+/** Whether this browser turns a picture upside down when told to, as the graphics card wants it: older ones ignore it. */
+const turns = (async () => {
+  const [a, b] = [1, 2].map((h) => Object.assign(document.createElement('canvas'), { width: 1, height: h }).getContext('2d'));
+  b.fillRect(0, 0, 1, 1);
+  a.drawImage(await createImageBitmap(b.canvas, UPRIGHT), 0, 0);
+  return a.getImageData(0, 0, 1, 1).data[3] === 0;
+})().catch(() => false);
+/** Puts the picture in `t`. It is unpacked aside where that can be done: these are big, and the first frame would wait. */
+async function load(t, url) {
+  if (await turns) {
+    t.image = await createImageBitmap(await (await fetch(url)).blob(), UPRIGHT);
+    t.flipY = false;
+  } else {
+    t.image = await new THREE.ImageLoader().loadAsync(url);
+  }
+  t.needsUpdate = true;
+}
 const sheets = new Map();
 /** The pictures are shared by every city and stay for good. */
 function picture(name, set) {
   if (!sheets.has(name)) {
-    let arrived;
-    const ready = new Promise((r) => { arrived = r; });
-    const t = loader.load(`/city/${name}.webp`, () => arrived(true), undefined, () => arrived(false));
+    const t = new THREE.Texture();
+    const ready = load(t, fileAt(`/city/${name}.webp`)).then(() => true, () => false);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
     set?.(t);

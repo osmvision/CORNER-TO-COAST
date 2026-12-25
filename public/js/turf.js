@@ -33,20 +33,15 @@ function hatched(kind, x, y) {
 const wobble = (x, y) =>
   Math.sin(x * 0.071 + Math.sin(y * 0.053) * 2.1) * 5 + Math.sin(y * 0.093 + x * 0.031) * 4;
 
-/** states: [{abbr, d}], cities: [{x, y, income}]. Works out once which city or state holds each pixel. */
-export function makeTurf(states, cities) {
+const breathe = () => new Promise((done) => setTimeout(done, 0));
+
+/**
+ * states: [{abbr, d}], cities: [{x, y, income}]. Works out once which city or state holds each pixel,
+ * a little at a time once `go` is there; `ready` tells when `paint` may be called.
+ */
+export function makeTurf(states, cities, go) {
   const W = Math.round(MAP_W * SCALE);
   const H = Math.round(MAP_H * SCALE);
-
-  const ids = document.createElement('canvas');
-  ids.width = W; ids.height = H;
-  const ig = ids.getContext('2d', { willReadFrequently: true });
-  ig.scale(SCALE, SCALE);
-  states.forEach((s, i) => {
-    ig.fillStyle = `rgb(${i + 1},0,0)`;
-    ig.fill(new Path2D(s.d));
-  });
-  const idData = ig.getImageData(0, 0, W, H).data;
 
   const weights = cities.map((c) => {
     const w = 0.75 + Math.min(c.income, 4800) / 4800 * 0.6;
@@ -67,47 +62,62 @@ export function makeTurf(states, cities) {
     return [x + wobble(x, y), y + wobble(y + 300, x)];
   };
   const cols = Math.ceil(W / T) + 1;
-  let above = null;
-  for (let ty = 0; ty * T < H + T; ty++) {
-    const row = Array.from({ length: cols }, (_, tx) => corner(tx * T, ty * T));
-    if (above) {
-      const y0 = (ty - 1) * T;
-      for (let tx = 0; tx + 1 < cols; tx++) {
-        const x0 = tx * T;
-        const [a, b, c, d] = [above[tx], above[tx + 1], row[tx], row[tx + 1]];
-        const mx = (a[0] + d[0]) / 2;
-        const my = (a[1] + d[1]) / 2;
-        let count = 0;
-        for (let k = 0; k < cities.length; k++) {
-          if (Math.hypot(cities[k].x - mx, cities[k].y - my) < REACH * maxW + 22) near[count++] = k;
-        }
-        for (let py = y0; py < Math.min(H, y0 + T); py++) {
-          const v = (py - y0) / T;
-          for (let px = x0; px < Math.min(W, x0 + T); px++) {
-            const i = py * W + px;
-            if (idData[i * 4 + 3] < 128) continue;
-            const st = idData[i * 4] - 1;
-            state[i] = st;
-            if (island[st]) continue;
-            const u = (px - x0) / T;
-            const wx = (a[0] * (1 - u) + b[0] * u) * (1 - v) + (c[0] * (1 - u) + d[0] * u) * v;
-            const wy = (a[1] * (1 - u) + b[1] * u) * (1 - v) + (c[1] * (1 - u) + d[1] * u) * v;
-            let best = -1;
-            let bestD = reach;
-            for (let q = 0; q < count; q++) {
-              const k = near[q];
-              const dx = wx - cities[k].x;
-              const dy = wy - cities[k].y;
-              const dd = (dx * dx + dy * dy) * weights[k];
-              if (dd < bestD) { bestD = dd; best = k; }
+  const share = async () => {
+    await go;
+    const ids = document.createElement('canvas');
+    ids.width = W; ids.height = H;
+    const ig = ids.getContext('2d', { willReadFrequently: true });
+    ig.scale(SCALE, SCALE);
+    states.forEach((s, i) => {
+      ig.fillStyle = `rgb(${i + 1},0,0)`;
+      ig.fill(new Path2D(s.d));
+    });
+    const idData = ig.getImageData(0, 0, W, H).data;
+    let above = null;
+    let since = performance.now();
+    for (let ty = 0; ty * T < H + T; ty++) {
+      if (performance.now() - since > 8) { await breathe(); since = performance.now(); }
+      const row = Array.from({ length: cols }, (_, tx) => corner(tx * T, ty * T));
+      if (above) {
+        const y0 = (ty - 1) * T;
+        for (let tx = 0; tx + 1 < cols; tx++) {
+          const x0 = tx * T;
+          const [a, b, c, d] = [above[tx], above[tx + 1], row[tx], row[tx + 1]];
+          const mx = (a[0] + d[0]) / 2;
+          const my = (a[1] + d[1]) / 2;
+          let count = 0;
+          for (let k = 0; k < cities.length; k++) {
+            if (Math.hypot(cities[k].x - mx, cities[k].y - my) < REACH * maxW + 22) near[count++] = k;
+          }
+          for (let py = y0; py < Math.min(H, y0 + T); py++) {
+            const v = (py - y0) / T;
+            for (let px = x0; px < Math.min(W, x0 + T); px++) {
+              const i = py * W + px;
+              if (idData[i * 4 + 3] < 128) continue;
+              const st = idData[i * 4] - 1;
+              state[i] = st;
+              if (island[st]) continue;
+              const u = (px - x0) / T;
+              const wx = (a[0] * (1 - u) + b[0] * u) * (1 - v) + (c[0] * (1 - u) + d[0] * u) * v;
+              const wy = (a[1] * (1 - u) + b[1] * u) * (1 - v) + (c[1] * (1 - u) + d[1] * u) * v;
+              let best = -1;
+              let bestD = reach;
+              for (let q = 0; q < count; q++) {
+                const k = near[q];
+                const dx = wx - cities[k].x;
+                const dy = wy - cities[k].y;
+                const dd = (dx * dx + dy * dy) * weights[k];
+                if (dd < bestD) { bestD = dd; best = k; }
+              }
+              cell[i] = best;
             }
-            cell[i] = best;
           }
         }
       }
+      above = row;
     }
-    above = row;
-  }
+  };
+  const ready = share();
 
   // The relief under the colours (public/atlas/us-relief.webp, same pixels as this canvas):
   // red is the hillshade, green the elevation.
@@ -286,5 +296,5 @@ export function makeTurf(states, cities) {
     }
   }
 
-  return { W, H, paint, setRelief };
+  return { W, H, paint, setRelief, ready };
 }

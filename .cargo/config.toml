@@ -1,0 +1,4 @@
+# Leptos builds the page out of one kind of view instead of a type for each: the game a phone has to
+# download is about a quarter smaller, and builds are faster. The server and the page must agree.
+[build]
+rustflags = ["--cfg", "erase_components"]

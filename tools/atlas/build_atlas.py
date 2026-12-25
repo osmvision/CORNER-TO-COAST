@@ -1,6 +1,6 @@
 """Builds the world atlas assets served from public/atlas/.
 
-    relief.png      2048x1024 equirectangular elevation, 8-bit grey (0 = sea level or below,
+    relief.webp     2048x1024 equirectangular elevation, 8-bit grey (0 = sea level or below,
                     1..255 = sqrt-scaled up to 6500 m). Source: Copernicus DEM GLO-90.
     countries.json  simplified country outlines with English and French names and a label point.
                     Source: Natural Earth 1:50m admin-0 countries (public domain).
@@ -98,8 +98,8 @@ def build_relief(tiles, cache, out, workers):
 
     small = np.asarray(Image.fromarray(grid, mode="F").resize((W, H), Image.BOX))
     v = np.where(small > 0, 1 + 254 * np.sqrt(np.clip(small, 0, TOP_M) / TOP_M), 0)
-    Image.fromarray(v.round().astype(np.uint8), mode="L").save(os.path.join(out, "relief.png"), optimize=True)
-    print("wrote", os.path.join(out, "relief.png"))
+    Image.fromarray(v.round().astype(np.uint8), mode="L").convert("RGB").save(os.path.join(out, "relief.webp"), quality=88, method=6)
+    print("wrote", os.path.join(out, "relief.webp"))
 
 
 # The American board's projection: us-atlas "states-albers-10m", that is d3.geoAlbersUsa()

@@ -1,6 +1,8 @@
 mod about;
 mod act;
 mod almost;
+#[cfg(feature = "ssr")]
+pub mod assets;
 pub mod auth;
 mod backroom;
 mod calendar;
@@ -38,7 +40,9 @@ mod wall;
 
 use engine::{City, Era, GameDate, Intent, News, Player, Power, Rung, Situation, WorldEvent};
 use leptos::prelude::*;
-use leptos_meta::{MetaTags, Stylesheet, Title, provide_meta_context};
+#[cfg(feature = "ssr")]
+use leptos_meta::{HashedStylesheet, MetaTags};
+use leptos_meta::{Title, provide_meta_context};
 use leptos_router::{
     components::{Route, Router, Routes},
     path,
@@ -342,8 +346,8 @@ pub async fn get_world(id: String) -> Result<WorldView, ServerFnError> {
     Ok(view_of(saves.lobby()))
 }
 
-#[server]
-pub async fn get_me(id: String) -> Result<Option<PlayerView>, ServerFnError> {
+#[cfg(feature = "ssr")]
+async fn get_me(id: String) -> Result<Option<PlayerView>, ServerFnError> {
     let Ok(id) = auth::ssr::player_id(id).await else {
         return Ok(None);
     };
@@ -354,9 +358,10 @@ pub async fn get_me(id: String) -> Result<Option<PlayerView>, ServerFnError> {
         .flatten())
 }
 
-/// Every life the player keeps, for the slot menu.
+/// Every life the player keeps, for the slot menu. Asked at each visit.
 #[server]
 pub async fn list_lives(id: String) -> Result<Lives, ServerFnError> {
+    auth::ssr::renew_guest().await;
     let browser = id.clone();
     let id = auth::ssr::player_id(id).await?;
     let saves = saves()?;
@@ -375,6 +380,30 @@ pub async fn list_lives(id: String) -> Result<Lives, ServerFnError> {
     Ok(Lives {
         lives: saves.list(&id).await.map_err(ServerFnError::new)?,
         chosen: saves.chosen(&id).await.map_err(ServerFnError::new)?,
+    })
+}
+
+/// What the page needs to know as it opens.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Arrival {
+    pub status: auth::Account,
+    pub kept: Option<Lives>,
+    pub me: Option<PlayerView>,
+    /// The life could not be read this time; it may well exist.
+    pub unread: bool,
+}
+
+/// Who plays, their lives and the one in play, in one trip.
+#[server]
+pub async fn arrive(id: String) -> Result<Arrival, ServerFnError> {
+    // The lives come first: they bring along those begun before accounts, see `list_lives`.
+    let kept = list_lives(id.clone()).await.ok();
+    let me = get_me(id).await;
+    Ok(Arrival {
+        status: auth::status().await,
+        kept,
+        unread: me.is_err(),
+        me: me.unwrap_or_default(),
     })
 }
 
@@ -722,10 +751,16 @@ pub async fn empire_order(id: String, order: String) -> Result<PlayerView, Serve
     .await
 }
 
-const IMPORT_MAP: &str = r#"{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}"#;
-
-/// What the map imports, named up front so the browser fetches it alongside the game.
-const MODULES: [&str; 22] = [
+/// What the map imports, named up front so the browser fetches it behind the game.
+#[cfg(feature = "ssr")]
+const MODULES: [&str; 29] = [
+    "/js/map.js",
+    "/js/labels.js",
+    "/vendor/three/addons/loaders/SVGLoader.js",
+    "/vendor/three/addons/controls/OrbitControls.js",
+    "/vendor/three/addons/lines/LineSegments2.js",
+    "/vendor/three/addons/lines/LineSegmentsGeometry.js",
+    "/vendor/three/addons/lines/LineMaterial.js",
     "/vendor/three/three.module.min.js",
     "/vendor/three/three.core.js",
     "/js/turf.js",
@@ -751,6 +786,7 @@ const MODULES: [&str; 22] = [
 ];
 
 /// Google's proof that this site is ours. The whole tag Google gives works as well as its code.
+#[cfg(feature = "ssr")]
 fn site_proof() -> Option<String> {
     let v = std::env::var("GOOGLE_SITE_VERIFICATION").ok()?;
     let code = v.rsplit("content=").next()?;
@@ -758,6 +794,7 @@ fn site_proof() -> Option<String> {
     (!code.is_empty()).then(|| code.to_owned())
 }
 
+#[cfg(feature = "ssr")]
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     view! {
         <!DOCTYPE html>
@@ -768,11 +805,13 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
                 <meta name="description" content="Corner to Coast is a free crime strategy game about one life, from a single corner in 1980 to the whole country."/>
                 {site_proof().map(|v| view! { <meta name="google-site-verification" content=v/> })}
                 <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
-                <script type="importmap" inner_html=IMPORT_MAP></script>
-                {MODULES.iter().map(|m| view! { <link rel="modulepreload" href=*m/> }).collect_view()}
-                <script type="module" src="/js/dialogs.js"></script>
-                <AutoReload options=options.clone()/>
-                <HydrationScripts options/>
+                <HashedStylesheet id="leptos" options=options.clone()/>
+                <script type="importmap" inner_html=assets::import_map()></script>
+                <script defer src=assets::url("/js/first.js")></script>
+                <HydrationScripts options=options.clone()/>
+                {MODULES.iter().map(|m| view! { <link rel="modulepreload" fetchpriority="low" href=assets::url(m)/> }).collect_view()}
+                <script type="module" src=assets::url("/js/dialogs.js")></script>
+                <AutoReload options/>
                 <MetaTags/>
             </head>
             <body>
@@ -786,7 +825,6 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
 pub fn App() -> impl IntoView {
     provide_meta_context();
     view! {
-        <Stylesheet id="leptos" href="/pkg/corner-to-coast.css"/>
         <Title text="Corner to Coast · The Daily Ledger"/>
         <Router>
             <Routes fallback=|| "Page not found.">

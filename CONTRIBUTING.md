@@ -26,7 +26,7 @@ Open <http://127.0.0.1:3000>. Set `TICK_SECONDS=5` to watch the world move quick
 | Game rules, the tick, players | `crates/engine` (pure Rust, no I/O) |
 | Story content: situations, jobs, titles, the Book | `data/*.ron` |
 | Screens, translations | `crates/app/src`, `crates/app/src/i18n.rs` |
-| 3D map and city dive | `crates/app/js/map3d.js`, `public/js/` |
+| 3D map and city dive | `public/js/map.js`, `public/js/` (`crates/app/js/map3d.js` is only its front) |
 | Server, persistence, security layers | `crates/server` |
 | Look and feel | `style/main.scss`, following [DESIGN.md](DESIGN.md) |
 
