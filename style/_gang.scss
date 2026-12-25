@@ -30,11 +30,7 @@
   padding: 12px;
   overflow: hidden;
   // Whitewashed brick: every colour of paint reads on it.
-  background:
-    linear-gradient(rgba(60, 45, 35, 0.22) 2px, transparent 2px) 0 0 / 100% 18px,
-    linear-gradient(90deg, rgba(60, 45, 35, 0.22) 2px, transparent 2px) 0 0 / 44px 36px,
-    linear-gradient(90deg, rgba(60, 45, 35, 0.22) 2px, transparent 2px) 22px 18px / 44px 36px,
-    #e9e1cc;
+  background: #e9e1cc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='36'%3E%3Cpath d='M0 1h52M0 19h52M13 1v18M39 19v18' stroke='%23b9aa8c' stroke-width='2' fill='none'/%3E%3C/svg%3E");
   border: 3px solid var(--ink);
 
   b {
@@ -99,6 +95,23 @@
   button[aria-checked="true"],
   button[aria-checked="true"]:hover:not(:disabled) {
     outline: 4px solid var(--ink);
+  }
+}
+
+// Short phones: the whole wall on one screen.
+@media (max-height: 760px) {
+  .stage.naming .stage-card {
+    gap: 8px;
+    padding: 14px 16px;
+  }
+
+  .wall {
+    min-height: 72px;
+    padding: 6px;
+  }
+
+  .ideas button:nth-child(n + 5) {
+    display: none;
   }
 }
 

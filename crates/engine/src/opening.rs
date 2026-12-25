@@ -427,4 +427,49 @@ mod tests {
             }
         }
     }
+
+    /// Prints a life as its player reads it: `cargo test -p engine --lib read_two_years -- --ignored
+    /// --nocapture`, with `SEED` for another life.
+    #[test]
+    #[ignore = "for reading, not for checking"]
+    fn read_two_years() {
+        let seed = std::env::var("SEED").map_or(7, |s| s.parse().unwrap());
+        let mut w = world(seed);
+        let mut read = std::collections::HashSet::new();
+        for week in 0..104 {
+            loop {
+                let p = w.player(ID).unwrap().clone();
+                for e in p
+                    .ledger
+                    .iter()
+                    .filter(|e| read.insert((e.tick, e.text.en.clone())))
+                {
+                    println!("w{week:<3} {}", e.text.en);
+                }
+                let Some(card) = p.situation.clone() else {
+                    break;
+                };
+                let s = situation(&card).unwrap();
+                let who = s.speaker.as_deref().unwrap_or("-");
+                let new = if p.knows(who) { "" } else { " (new)" };
+                let i = (p.open_choices(s).iter().position(|o| *o)).unwrap_or(0);
+                println!("     <{card}> [{who}{new}] {}: {}", s.title.en, s.body.en);
+                println!("       -> {}", s.choices[i].label.en);
+                w.choose(ID, &card, i).unwrap();
+            }
+            println!(
+                "     goal: {} | ${}",
+                w.player(ID).unwrap().goal().en,
+                w.player(ID).unwrap().cash
+            );
+            for act in [
+                crate::Act::TakeCorner,
+                crate::Act::Dice,
+                crate::Act::Collect,
+            ] {
+                w.act(ID, act).ok();
+            }
+            w.end_week(ID).unwrap();
+        }
+    }
 }

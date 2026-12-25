@@ -73,6 +73,8 @@ CAST["marsh_old"] = CAST["marsh"] | dict(hair=(200, 196, 192), temples=None,
     lines=[(3, [(234, 213), (243, 224), (245, 236)]), (3, [(213, 125), (231, 122), (252, 126)]), (3, [(277, 165), (286, 161)]), (3, [(277, 172), (287, 174)])])
 # portrait it comes from, colour of its hair and tolerance, new hair, box the hair is in, lines (in the portrait's pixels).
 AGED = {
+    "lark": ("p-glasses", (28, 18, 16), 14, (206, 202, 196), (100, 24, 372, 265),
+             [(4, [(168, 218), (156, 234), (158, 250)]), (4, [(172, 142), (190, 137), (210, 140)]), (4, [(272, 188), (284, 184)]), (4, [(272, 196), (285, 198)])], 10),
     "tommy_old": ("tommy", (115, 55, 48), 26, (176, 172, 168), (120, 20, 345, 215),
                   [(4, [(196, 196), (208, 206), (209, 220)]), (4, [(204, 156), (218, 158), (232, 152)]), (4, [(238, 140), (248, 136)]), (4, [(190, 100), (206, 111), (226, 108)])]),
     "deacon_old": ("deacon", (45, 17, 19), 22, (150, 146, 144), (110, 20, 345, 215),
@@ -315,11 +317,13 @@ def build(name, c):
     print(name, out.size)
 
 
-def age(name, of, sample, tol, hair, box, lines):
+def age(name, of, sample, tol, hair, box, lines, rim=0):
     a = np.array(Image.open(f"{OUT}/{of}.webp").convert("RGBA")).astype(np.float32)
     src, al = a[..., :3], a[..., 3]
     inside = np.zeros(al.shape, bool)
     inside[box[1] : box[3], box[0] : box[2]] = True
+    if rim:  # hair as dark as the ink: the outline around the figure stays black
+        inside &= nd.binary_erosion(al > 128, iterations=rim)
     out = src.copy()
     paint(out, src, solid(near(smooth(src), sample, tol) & (al > 128) & inside, 60), hair)
     im = image(out, al)

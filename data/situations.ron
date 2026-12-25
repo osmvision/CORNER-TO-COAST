@@ -3,7 +3,7 @@
     // ── Recurring ────────────────────────────────────────────────────
     (
         id: "kim",
-        speaker: Some("pops"),
+        speaker: Some("kim"),
         holds: Some("kim"),
         weight: 10,
         min_corners: 1,
@@ -141,6 +141,8 @@
         speaker: Some("brody"),
         weight: 12,
         requires: ["paid_brody"],
+        // Not the week after he named his first price.
+        months: [6, 7, 8, 9, 10, 11, 12],
         title: (en: "Brody's price goes up", fr: "Brody augmente son prix"),
         body: (
             en: "Brody says inflation hits cops too. A hundred a week now, or he starts noticing things.",

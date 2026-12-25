@@ -171,11 +171,8 @@ pub const CAST: &[Member] = &[
     m(
         "lark",
         ("Augustine Lark", "Augustine Lark"),
-        (
-            "Bought the Notary's house",
-            "A racheté la maison du Notaire",
-        ),
-        false,
+        ("Boss of The Table", "Chef de La Table"),
+        true,
     ),
     m(
         "you",
@@ -229,7 +226,7 @@ pub fn introduction(id: &str) -> Option<(&'static str, &'static str)> {
         ),
         "marcus" => (
             "Runs the rail yards. Wants your street next.",
-            "Tient les voies ferrées. Ta rue est la prochaine sur sa liste.",
+            "Tient les voies ferrées. Maintenant, il veut ta rue.",
         ),
         "junie" => (
             "Marcus Odell's kid, and heir to the yards.",
@@ -284,8 +281,8 @@ pub fn introduction(id: &str) -> Option<(&'static str, &'static str)> {
             "Un politicien. Chaque service a son prix.",
         ),
         "lark" => (
-            "Rich, polite, and he knew your name before you said it.",
-            "Riche, poli, et il connaissait ton nom avant que tu le dises.",
+            "The Notary's right hand. He runs The Table now.",
+            "Le bras droit du Notaire. La Table, c'est lui maintenant.",
         ),
         _ => return None,
     })

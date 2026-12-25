@@ -173,20 +173,17 @@ impl Player {
         if let Some(c) = self.nemesis.as_ref().and_then(|n| n.coming.as_ref()) {
             return corner(&c.corner);
         }
-        self.contested
-            .as_deref()
-            .and_then(corner)
-            .or_else(|| {
-                corners()
-                    .iter()
-                    .find(|c| self.settling == 0 && self.holder(&c.id) == Holder::Open)
-            })
+        // What can be done comes before what can only be waited for.
+        corners()
+            .iter()
+            .find(|c| self.settling == 0 && self.holder(&c.id) == Holder::Open)
             .or_else(|| {
                 corners()
                     .iter()
                     .filter(|c| self.settling == 0 && self.holder(&c.id) != Holder::You)
                     .min_by_key(|c| c.guard)
             })
+            .or_else(|| self.contested.as_deref().and_then(corner))
     }
 
     /// The one thing worth doing next, in plain words. `{corner}`, `{power}` and `{rival}` are filled
@@ -223,6 +220,15 @@ impl Player {
                     return tx(
                         format!("Hold {en}: the crew that lost it wants it back."),
                         format!("{fr} : tiens bon, l'équipe qui l'a perdu veut le récupérer."),
+                    );
+                }
+                // Friday's loser knows who took it, and that he can't be there all the time.
+                Holder::Open if c.id == "stoop" && self.has_flag("lost_friday") => {
+                    return tx(
+                        format!("Take {en} back. Marcus's men only watch it at night."),
+                        format!(
+                            "{fr} : reprends-le. Les hommes de Marcus ne le gardent que la nuit."
+                        ),
                     );
                 }
                 Holder::Open => {

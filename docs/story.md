@@ -20,15 +20,17 @@ Factories are closing, cities are emptying, the economy is on its knees. Sixteen
 
 ## You
 
-You're nineteen, with forty dollars, a borrowed jacket and one block in a city you pick. This morning **Dutch Mahler**, who ran your corner, was picked up on a warrant. Someone will claim his corner tonight. It might as well be you.
+You're sixteen, with ten dollars, a borrowed jacket and one street in a city you pick. You run errands for **Dutch Mahler**, who holds the corner. You live with your **mother**, who never talks about before, and **Robin**, eleven, who shares your room.
 
-Your guide is **Pops Ellery**, seventy. He has run numbers out of the corner store since Truman and knows where everything on the block is buried, maybe even a page of the Book.
+**Pops Ellery**, seventy, has run numbers out of the corner store since Truman and sees everything.
 
 ## The First Night
 
-The tutorial: three choices that come back for years.
+One want (the rent), one enemy (**Marcus Odell**, who runs the rail yards), one question (who bought you?). Eleven short cards in `data/opening.ron`, two of them played by hand: Dutch is arrested and slips you a key; the rent is $80 short; you do his round; Marcus wants the street by Friday; dryer four; the rent; Friday night; your crew; your gang's name and colour; the page; the phone call.
 
-1. **Dutch's stash** is in dryer #4 at the Suds-n-Duds.
+The choices that come back for years:
+
+1. **Dutch's stash** is in dryer four.
    - *Keep it*: cash now, but Dutch's people will come asking.
    - *Hand it to Dutch's boss*: a foothold with the local power.
    - *Give it to Rosa, Dutch's girlfriend, who is raising his kid alone*: the block remembers kindness, and so does Dutch.
@@ -36,10 +38,14 @@ The tutorial: three choices that come back for years.
    - **Deacon**: careful, smart, never raises his voice.
    - **Lulu Reyes**: fearless driver, owes money to the wrong people.
    - **Tommy Vance**: huge, loyal, terrible temper.
-3. **Officer Hal Brody** walks the beat and wants fifty a week.
+3. **Officer Hal Brody** arrives a few weeks later: he walks the beat and wants fifty a week.
    - *Pay*: less heat, a cop in your pocket. Or are you in his?
    - *Refuse*: heat rises.
    - *Photograph him taking someone else's envelope*: leverage that might get you killed.
+
+## The question
+
+Dutch's coffee can hides a page of the Book: your name, the week you were born, "$500, paid", and your mother's signature. The answer comes over ten years (`data/life_page.ron`). The Notary bought you when you were born, and his people were to collect you once you were sixteen, on the first Monday of 1980. On 31 December 1979 your mother took a bus to New York, waited on table nine, and poured his wine. On Monday, nobody came. **Augustine Lark** wants to know who did it, and in the end offers you the empty chair for her name.
 
 ## The sixteen powers
 
@@ -85,7 +91,7 @@ The world starts on 1 January 1980 and moves one in-game week per real day, so 1
 ## How the story stays endless
 
 - **The Black Book.** Pages surface across the map over the years: a safe deposit box, Pops's freezer, a lawyer's office. Each page is a weapon: blackmail a judge, expose a boss, get closer to the Notary's killer. Pages change hands between players. Nobody has ever put the whole Book together.
-- **Who killed the Notary?** The long mystery. Proving the answer changes the whole world.
+- **Who killed the Notary?** The long mystery, and yours: see "The question".
 - **Secrets of the powers.** The first crew to prove one makes the front page and shakes the map.
 - **Arcs.** Multi-chapter personal storylines triggered by what you did: the Brody File, Lulu's debt, an ambitious lieutenant, a brother who wants out.
 - **Legacy.** You can die or get life. Your story doesn't end there: an heir (protégé, sibling or child) inherits part of the money, the crew's loyalty and every grudge in your Ledger.

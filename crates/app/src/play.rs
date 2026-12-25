@@ -172,6 +172,9 @@ pub fn scene_options(
     v["title"] = json!(fill(lang.pick(&card.title)));
     if let Some(who) = card.speaker.as_deref().and_then(cast::find) {
         v["who"] = json!({ "name": who.name(lang), "face": who.src_in(p.life.year) });
+        // The sign over the scene: him, not the corner's holder.
+        v["name"] = json!(who.name(lang));
+        v["holder"] = json!({ "name": v["title"], "logo": null, "color": "#7c2230" });
     }
     v.to_string()
 }
