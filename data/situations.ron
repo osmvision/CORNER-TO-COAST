@@ -125,7 +125,7 @@
             ),
             (
                 label: (en: "Ask about her instead", fr: "Lui poser des questions sur elle"),
-                hint: (en: "Nobody ever does. She might like it.", fr: "Personne ne le fait jamais. Ça lui plaira peut-être."),
+                hint: (en: "Nobody ever does. She might like it.", fr: "Personne ne le fait jamais."),
                 result: (en: "An hour later you know her editor, her rent, and what the paper has on {power}. She has your first name and a smile.", fr: "Une heure plus tard, tu connais son rédacteur en chef, son loyer, et ce que le journal sait sur {power}. Elle a ton prénom et un sourire."),
                 requires: ["temper:smooth"],
                 effects: [Respect(3), Nerve(2)],

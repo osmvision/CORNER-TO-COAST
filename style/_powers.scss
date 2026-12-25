@@ -235,7 +235,13 @@
   }
 }
 
-// A short phone: the name plate moves up out of the way of the fourth answer.
+// The name plate moves up out of the way of the fourth answer.
+@media (max-width: 760px) and (min-height: 741px) {
+  .stage:has(.only) .stage-name {
+    translate: 0 -44px;
+  }
+}
+
 @media (max-width: 760px) and (max-height: 740px) {
   .stage:has(.only) .stage-name {
     top: 40px;

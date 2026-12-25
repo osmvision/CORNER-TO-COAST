@@ -105,7 +105,7 @@
                     note: (en: "Brody found the photo in his mailbox. He walks the other side of the street now.", fr: "Brody a trouvé la photo dans sa boîte aux lettres. Il marche de l'autre côté de la rue maintenant."))],
             ),
             (
-                label: (en: "\"I know what you can't do.\"", fr: "« Je sais ce que tu n'as pas le droit de faire. »"),
+                label: (en: "\"I know what you can't do.\"", fr: "« Tu n'as pas le droit. »"),
                 hint: (en: "Two years inside. You learned the rules.", fr: "Deux ans enfermé[|e]. Tu connais les règles."),
                 result: (en: "You name three rules he has just broken, in order. Brody closes his notebook. \"Smart mouth,\" he says, and drives off.", fr: "Tu cites trois règles qu'il vient d'enfreindre, dans l'ordre. Brody referme son carnet. « Grande gueule », dit-il, et il repart."),
                 requires: ["from:juvie"],
