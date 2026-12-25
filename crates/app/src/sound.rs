@@ -86,6 +86,7 @@ pub mod fx {
     }
 
     /// What changed between two looks at the player. Only the biggest thing is played.
+    /// Respect and energy have their own sound, from the bar at the top.
     pub fn gains(before: &engine::Player, after: &engine::Player, lang: super::Lang) {
         if let Some((kind, amount)) = super::biggest(before, after) {
             payoff(kind, amount, lang);
@@ -104,10 +105,6 @@ fn biggest(before: &engine::Player, after: &engine::Player) -> Option<(&'static 
         ("police", 0)
     } else if cash > 0 {
         ("cash", cash)
-    } else if after.respect > before.respect {
-        ("respect", 0)
-    } else if after.hustle > before.hustle {
-        ("energy", 0)
     } else if cash < 0 {
         ("pay", 0)
     } else {
