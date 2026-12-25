@@ -45,7 +45,7 @@ export function neon(ink, least = 0.5, rich = 0.8) {
   return lamp.setHSL(hsl.h, hsl.s < 0.12 ? hsl.s : Math.max(hsl.s, rich), THREE.MathUtils.clamp(hsl.l, least, 0.6));
 }
 /** Green and yellow light looks far stronger than red and blue: this evens them out. */
-const even = (c) => THREE.MathUtils.clamp((0.24 / (c.r * 0.21 + c.g * 0.72 + c.b * 0.07 + 0.01)) ** 0.85, 0.34, 1.2);
+const even = (c) => THREE.MathUtils.clamp((0.24 / (c.r * 0.21 + c.g * 0.72 + c.b * 0.07 + 0.01)) ** 1.05, 0.22, 1.2);
 
 /** The letter a gang goes by, without the little word in front of its name. */
 export const initial = (who) => [...who.replace(/^((the|les|le|la)\s+|l['’])/i, '')][0]?.toUpperCase() ?? '';
