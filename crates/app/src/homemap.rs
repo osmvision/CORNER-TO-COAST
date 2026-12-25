@@ -13,7 +13,7 @@ use serde_json::json;
 use crate::hood::title;
 use crate::i18n::{Lang, money};
 use crate::map3d::{dive_json, fx, rivals};
-use crate::{PlayerView, WorldView, cast, street};
+use crate::{PlayerView, WorldView, street};
 
 /// A corner nobody holds.
 const PALE: &str = "#efe6d0";
@@ -128,15 +128,15 @@ pub enum News {
     /// A corner taken: the map alone tells it, the Ledger's line is already on screen.
     Won(String),
     Lost(String, String),
-    /// Somebody left the crew: who says it, and the line.
-    Gone(&'static str, String),
+    /// Somebody left the crew.
+    Gone(String),
     Opened(Reach),
 }
 
 impl News {
     pub fn line(&self) -> Option<&str> {
         match self {
-            News::Lost(_, line) | News::Gone(_, line) => Some(line),
+            News::Lost(_, line) | News::Gone(line) => Some(line),
             _ => None,
         }
     }
@@ -202,10 +202,7 @@ pub fn changes(was: &Player, now: &Player, l: Lang, fill: impl Fn(&str) -> Strin
             .replace("{name}", &m.name)
             .replace("{n}", &now.crew.len().to_string())
         });
-        let face = (cast::crew(&m.name))
-            .filter(|c| c.face)
-            .map_or("pops", |c| c.id);
-        out.push(News::Gone(face, line));
+        out.push(News::Gone(line));
     }
     if now.reach() > was.reach() {
         out.push(News::Opened(now.reach()));
@@ -265,7 +262,7 @@ impl Home {
         lang: RwSignal<Lang>,
         loaded: Signal<Option<bool>>,
         calm: Signal<bool>,
-        show: Callback<(String, Tone, &'static str)>,
+        show: Callback<(String, Tone)>,
     ) {
         Effect::new(move |_| {
             let Some(ready) = loaded.get() else { return };
@@ -298,8 +295,8 @@ impl Home {
             });
             let home = self.on.get_untracked();
             let l = lang.get_untracked();
-            let (line, tone, who, after) = match next {
-                News::Won(_) => (None, Tone::Good, "pops", 0),
+            let (line, tone, after) = match next {
+                News::Won(_) => (None, Tone::Good, 0),
                 News::Lost(id, line) => {
                     if home {
                         fx::corner_news(&id, "lost");
@@ -308,20 +305,20 @@ impl Home {
                     {
                         fx::pulse(&city, Tone::Bad);
                     }
-                    (Some(line), Tone::Bad, "pops", if home { 900 } else { 300 })
+                    (Some(line), Tone::Bad, if home { 900 } else { 300 })
                 }
-                News::Gone(who, line) => (Some(line), Tone::Bad, who, 100),
+                News::Gone(line) => (Some(line), Tone::Bad, 100),
                 News::Opened(reach) => {
                     fx::open_up(reach as u8);
                     self.open.set(Some(reach));
                     let line = reach.why().map(|t| l.pick(&t).to_string());
-                    (line, Tone::Good, "pops", 1300)
+                    (line, Tone::Good, 1300)
                 }
             };
             set_timeout(
                 move || {
                     if let Some(line) = line {
-                        show.run((line, tone, who));
+                        show.run((line, tone));
                     }
                     self.playing.set(false);
                 },

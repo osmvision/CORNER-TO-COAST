@@ -1007,7 +1007,7 @@ pub fn GameScreen() -> impl IntoView {
         lang,
         Signal::derive(move || mounted.get().then(|| ready.get())),
         calm,
-        Callback::new(move |(text, tone, who)| show(text, tone, who)),
+        Callback::new(move |(text, tone)| show(text, tone, "pops")),
     );
 
     // Everything that moves the life on: a turn, a skip, a promotion, an heir, retirement.
