@@ -498,8 +498,10 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     const cities = JSON.parse(citiesJson);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    // Past 1.25 the board looks the same and an integrated GPU drops frames.
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+    // A phone draws few points on a dense screen, so it can afford sharp ones. A large window
+    // cannot, and a GPU that falls behind steps down on its own (see `pace`).
+    const sharp = window.innerWidth < 760 ? 2 : 1.5;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, sharp));
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -824,8 +826,9 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
         pace.spent += raw;
         if (pace.frames === 90) {
           if (pace.spent / pace.frames > 0.02 && renderer.getPixelRatio() > 1) {
-            pace.low = true;
-            renderer.setPixelRatio(1);
+            const next = renderer.getPixelRatio() > 1.25 ? 1.25 : 1;
+            pace.low = next === 1;
+            renderer.setPixelRatio(next);
             resize();
           }
           pace.frames = 0;
@@ -1983,6 +1986,10 @@ export function headline(cityId, text, tone) {
  */
 export function setMode(mode, extrasJson) {
   if (!m) return;
+  // The page says this again every few seconds; the same words must not wake a map at rest.
+  const said = mode + '|' + extrasJson;
+  if (m.said === said) return;
+  m.said = said;
   m.mode = MODES.includes(mode) ? mode : 'control';
   try { m.extras = JSON.parse(extrasJson || '{}'); } catch { m.extras = {}; }
   wake(900);
