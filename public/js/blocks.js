@@ -141,7 +141,7 @@ function mistTexture() {
       const dx = (x - 128) / 128;
       const dy = (y - 128) / 128;
       const far = Math.max(Math.hypot(dx, dy) * 0.94, Math.max(Math.abs(dx), Math.abs(dy))) + wave(x, y) * 0.035;
-      const a = THREE.MathUtils.smoothstep(far, 0.19, 0.36);
+      const a = THREE.MathUtils.smoothstep(far, 0.125, 0.215);
       const i = (y * 256 + x) * 4;
       img.data[i] = tone.r * 255; img.data[i + 1] = tone.g * 255; img.data[i + 2] = tone.b * 255;
       img.data[i + 3] = a * 246;
@@ -165,8 +165,10 @@ export function dressHome({ scene, keep, corners, districts, block, street }) {
     return mesh;
   };
   const ground = keep(new THREE.BoxGeometry(block + 1, 1.7, block + 1));
-  const cloth = keep(new THREE.PlaneGeometry(15, 10).translate(7.5, 0, 0));
-  const pole = keep(new THREE.CylinderGeometry(0.45, 0.45, 27, 6).translate(0, 13.5, 0));
+  // The top of the pole; it stands far enough forward to leave the street's name behind it free.
+  const TOP = 17;
+  const cloth = keep(new THREE.PlaneGeometry(16, 11).rotateX(-0.6).translate(-8, 0, 0));
+  const pole = keep(new THREE.CylinderGeometry(0.45, 0.45, 22, 6).translate(0, 11, 0));
   const steel = keep(new THREE.MeshBasicMaterial({ color: 0x3a3631 }));
 
   // A flag for each holder: their colour and the first letter of their name.
@@ -210,10 +212,9 @@ export function dressHome({ scene, keep, corners, districts, block, street }) {
     c.wash = flat(block + 1, block + 1, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }), x, 1.78, z, 1);
     c.wash.visible = false;
     c.mast = new THREE.Group();
-    c.mast.position.set(x + block / 2 - 4, 1.6, z - block / 2 + 5);
+    c.mast.position.set(x + block / 2 - 4, 1.6, z - 2);
     c.cloth = new THREE.Mesh(cloth, steel);
-    c.cloth.position.set(-0.4, 21.5, 0);
-    c.cloth.rotation.y = Math.PI;
+    c.cloth.position.set(-0.4, TOP, 0);
     c.mast.add(new THREE.Mesh(pole, steel), c.cloth);
     scene.add(c.mast);
     c.shown = null;
@@ -226,7 +227,7 @@ export function dressHome({ scene, keep, corners, districts, block, street }) {
     const [cv, t] = canvasOf(1024, 84);
     const x = own.reduce((a, c) => a + c.b.c.x, 0) / own.length;
     const z = Math.max(...own.map((c) => c.b.c.z)) + block / 2 + street / 2;
-    flat(168, 13.8, new THREE.MeshBasicMaterial({ map: keep(t), transparent: true, depthWrite: false }), x, 0.4, z, 1);
+    flat(168, 13.8, new THREE.MeshBasicMaterial({ map: keep(t), transparent: true, depthWrite: false, depthTest: false }), x, 0.4, z, 3);
     return { d, own, cv, t, text: '' };
   }).filter(Boolean);
 
@@ -313,13 +314,13 @@ export function dressHome({ scene, keep, corners, districts, block, street }) {
     for (const c of corners) {
       // Nobody came to look at it: the map must not lie for long.
       if (c.late && now - c.late > 30000) { c.late = null; settle(c); paintSigns(); }
-      c.cloth.rotation.y = Math.PI + (still ? 0.12 : Math.sin(now / 420 + c.b.c.x) * 0.16);
+      c.cloth.rotation.y = (still ? 0.12 : Math.sin(now / 420 + c.b.c.x) * 0.16);
       if (!c.turn) continue;
       busy = true;
       const t = still ? 1 : (now - c.turn.start) / FLIP;
       c.wash.visible = t > 0.15;
       c.wash.scale.setScalar(Math.max(0.02, Math.min(1, (t - 0.15) / 0.5)));
-      if (t < 0.4) c.cloth.position.y = 21.5 - 19 * (t / 0.4);
+      if (t < 0.4) c.cloth.position.y = TOP - (TOP - 2.5) * (t / 0.4);
       else {
         if (!c.turn.raised) {
           c.turn.raised = true;
@@ -327,9 +328,9 @@ export function dressHome({ scene, keep, corners, districts, block, street }) {
           if (c.mast.visible) c.cloth.material = flagOf(c);
         }
         const u = Math.min(1, (t - 0.4) / 0.45);
-        c.cloth.position.y = 2.5 + 19 * (1 - (1 - u) ** 3);
+        c.cloth.position.y = 2.5 + (TOP - 2.5) * (1 - (1 - u) ** 3);
       }
-      if (t >= 1) { c.cloth.position.y = 21.5; settle(c); paintSigns(); }
+      if (t >= 1) { c.cloth.position.y = TOP; settle(c); paintSigns(); }
     }
     if (lift) {
       busy = true;

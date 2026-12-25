@@ -1044,8 +1044,9 @@ const REHEARSALS = 3;
 function ready() {
   const now = performance.now();
   if (m.open) return true;
-  // The page has not said yet whether there is a life, and where it stands.
-  if (m.held && now - m.born < PATIENCE) return false;
+  // The page has not said yet whether there is a life, and where it stands. A slow line is no
+  // reason to show the whole country first.
+  if (m.held && now - m.born < 5 * PATIENCE) return false;
   if (m.start) return openStreets();
   if (m.compiled === null && m.ready && (m.world || performance.now() - m.born > PATIENCE)) {
     m.compiled = false;

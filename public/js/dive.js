@@ -127,7 +127,7 @@ export function buildCity(data, emblem) {
   const kit = new Kit();
   const sky = home ? DAY.mist : night ? 0x141a2c : data.hour < 9 || data.hour >= 17 ? 0x4a2f45 : 0x5f7590;
   scene.background = new THREE.Color(sky);
-  scene.fog = home ? new THREE.Fog(sky, 900, 2600) : new THREE.Fog(sky, 520, 1250);
+  scene.fog = home ? new THREE.Fog(sky, 1300, 3600) : new THREE.Fog(sky, 520, 1250);
   scene.add(new THREE.HemisphereLight(night ? 0x93a5d6 : home ? 0xfff6e4 : 0xd6def0, home ? 0xa08f78 : 0x4a3b30, night ? 1.5 : 2));
   const moon = new THREE.DirectionalLight(night ? 0x9fb2ff : 0xffe2c0, night ? 1.5 : 2);
   moon.position.set(160, 400, 260);

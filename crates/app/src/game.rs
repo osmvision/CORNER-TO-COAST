@@ -1249,13 +1249,11 @@ pub fn GameScreen() -> impl IntoView {
                         <Show when=move || empire_line.with(Option::is_none)>
                             <AlmostBar me lang fill=fill_here sheet dossier/>
                         </Show>
-                        <Show when=move || !away_in.get()>
-                            <MyStreets home lang/>
-                        </Show>
                         <div class="deck-row">
                             <MapModes mode me dive world on_pick lang before has_before/>
                             <Show when=move || !away_in.get()>
                                 <MapKeys home lang/>
+                                <MyStreets home lang/>
                             </Show>
                             <TimeBar me lang busy on_move show_end/>
                         </div>

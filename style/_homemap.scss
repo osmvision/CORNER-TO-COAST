@@ -23,19 +23,11 @@
   will-change: transform;
   user-select: none;
 
-  &:hover:not(:disabled),
-  &:active:not(:disabled) {
-    background: none;
-    color: var(--ink);
-    box-shadow: none;
-    z-index: 3;
-  }
+  // Every gesture goes through to the map, which answers for them: see `under` in home.js.
+  pointer-events: none;
 
-  // The finger gets more than the name.
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -9px -4px;
+  &.hot {
+    z-index: 3;
   }
 }
 
@@ -86,7 +78,7 @@
     outline: 2px solid var(--paper);
   }
 
-  &:hover b,
+  &.hot b,
   &:focus-visible b {
     border-color: var(--ink);
     background: #fff;
@@ -161,13 +153,9 @@
   }
 }
 
-.home-far .home-pin {
-  pointer-events: none;
-
-  i {
-    width: 16px;
-    height: 16px;
-  }
+.home-far .home-pin i {
+  width: 16px;
+  height: 16px;
 }
 
 // It changes hands before the player's eyes.
@@ -266,10 +254,20 @@
   font: 900 0.9375rem/1 var(--display);
   white-space: nowrap;
 
-  &:hover:not(:disabled),
-  &:active:not(:disabled) {
+  &.hot {
     background: #fff;
-    box-shadow: 3px 3px 0 rgba(20, 17, 14, 0.35);
+  }
+}
+
+// A short phone keeps what it can for the streets.
+@media (max-width: 760px) and (max-height: 700px) {
+  .almost-main {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  .almost-todo {
+    display: none;
   }
 }
 
@@ -277,7 +275,7 @@
 .home-shot {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 4;
   width: 100%;
   height: 100%;
   pointer-events: none;
@@ -289,7 +287,6 @@
 .map-keys {
   display: flex;
   flex: none;
-  margin-right: auto;
 
   button {
     width: 44px;
@@ -316,14 +313,28 @@
   }
 }
 
-.deck-row:has(.map-modes.open) .map-keys {
-  display: none;
+.deck-row {
+  flex-wrap: wrap;
+
+  .time-bar {
+    margin-left: auto;
+  }
+
+  &:has(.map-modes.open) :is(.map-keys, .my-streets) {
+    display: none;
+  }
+}
+
+// Away from the streets a phone shows more of the map.
+@media (max-width: 760px) {
+  .deck:has(.my-streets) .almost {
+    display: none;
+  }
 }
 
 .my-streets {
   display: inline-flex;
   align-items: center;
-  justify-self: center;
   gap: 7px;
   min-height: 46px;
   padding: 0 16px 0 12px;

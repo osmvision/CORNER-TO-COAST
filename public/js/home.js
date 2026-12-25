@@ -4,7 +4,8 @@ import * as THREE from 'three';
 
 /** From the closest to the widest. `zoom` walks along it. */
 const LEVELS = ['streets', 'city', 'region', 'country'];
-const TILT = 0.98;
+// How high the camera looks down on the streets, from its best angle to the flattest: a short screen needs less height.
+const TILTS = [0.98, 0.88, 0.78, 0.68, 0.6, 0.52, 0.45];
 const CITY_TILT = 0.92;
 /** How long the traffic keeps moving once nobody touches the map. Then nothing is drawn at all. */
 const CALM = 7000;
@@ -23,8 +24,8 @@ const easeOut = (t) => 1 - (1 - t) ** 3;
 export function makeHome(m, api) {
   const h = {
     data: null, key: '', scene: null, building: null, on: false, busy: false, level: 'streets', wanted: 'streets',
-    camera: new THREE.PerspectiveCamera(36, 1, 2, 9000), controls: null, pins: [], tag: null,
-    trip: null, moved: false, rect: null, readAt: -1e9, awake: performance.now() + CALM, dist: { streets: 400, city: 900 }, look: null, news: [],
+    camera: new THREE.PerspectiveCamera(26, 1, 2, 9000), controls: null, pins: [], tag: null,
+    trip: null, moved: false, rect: null, readAt: -1e9, held: -1e9, awake: performance.now() + CALM, dist: { streets: 400, city: 900 }, look: null, news: [],
   };
   const ray = new THREE.Raycaster();
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1);
@@ -68,7 +69,7 @@ export function makeHome(m, api) {
     for (const p of h.pins) p.el.remove();
     h.pins = [];
     h.tag?.el.remove();
-    h.tag = null;
+    h.tag = h.hot = null;
     h.scene?.dispose();
     h.scene = null;
   }
@@ -105,6 +106,7 @@ export function makeHome(m, api) {
   controls.addEventListener('change', () => {
     if (!h.on || h.trip) return;
     stir();
+    h.held = performance.now();
     const t = controls.target;
     const [x, z] = [THREE.MathUtils.clamp(t.x, -200, 230), THREE.MathUtils.clamp(t.z, -200, 230)];
     if (x === t.x && z === t.z) return;
@@ -182,8 +184,13 @@ export function makeHome(m, api) {
     const c = (id) => s.corners.find((x) => x.id === id).b.c;
     const [west, east] = [c('stoop').x - b / 2, c('shelter').x + b / 2];
     const small = m.size.x < 700;
+    // The shops below the corners only come along when there is room for them.
+    const short = h.rect.y1 - h.rect.y0 < 300;
+    const box = [west - 4, east + 4, c('dock9').z - b / 2, c('stoop').z + b / 2 + (short ? 8 : p), 16];
+    const pad = short ? [6, 4, 2] : small ? [6, 14, 10] : [30, 26, 16];
+    const streets = TILTS.map((t) => frame(box, t, pad)).reduce((a, f) => (f.d < a.d * 0.96 ? f : a));
     h.frames = {
-      streets: frame([west - 4, east + 4, c('dock9').z - b / 2, c('stoop').z + p + b / 2, 16], TILT, small ? [6, 14, 10] : [30, 26, 16]),
+      streets,
       city: frame([-s.radius, s.radius, -s.radius, s.radius, 40], CITY_TILT, small ? [-30, 30, 6] : [30, 30, 10]),
     };
     h.dist = { streets: h.frames.streets.d, city: h.frames.city.d };
@@ -366,9 +373,36 @@ export function makeHome(m, api) {
     return m.camera.position.distanceTo(m.controls.target) > api.countryDist() * 0.72 ? 'country' : 'region';
   }
 
+  /**
+   * The names let every gesture through to the map, or a finger that lands on one could not move it.
+   * So the map answers for them: what stands at these pixels of the screen.
+   */
+  function under(e) {
+    const box = dom.getBoundingClientRect();
+    const [x, y] = [e.clientX - box.left, e.clientY - box.top];
+    const hit = (p, w, high, by) => p.seen && Math.abs(x - p.x) < w / 2 + by && y > p.y - high - by && y < p.y + by;
+    if (hit(h.tag, h.tag.w, h.tag.h, 4)) return h.tag;
+    return h.pins.find((p) => (h.level === 'city' && p.corner ? hit(p, 16, 16, 5) : hit(p, p.name.tight ? 24 : p.name.w, p.name.tight ? 24 : p.name.h, 5)));
+  }
+  const click = (p) => {
+    if (p === h.tag || (p.corner && h.level === 'city')) aim('streets');
+    else api.page(p.corner ? 'corner' : 'place', p.of.id);
+  };
+  dom.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || e.buttons) return;
+    const p = h.on && !h.busy ? under(e) : null;
+    if (p === h.hot) return;
+    h.hot?.el.classList.remove('hot');
+    p?.el.classList.add('hot');
+    h.hot = p;
+    dom.style.cursor = p ? 'pointer' : '';
+  });
+
   // A block is a bigger target than its name: tapping the ground is tapping the corner.
   dom.addEventListener('pointerup', (e) => {
     if (!h.on || h.busy || !h.down || Math.hypot(e.clientX - h.down[0], e.clientY - h.down[1]) > 7) return;
+    const pin = under(e);
+    if (pin) { click(pin); return; }
     const box = dom.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, -((e.clientY - box.top) / box.height) * 2 + 1), h.camera);
     if (!ray.ray.intersectPlane(ground, at)) return;
@@ -389,8 +423,9 @@ export function makeHome(m, api) {
       const el = document.createElement('button');
       el.type = 'button';
       el.innerHTML = '<i></i><small></small><b></b>';
-      el.addEventListener('click', () => api.page('corner', c.id));
-      h.pins.push({ el, of: c, corner: true, pos: c.pos, name: api.slot(), gang: el.children[1], text: el.children[2] });
+      const pin = { el, of: c, corner: true, pos: c.pos, name: api.slot(), gang: el.children[1], text: el.children[2] };
+      el.addEventListener('click', () => click(pin));
+      h.pins.push(pin);
     }
     for (const p of h.scene.places) {
       const el = document.createElement('button');
@@ -404,8 +439,8 @@ export function makeHome(m, api) {
     tag.type = 'button';
     tag.className = 'home-tag';
     tag.addEventListener('click', () => aim('streets'));
-    const mid = h.scene.corners.find((c) => c.id === 'rialto').b.c;
-    h.tag = { el: tag, pos: mid.clone().setY(30), ...api.slot() };
+    const top = h.scene.corners.find((c) => c.id === 'barber').b.c;
+    h.tag = { el: tag, pos: top.clone().setY(16).add(new THREE.Vector3(0, 0, -h.scene.block * 0.7)), ...api.slot() };
     for (const p of [...h.pins, h.tag]) { p.el.style.display = 'none'; m.container.appendChild(p.el); }
     stylePins();
   }
@@ -422,7 +457,7 @@ export function makeHome(m, api) {
         p.el.style.setProperty('--gang', c.holder === 'you' ? h.data.home.ink : h.data.old_ink ?? h.data.ink);
         continue;
       }
-      p.el.className = `home-pin is-${c.holder}${c.contested ? ' contested' : ''}${c.next ? ' next' : ''}`;
+      p.el.className = `home-pin${p === h.hot ? ' hot' : ''} is-${c.holder}${c.contested ? ' contested' : ''}${c.next ? ' next' : ''}`;
       p.el.style.setProperty('--gang', c.ink);
       p.gang.textContent = c.holder === 'you' ? c.who : '';
       p.text.textContent = c.label;
@@ -435,6 +470,7 @@ export function makeHome(m, api) {
 
   const rank = (p) => (p.of.next ? 0 : p.of.contested ? 1 : p.of.holder === 'you' ? 2 : p.corner ? 3 : 4);
   const spots = Array.from({ length: 5 }, () => [0, 0]);
+  const dot = { w: 24, h: 24, at: -1 };
 
   function show(p, on) {
     if (p.seen === on) return;
@@ -462,7 +498,7 @@ export function makeHome(m, api) {
     P.block(r.x1 + 1, -1e5, 1e5, 1e5);
     const city = h.level === 'city';
     // A name is never wider than its own block.
-    const one = h.scene.corners.find((c) => c.id === 'rialto').b.c;
+    const one = h.scene.corners.find((c) => c.id === 'barber').b.c;
     const edge = (side) => api.toScreen(at.set(one.x + (side * h.scene.pitch) / 2, 0, one.z + 20), 0, h.camera, w, high).x;
     const room = Math.round(Math.min(168, Math.max(84, -edge(-1) + edge(1) - 6)) / 4) * 4;
     if (room !== h.room) {
@@ -479,16 +515,23 @@ export function makeHome(m, api) {
     if (city) {
       const s = api.toScreen(h.tag.pos, 0, h.camera, w, high);
       if (!h.tag.w) { h.tag.w = h.tag.el.offsetWidth; h.tag.h = h.tag.el.offsetHeight; }
-      P.block(s.x - h.tag.w / 2, s.y - h.tag.h, s.x + h.tag.w / 2, s.y);
-      moveTo(h.tag, s.x, s.y);
+      // Above the streets, as low as it can stand without hiding a place.
+      const [tx, half] = [s.x, h.tag.w / 2 + 14];
+      let ty = s.y;
+      const over = h.pins.filter((p) => !p.corner).map((p) => api.toScreen(p.pos, 0, h.camera, w, high)).map((q) => [q.x, q.y - 12])
+        .filter(([x]) => Math.abs(x - tx) < half).sort((a, b) => b[1] - a[1]);
+      for (const [, y] of over) if (y > ty - h.tag.h - 14 && y < ty + 14 && y - 16 - h.tag.h > r.y0) ty = y - 16;
+      P.block(tx - h.tag.w / 2, ty - h.tag.h, tx + h.tag.w / 2, ty);
+      moveTo(h.tag, tx, ty);
     }
     for (const p of [...h.pins].sort((a, b) => rank(a) - rank(b))) {
       const s = api.toScreen(p.pos, 0, h.camera, w, high);
       const [x, y] = [s.x, s.y];
-      const near = s.z > 0 && x > r.x0 - 40 && x < r.x1 + 40 && y > r.y0 - 10 && y < r.y1 + 60;
+      const edge = p.corner && !city ? -40 : 12;
+      const near = s.z > 0 && x > r.x0 + edge && x < r.x1 - edge && y > r.y0 - 10 && y < r.y1 + 60;
       if (!near || (!p.corner && !shows(p.of))) { show(p, false); continue; }
       show(p, true);
-      if (city && p.corner) { moveTo(p, x, y); continue; }
+      if (city && p.corner) { moveTo(p, x, y); P.block(x - 10, y - 20, x + 10, y); continue; }
       const it = p.name;
       if (!it.w) { p.el.classList.remove('tight'); it.w = p.el.offsetWidth; it.h = p.el.offsetHeight; it.tight = false; }
       const half = it.h / 2;
@@ -499,7 +542,12 @@ export function makeHome(m, api) {
       it.at = k;
       // No room for the name: the mark alone stays, still under the finger.
       if ((k < 0) !== it.tight) { it.tight = k < 0; p.el.classList.toggle('tight', it.tight); }
-      if (k < 0) moveTo(p, x, y); else moveTo(p, spots[k][0], spots[k][1] + half);
+      if (k < 0) {
+        // Not even for the mark: the block itself still answers the finger.
+        dot.at = -1;
+        spots[0][0] = x; spots[0][1] = y - 12;
+        if (P.place(dot, spots, 1) < 0) show(p, false); else moveTo(p, x, y);
+      } else moveTo(p, spots[k][0], spots[k][1] + half);
     }
   }
 
@@ -542,7 +590,8 @@ export function makeHome(m, api) {
 
   /** Milliseconds until the next picture. */
   function rest(now) {
-    if (h.trip || now < m.awake) return 0;
+    // At full speed under the finger, and while the map glides on after it.
+    if (h.trip || now < m.awake || now - h.held < 300) return 0;
     if (now >= h.awake) return 1e9;
     return m.veil ? 125 : m.small ? 33 : 16;
   }
