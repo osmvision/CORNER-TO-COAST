@@ -1033,10 +1033,18 @@ pub fn GameScreen() -> impl IntoView {
         });
     });
 
+    // A choice is made once: the second of two quick taps would answer a card that is already gone.
+    let answering = StoredValue::new(false);
     let on_choose = Callback::new(move |(situation, choice): (String, usize)| {
         let Some(id) = pid.get_untracked() else {
             return;
         };
+        let asked =
+            me.with_untracked(|m| m.as_ref()?.situation.as_ref().map(|s| s.id == situation));
+        if answering.get_value() || asked != Some(true) {
+            return;
+        }
+        answering.set_value(true);
         let who = me
             .with_untracked(|m| {
                 m.as_ref()
@@ -1046,7 +1054,9 @@ pub fn GameScreen() -> impl IntoView {
             .map_or("pops", |m| m.id);
         voice.set_value(who);
         spawn_local(async move {
-            match decide(id, situation, choice).await {
+            let answer = decide(id, situation, choice).await;
+            answering.set_value(false);
+            match answer {
                 Ok(v) => apply(v),
                 Err(e) => fail(e),
             }
