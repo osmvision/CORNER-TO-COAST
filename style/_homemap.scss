@@ -38,11 +38,11 @@
   b {
     position: relative;
     max-width: 100%;
-    padding: 4px 7px 5px;
+    padding: 1px 6px 2px;
     background: var(--paper);
     border: 2px solid var(--ink);
-    border-top: 5px solid var(--gang);
-    font: 800 0.8125rem/1.08 var(--label);
+    border-top: 4px solid var(--gang);
+    font: 800 0.8125rem/1 var(--label);
     text-align: center;
     text-wrap: balance;
   }
@@ -53,7 +53,7 @@
     z-index: 1;
     max-width: 100%;
     margin-bottom: -2px;
-    padding: 3px 7px 2px;
+    padding: 1px 6px;
     overflow: hidden;
     background: var(--gang);
     border: 2px solid var(--ink);
@@ -103,7 +103,7 @@
 
   b {
     border: 2px solid var(--ink);
-    border-top: 5px solid #e2a800;
+    border-top: 4px solid #e2a800;
     background: #fff6d8;
   }
 

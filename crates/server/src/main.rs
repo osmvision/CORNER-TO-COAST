@@ -34,8 +34,8 @@ const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-u
     font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
 /// Folders of the site served as plain files.
-const STATIC_DIRS: [&str; 8] = [
-    "pkg", "js", "vendor", "atlas", "cast", "fonts", "logos", "sound",
+const STATIC_DIRS: [&str; 9] = [
+    "pkg", "js", "vendor", "atlas", "cast", "city", "fonts", "logos", "sound",
 ];
 
 /// Requests bigger than this are refused: every server function takes a few short strings.
@@ -279,7 +279,7 @@ async fn cache_control(req: Request, next: Next) -> Response {
     } else if ["/pkg/", "/js/"].iter().any(|p| path.starts_with(p)) {
         "no-cache"
     } else if [
-        "/logos/", "/cast/", "/scenes/", "/sound/", "/fonts/", "/atlas/",
+        "/logos/", "/cast/", "/city/", "/scenes/", "/sound/", "/fonts/", "/atlas/",
     ]
     .iter()
     .any(|p| path.starts_with(p))

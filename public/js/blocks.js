@@ -2,7 +2,8 @@
 // building of its own on ground the colour of whoever holds it, the name of the street painted on
 // the asphalt, and the rest of the city in the mist until the player has a name there.
 import * as THREE from 'three';
-import { building } from '/js/skyline.js';
+import { pavement } from '/js/brick.js';
+import { PAINTS, building } from '/js/skyline.js';
 
 /** The daylight of the home view: printed on the same paper as the map of the country. */
 export const DAY = { mist: 0xd9cfb8, road: '#8b8576', line: 'rgba(246,241,227,0.75)', kerb: 0xbdb39d, land: 0xb9b493 };
@@ -21,99 +22,98 @@ export const SUDS_AT = [4, 6];
 /** Blocks in front of the streets, or beside them, stay low: nothing hides a corner. */
 export const lowAt = (i, j) => j >= 6 || (j >= 3 && i >= 2);
 
-const WARM = 0xffcf7a;
-const CREAM = 0xf1e6cf;
-
 /** What stands on a corner, at the back of its block: the front is left to its name. */
 export function cornerBuilding(kit, id, x, z) {
-  z -= 6;
+  if (id !== 'overpass') z += 3;
   const y = 1.6;
-  const box = (w, h, d, c, dx, dy, dz, lit) => kit.box(w, h, d, c, x + dx, y + dy, z + dz, lit);
+  const w = kit.walls;
+  const box = (bw, h, d, c, dx, dy, dz, lit) => kit.box(bw, h, d, c, x + dx, y + dy, z + dz, lit);
   const post = (r1, r2, h, c, dx, dy, dz, lit, n) => kit.post(r1, r2, h, c, x + dx, y + dy, z + dz, lit, n);
+  const house = (name, bw, d, dx, dz, more) => w.house(name, bw, d, x + dx, y, z + dz, more);
+  const sign = (name, bw, dx, dy, dz) => w.sign(name, bw, x + dx, y + dy, z + dz);
+  const prop = (name, dx, dz, turn, scale, tint) => kit.prop(name, x + dx, y, z + dz, turn, scale, tint);
+  const stone = (bw, h, d, dx, dy, dz, tint) => w.box(bw, h, d, x + dx, y + dy, z + dz, { front: 'm_concrete', top: 'm_concrete', tint });
   const make = {
     // Three brownstones and the steps where the dice roll.
     stoop() {
-      [[-12, 0x8a4a38, 19], [0, 0xa2583f, 22], [12, 0x7a4434, 18]].forEach(([dx, c, h]) => {
-        box(11.4, h, 16, c, dx, 0, 0);
-        box(12.4, 1.4, 17.4, 0x4a2a22, dx, h, 0);
-        for (const dy of [6, 12]) for (const a of [-2.8, 2.8]) box(2.6, 3.6, 0.5, WARM, dx + a, dy, 8.2, true);
-        box(3, 5, 0.6, 0x2b1c18, dx, 0, 8.3);
+      [['brown1', -12, 0], ['brown2', 0, 3.9], ['brown3', 12, -3.9]].forEach(([name, dx, door]) => {
+        stone(11.8, 2.2, 15.6, dx, 0, -6, 0xb9a48c);
+        w.house(name, 11.8, 15, x + dx, y + 2.2, z - 6);
+        for (let i = 0; i < 4; i++) stone(4.6, 2.2 - i * 0.55, 1.3, dx + door, 0, 2.3 + i * 1.3, 0xfff0d8);
+        for (const s of [-2.5, 2.5]) for (const [h, dz] of [[3.6, 2.4], [2.9, 4.2], [2.2, 6]]) { box(0.35, h, 0.35, 0x4a3f38, dx + door + s, 0, dz); box(0.35, 0.3, 2, 0x4a3f38, dx + door + s, h - 0.3, dz + 0.7); }
       });
-      for (let i = 0; i < 4; i++) box(8, 1.1, 2, 0xcdbfa4, 0, 3.3 - i * 1.1, 9.4 + i * 1.8);
-      for (const dx of [-4.6, 4.6]) box(0.7, 4.6, 7.4, 0x3a2620, dx, 0, 12);
+      prop('tree1', -17, 9, 1, 0.8);
+      prop('firehydrant', 7, 10, 0);
     },
     kim() {
-      box(30, 12, 18, 0xe3d6b6, 0, 0, 0);
-      box(31.5, 1.4, 19.5, 0x3f7d53, 0, 12, 0);
-      box(26, 5, 0.6, WARM, 0, 1.6, 9.2, true);
-      box(18, 3.6, 0.8, 0x2f7a4a, 0, 13.4, 8, true);
-      for (let i = 0; i < 8; i++) box(3.6, 0.7, 5, i % 2 ? 0xfaf5e8 : 0x3f9a5c, -12.6 + i * 3.6, 7.6, 11.4);
-      [0xe0261d, 0xe8b330, 0x6fae3f, 0xe07a2a, 0x9c4f8f].forEach((c, i) => box(4, 2.2, 3, c, -11 + i * 5.5, 0, 13));
+      const h = house('grocery', 32, 16, 0, -6);
+      sign('s_kim', 24, 0, h * 0.45, 2.6);
+      w.awning('aw_green', 30, 5, 2, x, y + h * 0.44, z + 2);
+      [0xc9402f, 0xe0a52e, 0x7a9f3f, 0xd9782a, 0x8a4a7a, 0xc9402f, 0x7a9f3f].forEach((c, i) => {
+        if (i === 4) return;
+        box(3, 1.5, 2.4, 0x9a774a, -13 + i * 4.3, 0, 8);
+        box(2.6, 0.7, 2, c, -13 + i * 4.3, 1.5, 8);
+      });
+      prop('watertower', -8, -9, 0.4, 0.9);
     },
-    // A bus at its shelter, and the pay phone.
+    // A bus at its shelter, the pay phone, and the big board over the roofs.
     shelter() {
-      box(34, 0.5, 12, 0xa39b88, 0, 0, 8);
-      box(9.5, 8, 26, 0x2f6fa3, -9, 1, -2, false);
-      box(9.7, 2.6, 24, 0xe8f3f8, -9, 5, -2, true);
-      box(7, 1.6, 0.6, WARM, -9, 7.2, 11.2, true);
-      for (const dx of [2, 15]) for (const dz of [1, 8]) post(0.4, 0.4, 9, 0x4d5358, dx, 0, dz);
-      box(15.5, 0.9, 9, 0x4d5358, 8.5, 9, 4.5);
-      box(13, 7, 0.4, 0xcfe6ea, 8.5, 1, 1);
-      box(0.8, 6.4, 5, 0xffe9a8, 15.2, 1, 4.5, true);
-      box(9, 1, 2.6, 0x8a5a36, 8, 2, 4);
-      box(3.4, 8.4, 3.4, 0x2a6f9c, 16, 0, 14);
-      box(3.6, 1.4, 3.6, WARM, 16, 8.4, 14, true);
+      const h = house('f_low', 26, 13, -5, -9);
+      for (const dx of [-9, -1]) box(0.5, 2, 0.5, 0x3a3631, dx, h, -4);
+      sign('s_board', 15, -5, h + 1, -3.4);
+      house('f_tan', 11, 13, 14, -9);
+      w.box(26, 7.4, 6.4, x - 6, y + 0.6, z + 6, { front: 's_bus', side: 's_busfront', top: 'm_white', tint: 0xffffff, roof: 0.86 });
+      for (const dx of [10, 18]) post(0.25, 0.25, 6.4, 0x3a3f45, dx, 0, 8);
+      box(9.4, 0.5, 4.4, 0x3a3f45, 14, 6.4, 7.4);
+      box(7, 0.8, 1.6, 0x8a5a36, 14, 1.4, 6);
+      box(2, 5.6, 2, 0x2a6f9c, 17.6, 0, 12);
+      box(2.1, 1, 2.1, 0xffcf7a, 17.6, 5.6, 12, true);
     },
     goldstar() {
       building(kit, 'pawn', x, z, y);
+      prop('sedan', 8, 12, Math.PI / 2, 1, PAINTS[4]);
     },
     // The marquee, its bulbs, and the sign one letter wide.
     rialto() {
-      box(30, 18, 20, 0x7a2430, 0, 0, -1);
-      box(31, 1.6, 21, 0xe8b330, 0, 18, -1);
-      box(26, 5, 7, 0xb01f2b, 0, 8, 11.5);
-      box(24, 3.4, 0.6, 0xfff6d8, 0, 8.8, 15.2, true);
-      for (let i = 0; i < 9; i++) box(1.1, 1.1, 0.8, 0xffd27a, -12 + i * 3, 13.2, 15, true);
-      box(4.4, 19, 2.4, 0xe0261d, 0, 14, 9.6);
-      for (let i = 0; i < 5; i++) box(2.6, 2.2, 0.6, 0xfff2c8, 0, 16 + i * 3.4, 11, true);
-      for (const dx of [-5, 5]) box(6, 6, 0.6, WARM, dx, 0, 9.4, true);
+      const h = house('cinema', 34, 17, 0, -7);
+      w.box(26, 5.7, 6, x + 2, y + 6.4, z + 4.4, { front: 's_marquee', side: 's_marqside', top: 'm_white', roof: 0.55 });
+      for (let i = 0; i < 12; i++) box(0.7, 0.4, 0.7, 0xffe9a8, -9.6 + i * 2.1, 6, 6.6, true);
+      w.box(5, 21, 1.6, x - 13.4, y + 8, z + 3, { front: 's_blade', side: 'm_white', top: 'm_white', roof: 0.5 });
+      box(9, 0.25, 9, 0x9c1f2e, 2, 0, 7);
+      prop('watertower', 9, -10, 0.4, 0.8);
+      return h;
     },
     cabstand() {
-      box(13, 9, 9, 0x4d5358, -9, 0, -6);
-      box(14, 1.2, 10, 0xe8b330, -9, 9, -6);
-      box(9, 3.6, 0.6, WARM, -9, 3, -1.2, true);
-      for (let i = 0; i < 6; i++) {
-        const [dx, dz] = [-13 + (i % 3) * 13, i < 3 ? 13 : 3 - (i % 2)];
-        if (i === 3) continue;
-        box(6, 2.6, 9.4, 0xf0b41e, dx, 0.4, dz);
-        box(5, 1.8, 4.6, 0x2b2b2e, dx, 3, dz);
-        box(2.4, 1, 1.2, 0xfff6d8, dx, 4.8, dz, true);
-        box(6.2, 0.6, 9.5, 0x23211e, dx, 1.4, dz);
-      }
+      const h = house('garage', 34, 15, 0, -8);
+      sign('s_cab', 22, -5.5, h, -1);
+      [[-13, 0.12], [-6.4, 0.12], [0.4, 0.12], [7.4, 0.12]].forEach(([dx, t]) => prop('taxi', dx, 7, t));
+      prop('taxi', 14, 9, -0.5);
     },
     dock9() {
-      building(kit, 'docks', x - 3, z - 2, y);
+      building(kit, 'docks', x, z, y);
     },
     barber() {
-      box(26, 11, 17, 0x3d6a86, 0, 0, 0);
-      box(27.5, 1.3, 18.5, 0xf4efe2, 0, 11, 0);
-      box(17, 5, 0.6, WARM, -2.6, 1.6, 8.8, true);
-      box(5, 7, 0.6, 0xf4efe2, 9.4, 0, 8.8);
-      for (let i = 0; i < 6; i++) post(1.7, 1.7, 2, [0xe0261d, 0xffffff, 0x2a5fbf][i % 3], 16, 2 + i * 2, 9.6, true, 10);
-      post(2.2, 1.4, 1.6, 0xe8b330, 16, 14, 9.6);
-      box(15, 3, 0.7, 0xe0261d, -2, 12.4, 7.4, true);
+      const h = house('barber', 16, 16, -10, -6);
+      sign('s_barber', 13, -10, h * 0.45, 2.6);
+      house('f_tene', 15, 16, 6.4, -6);
+      for (let i = 0; i < 6; i++) post(0.8, 0.8, 1, [0xd9342a, 0xffffff, 0x2a5fbf][i % 3], -1.4, 1.6 + i, 3.4, true, 10);
+      post(1, 0.7, 0.8, 0xe8b330, -1.4, 7.6, 3.4);
+      prop('stationwagon', -8, 12, Math.PI / 2);
+      prop('tree0', 17, 8, 2, 0.8);
     },
-    // The interchange on its columns, two cars on it, the fire and the tents below.
+    // The interchange on its columns, cars on it, the fire and the tents below.
     overpass() {
-      for (const dx of [-14, 0, 14]) for (const dz of [-8, 0]) box(3, 13, 3, 0x9b9484, dx, 0, dz);
-      box(47, 2, 14, 0x77726a, 0, 13, -4);
-      for (const dz of [-11, 3]) box(47, 1.8, 0.8, 0xcfc6b2, 0, 15, dz);
-      for (let i = 0; i < 6; i++) box(4, 0.2, 0.7, 0xe8b330, -19 + i * 7.6, 15, -4);
-      box(8.6, 2.6, 4.8, 0xb03a2e, -9, 15.1, -7.4);
-      box(8.6, 2.6, 4.8, 0x2f6f8f, 11, 15.1, -0.6);
-      for (const [dx, c] of [[-13, 0x4f7a5a], [12, 0xb07a3a]]) kit.add(new THREE.ConeGeometry(5.4, 7, 4).rotateY(Math.PI / 4), c, x + dx, y + 3.5, z + 10);
-      post(1.7, 1.7, 3, 0x4a3b32, 0, 0, 9);
-      post(1.5, 0.2, 3.6, 0xff8a2a, 0, 3, 9, true, 6);
+      for (const dx of [-15, 0, 15]) for (const dz of [-11, -1]) stone(2.6, 11, 2.6, dx, 0, dz, 0xb8ac9c);
+      stone(54, 2, 15, 0, 11, -6, 0xc8bcaa);
+      for (const dz of [-13.2, 1.2]) stone(54, 1.8, 0.7, 0, 13, dz, 0xe6dac8);
+      for (let i = 0; i < 8; i++) box(3.4, 0.1, 0.5, 0xe8b330, -23 + i * 6.6, 13, -6);
+      kit.prop('sedan', x - 9, y + 13, z - 9.6, Math.PI / 2, 1, PAINTS[0]);
+      kit.prop('stationwagon', x + 10, y + 13, z - 2.6, -Math.PI / 2);
+      kit.prop('sedan', x + 18, y + 13, z - 9.6, Math.PI / 2, 1, PAINTS[2]);
+      for (const [dx, c] of [[-12, 0x5f7a5a], [11, 0xa8763f]]) kit.add(new THREE.ConeGeometry(4.6, 5.4, 4).rotateY(Math.PI / 4), c, x + dx, y + 2.7, z + 8);
+      post(1.1, 1.1, 2, 0x4a3b32, 0, 0, 8);
+      post(1, 0.2, 2.6, 0xff8a2a, 0, 2, 8, true, 6);
+      prop('dumpster', 17, 10, 0.4);
     },
   };
   make[id]?.();
@@ -128,8 +128,8 @@ function canvasOf(w, h) {
   return [c, t];
 }
 
-/** Mist over the city with a hole over the streets; its edge is torn like a bank of fog. */
-function mistTexture() {
+/** Mist with a hole in it, clear up to `from` and thick past `to`; its edge is torn like a bank of fog. */
+function mistTexture(from, to) {
   const [c, t] = canvasOf(256, 256);
   const g = c.getContext('2d');
   const img = g.createImageData(256, 256);
@@ -141,10 +141,10 @@ function mistTexture() {
       const dx = (x - 128) / 128;
       const dy = (y - 128) / 128;
       const far = Math.max(Math.hypot(dx, dy) * 0.94, Math.max(Math.abs(dx), Math.abs(dy))) + wave(x, y) * 0.035;
-      const a = THREE.MathUtils.smoothstep(far, 0.125, 0.215);
+      const a = THREE.MathUtils.smoothstep(far, from, to);
       const i = (y * 256 + x) * 4;
       img.data[i] = tone.r * 255; img.data[i + 1] = tone.g * 255; img.data[i + 2] = tone.b * 255;
-      img.data[i + 3] = a * 246;
+      img.data[i + 3] = a * 248;
     }
   }
   g.putImageData(img, 0, 0);
@@ -164,7 +164,11 @@ export function dressHome({ scene, keep, corners, districts, block, street }) {
     scene.add(mesh);
     return mesh;
   };
-  const ground = keep(new THREE.BoxGeometry(block + 1, 1.7, block + 1));
+  // A block that belongs to somebody: its kerb in the colour of the gang, its pavement stained with it.
+  const kerb = keep(new THREE.BoxGeometry(block + 3, 1.6, block + 3));
+  const ground = keep(new THREE.PlaneGeometry(block - 1.5, block - 1.5).rotateX(-Math.PI / 2));
+  const paving = pavement().t;
+  const WHITE = new THREE.Color(0xffffff);
   // The top of the pole; it stands far enough forward to leave the street's name behind it free.
   const TOP = 17;
   const cloth = keep(new THREE.PlaneGeometry(16, 11).rotateX(-0.6).translate(-8, 0, 0));
@@ -205,8 +209,12 @@ export function dressHome({ scene, keep, corners, districts, block, street }) {
 
   for (const c of corners) {
     const { x, z } = c.b.c;
-    c.pad = new THREE.Mesh(ground, keep(new THREE.MeshLambertMaterial({ emissive: 0xffffff, emissiveIntensity: 0.18 })));
-    c.pad.position.set(x, 0.85, z);
+    c.kerb = new THREE.Mesh(kerb, keep(new THREE.MeshLambertMaterial({ emissive: 0xffffff, emissiveIntensity: 0.25 })));
+    c.kerb.position.set(x, 0.8, z);
+    c.pad = new THREE.Mesh(ground, keep(new THREE.MeshLambertMaterial({ map: paving })));
+    c.pad.position.set(x, 1.64, z);
+    c.kerb.receiveShadow = c.pad.receiveShadow = true;
+    scene.add(c.kerb);
     scene.add(c.pad);
     // Fresh paint spreading from the middle when the corner changes hands.
     c.wash = flat(block + 1, block + 1, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }), x, 1.78, z, 1);
@@ -226,8 +234,8 @@ export function dressHome({ scene, keep, corners, districts, block, street }) {
     if (!own.length) return null;
     const [cv, t] = canvasOf(1024, 84);
     const x = own.reduce((a, c) => a + c.b.c.x, 0) / own.length;
-    const z = Math.max(...own.map((c) => c.b.c.z)) + block / 2 + street / 2;
-    flat(168, 13.8, new THREE.MeshBasicMaterial({ map: keep(t), transparent: true, depthWrite: false, depthTest: false }), x, 0.4, z, 3);
+    const z = Math.max(...own.map((c) => c.b.c.z)) + block / 2 + street / 2 + 5;
+    flat(118, 9.7, new THREE.MeshBasicMaterial({ map: keep(t), transparent: true, depthWrite: false, depthTest: false }), x, 0.4, z, 3);
     return { d, own, cv, t, text: '' };
   }).filter(Boolean);
 
@@ -264,8 +272,9 @@ export function dressHome({ scene, keep, corners, districts, block, street }) {
   /** The look of a corner as it is now, at once. */
   function settle(c) {
     c.shown = { holder: c.holder, who: c.who };
-    c.pad.material.color.copy(colorOf(c));
-    c.pad.material.emissive.copy(c.pad.material.color);
+    c.kerb.material.color.copy(colorOf(c));
+    c.kerb.material.emissive.copy(c.kerb.material.color);
+    c.pad.material.color.copy(c.kerb.material.color).lerp(WHITE, 0.45);
     c.mast.visible = c.holder !== 'open';
     if (c.mast.visible) c.cloth.material = flagOf(c);
     c.wash.visible = false;
@@ -299,7 +308,9 @@ export function dressHome({ scene, keep, corners, districts, block, street }) {
     return c;
   }
 
-  const mist = flat(1700, 1700, new THREE.MeshBasicMaterial({ map: keep(mistTexture()), transparent: true, depthWrite: false, depthTest: false, fog: false }), 27, 2, 54, 20);
+  const mist = flat(1700, 1700, new THREE.MeshBasicMaterial({ map: keep(mistTexture(0.125, 0.215)), transparent: true, depthWrite: false, depthTest: false, fog: false }), 27, 2, 54, 20);
+  // Past the last street the city melts into the paper it is printed on.
+  flat(3400, 3400, new THREE.MeshBasicMaterial({ map: keep(mistTexture(0.122, 0.172)), transparent: true, depthWrite: false, depthTest: false, fog: false }), 0, 2, 0, 19);
   let lift = null;
   /** Clears the mist for good; `now` plays it. */
   function clearMist(now) {

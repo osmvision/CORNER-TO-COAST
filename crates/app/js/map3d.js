@@ -1649,6 +1649,7 @@ function drawDive(now, dt) {
   d.city.update(now, dt);
   d.controls.update(dt);
   layoutDive(d, now);
+  if (d.city.fresh) { d.city.fresh = false; m.renderer.shadowMap.needsUpdate = true; }
   m.renderer.render(d.city.scene, d.camera);
 }
 

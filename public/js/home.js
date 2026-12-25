@@ -5,7 +5,7 @@ import * as THREE from 'three';
 /** From the closest to the widest. `zoom` walks along it. */
 const LEVELS = ['streets', 'city', 'region', 'country'];
 // How high the camera looks down on the streets, from its best angle to the flattest: a short screen needs less height.
-const TILTS = [0.98, 0.88, 0.78, 0.68, 0.6, 0.52, 0.45];
+const TILTS = [0.98, 0.9, 0.82, 0.75, 0.68, 0.6];
 const CITY_TILT = 0.92;
 /** How long the traffic keeps moving once nobody touches the map. Then nothing is drawn at all. */
 const CALM = 7000;
@@ -78,6 +78,7 @@ export function makeHome(m, api) {
   function build() {
     if (h.scene || !h.data) return;
     h.scene = api.build(h.data);
+    h.scene.ready.then(() => stir());
     if (h.data.home.reach > 0) h.scene.streets.clearMist(0);
     h.scene.setMode(m.mode);
     makePins();
@@ -592,6 +593,7 @@ export function makeHome(m, api) {
     if (h.scene.streets.update(now, api.still())) stir(EASE);
     h.scene.update(clock, dt * calm);
     layout();
+    if (h.scene.fresh) { h.scene.fresh = false; m.renderer.shadowMap.needsUpdate = true; }
     m.renderer.render(h.scene.scene, h.camera);
     for (const p of m.pulses) { m.scene.remove(p.ring); p.ring.material.dispose(); }
     m.pulses.length = 0;

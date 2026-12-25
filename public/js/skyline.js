@@ -1,6 +1,7 @@
 // What makes one city different from the next: its water, its hills, its trees, one landmark, and
 // the low buildings of the places a player can walk into. All of it ends up in two meshes.
 import * as THREE from 'three';
+import { Walls, propGeometry } from '/js/brick.js';
 
 const T = (water, trees, mark, more = {}) => ({ water, trees, mark, ...more });
 const THEMES = {
@@ -61,9 +62,26 @@ export function themeOf(id) {
   return { ...t, walls };
 }
 
-/** Collects simple shapes, then draws them all in two calls: lit by the street, or glowing. */
+/** Collects simple shapes, then draws them all in two calls: lit by the street, or glowing. The walls are a third. */
 export class Kit {
-  constructor() { this.heaps = [[], []]; }
+  constructor(night = false) {
+    this.heaps = [[], []];
+    this.walls = new Walls(night);
+  }
+
+  /** A car, a lamp or a tree from the open kits, standing on `y`. */
+  prop(name, x, y, z, turn = 0, scale = 1, tint = null) {
+    const geo = propGeometry(name).clone();
+    if (scale !== 1) geo.scale(scale, scale, scale);
+    if (turn) geo.rotateY(turn);
+    geo.translate(x, y, z);
+    if (tint !== null) {
+      const c = new THREE.Color(tint);
+      const at = geo.attributes.color;
+      for (let i = 0; i < at.count; i++) at.setXYZ(i, at.getX(i) * c.r, at.getY(i) * c.g, at.getZ(i) * c.b);
+    }
+    this.heaps[0].push(geo);
+  }
 
   add(geo, color, x, y, z, lit = false) {
     geo.translate(x, y, z);
@@ -104,7 +122,7 @@ export class Kit {
   }
 
   meshes(keep) {
-    return this.heaps.map((list, lit) => {
+    return [this.walls.mesh(keep), ...this.heaps.map((list, lit) => {
       if (!list.length) return null;
       const out = keep(new THREE.BufferGeometry());
       for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3]]) {
@@ -115,111 +133,126 @@ export class Kit {
       }
       for (const g of list) g.dispose();
       const Material = lit ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
-      return new THREE.Mesh(out, keep(new Material({ vertexColors: true })));
-    }).filter(Boolean);
+      const mesh = new THREE.Mesh(out, keep(new Material({ vertexColors: true })));
+      mesh.castShadow = !lit;
+      return mesh;
+    })].filter(Boolean);
   }
 }
 
 const WARM = 0xffcf7a;
-const CARS = [0xb03a2e, 0x2f6f8f, 0xd8d2c2, 0x3c5a3a, 0xe0a030];
+/** The paint of the cars of 1980. */
+export const PAINTS = [0xb8463a, 0x4f7f9c, 0xe6dfcc, 0x5f7a4c, 0xc98a3a, 0x7a5236, 0x9aa3a8, 0x3d4a63];
+const FRUIT = [0xc9402f, 0xe0a52e, 0x7a9f3f, 0xd9782a, 0x8a4a7a];
 
-/** The low building of one place, centred on its block. */
+/** The building of one place, on its block. Its front looks at the street in front of it. */
 export function building(kit, kind, x, z, y = 1.2) {
+  const w = kit.walls;
   const k = {
-    box: (w, h, d, c, dx, dy, dz, lit) => kit.box(w, h, d, c, x + dx, y + dy, z + dz, lit),
+    box: (bw, h, d, c, dx, dy, dz, lit) => kit.box(bw, h, d, c, x + dx, y + dy, z + dz, lit),
     post: (r1, r2, h, c, dx, dy, dz, lit, n) => kit.post(r1, r2, h, c, x + dx, y + dy, z + dz, lit, n),
     ball: (r, c, dx, dy, dz, lit) => kit.ball(r, c, x + dx, y + dy, z + dz, lit),
+    house: (name, bw, d, dx, dz, more) => w.house(name, bw, d, x + dx, y, z + dz, more),
+    sign: (name, bw, dx, dy, dz) => w.sign(name, bw, x + dx, y + dy, z + dz),
+    awning: (name, bw, dx, dy, dz) => w.awning(name, bw, 4, 1.7, x + dx, y + dy, z + dz),
+    prop: (name, dx, dz, turn, scale, tint) => kit.prop(name, x + dx, y, z + dz, turn, scale, tint),
+    car: (i, dx, dz, turn = 0) => kit.prop(i < 0 ? 'police' : 'sedan', x + dx, y, z + dz, turn, 1, i < 0 ? null : PAINTS[i % PAINTS.length]),
   };
-  // A front faces both streets the camera sees most: a lit band on +z and on +x.
-  const shop = (w, h, d, wall, light, trim) => {
-    k.box(w, h, d, wall, 0, 0, 0);
-    k.box(w + 1.5, 1.2, d + 1.5, trim, 0, h, 0);
-    k.box(w * 0.8, h * 0.4, 0.6, light, 0, h * 0.2, d / 2 + 0.2, true);
-    k.box(0.6, h * 0.4, d * 0.7, light, w / 2 + 0.2, h * 0.2, 0, true);
-    k.box(w * 0.92, 0.8, 4, trim, 0, h * 0.68, d / 2 + 2);
-  };
-  const cars = (n, dz) => {
-    for (let i = 0; i < n; i++) k.box(5, 2.6, 8, CARS[i % 5], -14 + i * 7, 0, dz);
+  const crates = (n, dx, dz) => {
+    for (let i = 0; i < n; i++) {
+      k.box(2.6, 1.3, 2.2, 0x9a774a, dx + i * 3, 0, dz);
+      k.box(2.2, 0.6, 1.8, FRUIT[i % 5], dx + i * 3, 1.3, dz);
+    }
   };
   const make = {
     bar() {
-      shop(30, 11, 20, 0x6b2f22, WARM, 0x2f1a14);
-      k.box(9, 6, 0.8, 0xff5a3c, 0, 13, 6, true);
-      cars(2, 16);
+      const h = k.house('store', 23, 16, -6, -6, { tint: 0xd9b0a0 });
+      k.house('narrow', 11.4, 16, 12, -6);
+      k.sign('s_bar', 14, -6, h * 0.46, 2.6);
+      k.car(0, -13, 12, Math.PI / 2);
+      k.car(2, 2, 12, Math.PI / 2);
     },
     garage() {
-      k.box(36, 10, 20, 0x59616a, 0, 0, -6);
-      k.box(37, 1.2, 21, 0xe8b330, 0, 10, -6);
-      for (const dx of [-12, 0, 12]) k.box(9, 7, 0.6, 0xbfe6ff, dx, 0, 4.2, true);
-      cars(5, 13);
-      k.box(5, 2.6, 8, CARS[1], -14, 2.6, 13);
-      k.box(5, 2.6, 8, CARS[3], 0, 2.6, 13);
+      const h = k.house('garage', 34, 17, 0, -6);
+      k.sign('s_auto', 22, 0, h, 1);
+      [[1, -13, 0.2], [4, -4, -0.1], [6, 5, 0.15], [3, 14, -0.2]].forEach(([i, dx, t]) => k.car(i, dx, 10, t));
+      k.prop('dumpster', 16, 16, 0.3);
     },
     numbers() {
-      shop(26, 10, 20, 0x2f4a3a, 0xffe08a, 0xe8b330);
-      for (let i = 0; i < 6; i++) k.box(2.4, 2.4, 0.6, i % 2 ? 0xffffff : 0xe8b330, -10 + i * 4, 11.4, 10, true);
-      for (const dx of [-15, 15]) k.box(3, 7, 3, 0x7fd8ff, dx, 0, 15, true);
+      const h = k.house('store', 24, 16, 0, -6, { tint: 0xc8d8c0 });
+      k.sign('s_news', 19, 0, h * 0.44, 2.8);
+      k.awning('aw_gold', 21, 0, h * 0.44, 2);
+      for (const dx of [-8, -5]) k.box(2, 3.4, 1.8, 0x2f5f8f, dx, 0, 8);
     },
     docks() {
-      const boxes = [0xa33b2a, 0x2e6b8a, 0xd19a2e, 0x4a7a4a, 0x8a8f94];
-      for (let i = 0; i < 9; i++) k.box(14, 5, 6, boxes[(i * 3) % 5], -11 + (i % 3) * 8 * (i > 5 ? 0.6 : 1), Math.floor(i / 3) * 5, -8 + (i % 2) * 8);
-      for (const dz of [8, 18]) k.post(0.9, 0.9, 34, 0xe06a2a, 12, 0, dz, false, 4);
-      k.box(3, 3, 44, 0xe06a2a, 12, 34, 0);
-      k.ball(1.6, 0xff3b30, 12, 38, 18, true);
-      k.box(4, 5, 5, WARM, 12, 28, 12, true);
+      const h = k.house('warehouse', 34, 14, 0, -11);
+      k.sign('s_pier', 14, -8, h - 1, -3.4);
+      const tints = [0xb0503a, 0x4a8096, 0xc9973a, 0x6a8a5a, 0x9a9a94];
+      [[-10, 0, 3], [-10, 5, 3], [2, 0, 4], [-10, 0, 10], [2, 0, 11], [2, 5, 4]].forEach(([dx, dy, dz], i) => {
+        w.box(11, 5, 5.4, x + dx, y + dy, z + dz, { front: 'm_box', top: 'm_box', tint: tints[i % 5] });
+      });
+      for (const dz of [-1, 13]) k.beam([13, 0, dz], [13, 30, 6]);
+      k.beam([13, 30, 6], [-6, 34, 6]);
+      k.beam([13, 0, 6], [13, 34, 6]);
+      k.box(4, 4, 4, 0xd9762f, 13, 20, 6);
+      k.box(0.3, 14, 0.3, 0x33302c, -5, 20, 6);
     },
     gym() {
-      shop(34, 12, 16, 0x7d7466, 0xfff2d8, 0x8f1d16);
-      k.box(15, 2, 13, 0xe8e2d2, 0, 0, 16);
-      for (const dx of [-7, 7]) for (const dz of [10, 22]) k.post(0.5, 0.5, 6, 0xe0261d, dx, 2, dz, true, 5);
-      for (const h of [4, 6]) for (const dz of [10, 22]) k.box(14, 0.5, 0.5, 0xffffff, 0, h, dz, true);
+      const h = k.house('f_ware', 27, 17, -4, -6);
+      k.sign('s_gym', 19, -4, h, 1.6);
+      k.car(5, 14, 6);
+      k.prop('dumpster', 14, -8, Math.PI / 2);
     },
     pawn() {
-      shop(24, 11, 20, 0x3b4a6b, 0xffe9a8, 0xe8b330);
-      for (const [dx, dy] of [[-3.4, 18], [3.4, 18], [0, 23]]) k.ball(2.7, 0xffc933, dx, dy, 8, true);
+      k.house('pawn', 24, 17, -5, -6);
+      k.house('narrow', 11.4, 17, 13, -6);
+      k.sign('s_pawn', 21, -5, 5.6, 2.9);
+      k.post(0.3, 0.3, 6, 0x3a3029, -16, 13, 4);
+      for (const [dx, dy] of [[-17.6, 12.4], [-14.4, 12.4], [-16, 9.8]]) k.ball(1.7, 0xffc933, dx, dy, 4.4, true);
     },
     wash() {
-      shop(32, 10, 20, 0xe4e0d4, 0xd9f4ff, 0x3f9cc4);
-      for (let i = 0; i < 4; i++) k.box(3.6, 3.6, 0.8, 0x43b7e8, -11 + i * 7.3, 3, 10.6, true);
-      k.post(2, 1.6, 20, 0xb8b2a4, -10, 10, -6);
-      for (let i = 0; i < 4; i++) k.ball(2 + i * 0.8, 0x8b93a0, -10 + i * 2.5, 33 + i * 4, -6);
+      const h = k.house('laundry', 27, 16, 0, -6);
+      k.sign('s_suds', 21, 0, h * 0.44, 2.6);
+      k.awning('aw_blue', 25, 0, h * 0.43, 2);
+      k.prop('watertower', 7, -8, 0.4, 0.8);
     },
     club() {
-      k.box(32, 15, 22, 0x241630, 0, 0, 0);
-      for (const h of [4, 9, 14]) {
-        k.box(33, 0.9, 23, h === 9 ? 0x37e0ff : 0xff3fa4, 0, h, 0, true);
-      }
-      k.box(8, 8, 0.8, 0xffd1ec, 0, 0, 11.6, true);
-      k.post(4, 0.4, 5, 0xff3fa4, 0, 16, 0, true);
+      const h = k.house('cinema', 32, 17, 0, -6, { tint: 0xc9a8d8 });
+      k.sign('s_club', 24, 0, h * 0.4, 3);
+      for (const dy of [h * 0.72, h + 0.2]) k.box(32.6, 0.6, 0.6, 0xff3fa4, 0, dy, 2.9, true);
+      k.box(5, 0.3, 12, 0x9c1f2e, 0, 0, 9);
+      k.car(7, -12, 13, Math.PI / 2);
     },
     boss() {
-      k.box(38, 3, 36, 0x4a4038, 0, 0, 0);
-      k.box(30, 20, 22, 0x5a2420, 0, 3, -4);
-      k.box(33, 2, 25, 0xe8b330, 0, 23, -4);
-      k.box(16, 9, 12, 0x43201c, 0, 25, -4);
-      k.box(18, 1.4, 14, 0xe8b330, 0, 34, -4);
-      for (const dx of [-11, -4, 4, 11]) k.post(1.2, 1.2, 15, 0xf1e6cf, dx, 3, 9.5);
-      k.box(26, 2, 6, 0xf1e6cf, 0, 18, 9.5);
-      k.box(5, 9, 0.8, WARM, 0, 3, 7.4, true);
-      for (const dx of [-8, 8]) for (const dy of [7, 14]) k.box(3.5, 4, 0.8, WARM, dx, dy, 7.4, true);
-      for (const dy of [7, 14]) for (const dz of [-10, -4, 2]) k.box(0.8, 4, 3.5, WARM, 15.2, dy, dz, true);
-      for (const dx of [-8, 0, 8]) k.box(5, 2.6, 8, 0x0e0e10, dx, 3, 16);
+      w.box(36, 3, 27, x, y, z - 3, { front: 'm_concrete', top: 'm_concrete' });
+      w.house('boss', 26, 17, x, y + 3, z - 6, { roof: 1 });
+      for (let i = 0; i < 3; i++) w.box(7, 1, 1.6, x, y + 2 - i, z + 11 + i * 1.5, { front: 'm_concrete', top: 'm_concrete' });
+      for (const dx of [-14, 14]) kit.prop('tree1', x + dx, y + 3, z + 5, dx, 0.8);
+      k.box(27, 0.8, 0.8, 0xe8b330, 0, 9.4, 2.9);
+      k.car(7, -12, 17, Math.PI / 2);
+      k.car(7, 12, 17, Math.PI / 2);
     },
     store() {
-      shop(26, 10, 18, 0x8a5a36, 0xffe6b0, 0x2f7a4a);
-      for (let i = 0; i < 4; i++) k.box(4, 2, 3, [0xe0261d, 0xe8b330, 0x6fae3f, 0xe07a2a][i], -9 + i * 6, 0, 14);
+      const h = k.house('store', 25, 16, 0, -6);
+      k.sign('s_pops', 20, 0, h * 0.45, 2.6);
+      k.awning('aw_red', 23, 0, h * 0.44, 2);
+      crates(4, -10, 7.4);
+      crates(2, 5, 7.4);
     },
     precinct() {
-      k.box(34, 14, 22, 0x9aa0a8, 0, 0, 0);
-      k.box(36, 1.6, 24, 0x5a636e, 0, 14, 0);
-      for (const dx of [-12, -6, 6, 12]) k.box(2, 12, 1, 0xd5d9de, dx, 0, 11.4);
-      for (const dx of [-3.5, 3.5]) k.ball(1.5, 0x2a6bff, dx, 9, 13, true);
-      k.box(5, 7, 0.8, 0xdfeaff, 0, 0, 11.3, true);
-      k.post(0.4, 0.4, 18, 0xd5d9de, 0, 15, 0);
-      k.box(8, 4.5, 0.5, 0x2a4f9f, 4, 28, 0);
-      for (const dx of [-12, -5, 9]) k.box(5, 2.6, 8, dx > 0 ? 0x1c2a44 : 0xe8e4da, dx, 0, 17);
+      const h = k.house('precinct', 33, 18, 0, -7);
+      k.sign('s_police', 17, 0, h * 0.36, 2.8);
+      for (const dx of [-5.4, 5.4]) {
+        k.post(0.3, 0.3, 5, 0x3a3f45, dx, 0, 5);
+        k.ball(1.2, 0x4a8bff, dx, 5.8, 5, true);
+      }
+      k.post(0.25, 0.25, 11, 0xd5d9de, -13, h, -2);
+      k.box(6, 3.4, 0.2, 0x2a4f9f, -10, h + 7, -2);
+      k.car(-1, -11, 13, Math.PI / 2);
+      k.car(-1, 9, 13, Math.PI / 2);
     },
   };
+  k.beam = (a, b) => kit.beam([x + a[0], y + a[1], z + a[2]], [x + b[0], y + b[1], z + b[2]], 0.7, 0xd9762f);
   (make[kind] ?? make.bar)();
 }
 
@@ -324,7 +357,7 @@ function landmark(kit, kind, x, z, theme, name) {
         kit.beam(rim(a, 54), rim(b, 54), 1.1, 0x37e0ff, true);
         kit.beam(rim(a, 46), rim(b, 46), 0.6, 0xff3fa4, true);
         kit.beam(at(0, 66), rim(a, 54), 0.35, 0xf4efe2);
-        kit.box(5, 5, 6, CARS[i % 5], ...at(Math.cos(a) * 58, 61 + Math.sin(a) * 58));
+        kit.box(5, 5, 6, PAINTS[i % 5], ...at(Math.cos(a) * 58, 61 + Math.sin(a) * 58));
       }
       for (const dx of [-26, 26]) for (const dz of [-9, 9]) kit.beam(at(dx, 0, dz), at(0, 66, dz), 1.5, 0xf4efe2);
       kit.ball(5, 0xffd27a, ...at(0, 66), true);
@@ -343,7 +376,7 @@ function landmark(kit, kind, x, z, theme, name) {
         kit.post(0.9, 0.9, 52, 0xb8b2a4, ...at(dx, 0, -42));
         kit.box(13, 6, 1.4, 0xfffbe8, ...at(dx, 50, -42), true);
       }
-      for (let i = 0; i < 8; i++) kit.box(5, 2, 3, CARS[i % 5], ...at(-40 + i * 11, 1.8, i % 2 ? 33 : 28));
+      for (let i = 0; i < 8; i++) kit.box(5, 2, 3, PAINTS[i % 5], ...at(-40 + i * 11, 1.8, i % 2 ? 33 : 28));
     },
     hotels() {
       [0xf7a8b8, 0x9fe0d0, 0xffe0a0, 0xc9b6f0, 0xffb38a].forEach((c, i) => {
@@ -453,7 +486,7 @@ function landmark(kit, kind, x, z, theme, name) {
         kit.beam(at(dx, 66, 0), at(dx, 100, -2), 1.8, c);
         kit.beam(at(dx, 100, -2), at(dx, i === 1 ? 104 : 75, -50), 0.5, c);
         kit.ball(2, 0xff3b30, ...at(dx, 103, -2), true);
-        for (let r = 0; r < 3; r++) kit.box(20, 8, 8, CARS[(r + i) % 5], ...at(dx, r * 8, 24));
+        for (let r = 0; r < 3; r++) kit.box(20, 8, 8, PAINTS[(r + i) % 5], ...at(dx, r * 8, 24));
       });
     },
     needle() {
@@ -542,8 +575,7 @@ export function surroundings(kit, theme, { half, name, rand, lots }) {
     } else if (theme.trees === 'pine') {
       kit.post(3.4, 0.2, 13 * s, theme.snow ? 0xc9d8d2 : 0x2f6b45, x, 2, z, false, 6);
     } else {
-      kit.post(0.7, 0.6, 5, 0x5b4632, x, 1, z, false, 5);
-      kit.add(new THREE.IcosahedronGeometry(3.6 * s, 0), 0x4c7a3a, x, 8, z);
+      kit.prop(`tree${Math.floor(rand() * 3)}`, x, 1, z, rand() * 6, s);
     }
   }
 }

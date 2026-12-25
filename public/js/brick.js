@@ -1,0 +1,160 @@
+// The buildings of a city: photographs of fronts put together from an open kit of brick, stone and
+// iron, wrapped around plain boxes. A whole city is one picture and one draw call.
+// The pictures are made by tools/city; where they come from is written in public/city/SOURCES.md.
+import * as THREE from 'three';
+import KIT from '/js/citykit.js';
+
+/** Where the light of the pictures comes from; the shadows on the ground must agree with it. */
+export const SUN = new THREE.Vector3(-0.485, 0.616, 0.621);
+/** Units of the map for one metre of the kit. */
+export const UNIT = 1.9;
+
+const loader = new THREE.TextureLoader();
+const sheets = new Map();
+/** The pictures are shared by every city and stay for good. */
+function picture(name, set) {
+  if (!sheets.has(name)) {
+    let arrived;
+    const ready = new Promise((r) => { arrived = r; });
+    const t = loader.load(`/city/${name}.webp`, () => arrived(true), undefined, () => arrived(false));
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    set?.(t);
+    sheets.set(name, { t, ready });
+  }
+  return sheets.get(name);
+}
+export const sheet = (night) => picture(night ? 'night' : 'day');
+export const street = () => picture('street', (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
+export const pavement = () => picture('pavement');
+/** Asked for as soon as the map is, so the streets are dressed by the time they are looked at. */
+export const early = () => { sheet(false); street(); pavement(); };
+
+const uvOf = (name) => {
+  const [x, y, w, h] = KIT.at[name];
+  // Half a pixel in, or the neighbour on the sheet shows along the edge.
+  return [(x + 0.5) / KIT.w, 1 - (y + h - 0.5) / KIT.h, (x + w - 0.5) / KIT.w, 1 - (y + 0.5) / KIT.h];
+};
+/** How wide and high a front is, in units of the map. */
+export const sizeOf = (name) => KIT.size[name].map((v) => v * UNIT);
+
+const props = new Map();
+/** A car, a lamp, a tree: position, normal and colour, standing on the ground. */
+export function propGeometry(name) {
+  if (!props.has(name)) {
+    const { p, c, k } = KIT.props[name];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(p, (v) => v / 50), 3));
+    const colors = new Float32Array(p.length);
+    const ink = k.map((h) => new THREE.Color(`#${h}`));
+    c.forEach((at, i) => { for (let v = 0; v < 3; v++) ink[at].toArray(colors, i * 9 + v * 3); });
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    props.set(name, geo);
+  }
+  return props.get(name);
+}
+
+const COATS = [0x8f2f2a, 0x33506b, 0xd9c79a, 0x3f5a3c, 0x2b2830, 0xc77f2f];
+const SKINS = [0x8a5a3c, 0xe0ac86, 0x5f3d2a, 0xc98f68, 0xf0c8a4, 0x74492f];
+export const PEOPLE = COATS.length;
+/** Somebody on the pavement: legs, coat, head, hat or hair. About as tall as a car is wide. */
+export function personGeometry(n) {
+  const key = `person${n}`;
+  if (!props.has(key)) {
+    const parts = [
+      [new THREE.BoxGeometry(0.75, 1.2, 0.5).translate(0, 0.6, 0), 0x2a2a33],
+      [new THREE.BoxGeometry(1.15, 1.35, 0.7).translate(0, 1.8, 0), COATS[n]],
+      [new THREE.IcosahedronGeometry(0.48, 0).translate(0, 2.9, 0.04), SKINS[n]],
+      [new THREE.CylinderGeometry(0.36, 0.5, 0.34, 6).translate(0, 3.22, -0.04), n % 2 ? 0x1f1a18 : COATS[(n + 2) % PEOPLE]],
+    ].map(([g, c]) => [g.index ? g.toNonIndexed() : g, new THREE.Color(c)]);
+    const geo = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal']) geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(parts.flatMap(([g]) => [...g.attributes[name].array])), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(parts.flatMap(([g, c]) => Array.from({ length: g.attributes.position.count }, () => c.toArray()).flat())), 3));
+    props.set(key, geo);
+  }
+  return props.get(key);
+}
+
+const tone = new THREE.Color();
+/** Gathers the walls of a city, then draws them all at once. */
+export class Walls {
+  constructor(night = false) {
+    this.night = night;
+    this.p = []; this.t = []; this.c = [];
+  }
+
+  /** Four corners from the bottom left, as the eye sees them; `part` is the piece of the picture shown. */
+  quad(name, a, b, c, d, shade = 1, tint = 0xffffff, part = [0, 0, 1, 1]) {
+    const [u0, v0, u1, v1] = uvOf(name);
+    const u = (k) => u0 + (u1 - u0) * k;
+    const v = (k) => v0 + (v1 - v0) * k;
+    // The signs are lit; the walls between them get a little of that light.
+    tone.set(tint).multiplyScalar(this.night && !/^[sma]\w?_/.test(name) ? shade * 1.7 : shade);
+    const [x0, y0, x1, y1] = part;
+    for (const [q, s, r] of [[a, x0, y0], [b, x1, y0], [c, x1, y1], [a, x0, y0], [c, x1, y1], [d, x0, y1]]) {
+      this.p.push(q[0], q[1], q[2]);
+      this.t.push(u(s), v(r));
+      this.c.push(tone.r, tone.g, tone.b);
+    }
+  }
+
+  /** A box standing on `y`: {front, side, back, top} are pictures, `tint` leans the walls to another colour. */
+  box(w, h, d, x, y, z, { front, side = front, back = side, top = 'roof0', tint, cut, roof = 1, tar = 0xffffff } = {}) {
+    const [l, r, n, f, u] = [x - w / 2, x + w / 2, z + d / 2, z - d / 2, y + h];
+    // A blind wall is not stretched: only as much of it is shown as the house is deep.
+    const part = side === 'side' ? [0, 0, Math.min(1, d / (12 * UNIT)), Math.min(1, h / (9 * UNIT))] : cut;
+    const by = this.night ? 0.8 : 0.66;
+    this.quad(front, [l, y, n], [r, y, n], [r, u, n], [l, u, n], 1, tint, cut);
+    this.quad(side, [r, y, n], [r, y, f], [r, u, f], [r, u, n], by, tint, part);
+    this.quad(side, [l, y, f], [l, y, n], [l, u, n], [l, u, f], 0.94, tint, part);
+    this.quad(back, [r, y, f], [l, y, f], [l, u, f], [r, u, f], by, tint, part);
+    this.quad(top, [l, u, n], [r, u, n], [r, u, f], [l, u, f], roof, top === front ? tint : tar);
+  }
+
+  /** A front at its own proportions, `w` wide. Returns how high it stands. */
+  house(name, w, d, x, y, z, more = {}) {
+    const [fw, fh] = KIT.size[name];
+    const h = more.h ?? (w * fh) / fw;
+    // No two roofs have the same age: old tar, new gravel, silver paint.
+    const age = this.night ? 0 : Math.abs(Math.sin(x * 12.9 + z * 78.2)) * 3;
+    const tar = [0xffffff, 0xffe8cc, 0xf0f4ff][Math.floor(age) % 3];
+    this.box(w, h, d, x, y, z, { front: name, side: 'side', roof: 1.5 + (age % 1) * 1.6, tar, top: `roof${Math.floor(age * 7) % 4}`, ...more });
+    return h;
+  }
+
+  /** Something flat facing the street. */
+  panel(name, w, h, x, y, z, tint) {
+    this.quad(name, [x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], 1, tint);
+  }
+
+  /** A signboard with a little thickness; it hangs in front of a wall. */
+  sign(name, w, x, y, z, d = 0.8) {
+    const [, , pw, ph] = KIT.at[name];
+    const h = (w * ph) / pw;
+    this.box(w, h, d, x, y, z, { front: name, side: 'm_white', top: 'm_white', tint: 0xffffff, roof: 0.5 });
+    return h;
+  }
+
+  awning(name, w, out, drop, x, y, z) {
+    const [l, r, n] = [x - w / 2, x + w / 2, z + out];
+    this.quad(name, [l, y - drop, n], [r, y - drop, n], [r, y, z], [l, y, z]);
+    for (const e of [l, r]) this.quad('m_white', [e, y - drop, z], [e, y - drop, n], [e, y - drop, n], [e, y, z], 0.5);
+  }
+
+  mesh(keep) {
+    if (!this.p.length) return null;
+    const geo = keep(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.t), 2));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.c), 3));
+    const { t, ready } = sheet(this.night);
+    const mesh = new THREE.Mesh(geo, keep(new THREE.MeshBasicMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide })));
+    mesh.castShadow = true;
+    // Black walls until the picture is there would look broken; no walls at all look unfinished.
+    mesh.visible = false;
+    ready.then((ok) => { mesh.visible = ok; });
+    this.p = this.t = this.c = null;
+    return mesh;
+  }
+}
