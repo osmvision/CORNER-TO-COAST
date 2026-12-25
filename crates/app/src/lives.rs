@@ -132,7 +132,7 @@ pub fn LivesMenu(
                 };
                 let place = match &s.ending {
                     Some(title) => l.of("Finished: ", "Terminée : ").to_string() + l.pick(title),
-                    None => i18n::rung(l, s.rung).to_string(),
+                    None => l.pick(&s.title).to_string(),
                 };
                 let where_ = match s.age {
                     0 => format!("{} · {place}", s.city),

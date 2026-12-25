@@ -399,7 +399,7 @@ pub fn summary_of(w: &World, owner: &str, slot: u8) -> Option<SaveSummary> {
         week: date.week,
         year: date.year,
         month: date.month,
-        rung: p.rung(),
+        title: p.says(&p.title().name),
         corners: p.corners,
         cash: p.cash,
         respect: p.respect,

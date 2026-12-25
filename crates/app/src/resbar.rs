@@ -216,6 +216,7 @@ fn rank(l: Lang, p: &Player) -> (String, u32, String) {
                 .replace("{n}", &(next.rep - p.rep).to_string())
                 .replace("{rank}", &say(&next.name))
                 .replace("{gift}", l.pick(&next.reward));
+            let more = format!("{}. {more}", crate::powers::level_no(l, p.level()));
             (say(&cur.name), pct, more)
         }
         None => (say(&cur.name), 100, format!("{}.", t(l, Key::TopTitle))),

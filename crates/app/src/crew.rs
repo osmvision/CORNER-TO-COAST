@@ -240,7 +240,7 @@ pub fn team_row(l: Lang, p: &Player, id: &str, pick: Pick, force: Live) -> Optio
             "If it fails: {h}% one of them is hurt, {j}% one is arrested.",
             "Si ça rate : {h} % un blessé, {j} % une arrestation.",
         )
-        .replace("{h}", &engine::TEAM_HURT.to_string())
+        .replace("{h}", &p.team_hurt().to_string())
         .replace("{j}", &engine::TEAM_JAIL.to_string());
     Some(
         view! {

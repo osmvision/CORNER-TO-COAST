@@ -63,6 +63,9 @@ pub fn Celebration(
     queue: RwSignal<VecDeque<Event>>,
     lang: RwSignal<Lang>,
     fill: Callback<String, String>,
+    me: RwSignal<Option<PlayerView>>,
+    picking: RwSignal<bool>,
+    on_power: Callback<String>,
 ) -> impl IntoView {
     move || {
         let e = queue.with(|q| q.front().cloned())?;
@@ -96,15 +99,14 @@ pub fn Celebration(
             view! { <div class=format!("celebrate small {class}") on:click=move |_| next()>{body}</div> }.into_any()
         };
         Some(match e.kind {
-            EventKind::LevelUp { title, reward, .. } => big(
-                {
-                    crate::sound::fx::payoff("rank", 0, lang.get_untracked());
-                    tx(Key::Promoted)
-                }.into_any(),
-                pick(title).into_any(),
-                view! { <p>{pick(reward)}</p> }.into_any(),
-                "level",
-            ),
+            EventKind::LevelUp { level, title, reward } => {
+                crate::sound::fx::payoff("rank", 0, lang.get_untracked());
+                view! {
+                    <crate::powers::LevelCard level title reward me lang picking on_power
+                        on_next=Callback::new(move |()| next())/>
+                }
+                .into_any()
+            }
             EventKind::PageFound { page, title, teaser } => view! {
                 <div class="celebrate big page" on:click=move |_| next()>
                     <div class="cel-burst"></div>

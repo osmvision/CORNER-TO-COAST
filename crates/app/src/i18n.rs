@@ -1,4 +1,4 @@
-use engine::{Act, Era, GameDate, Rung, Text, Trait};
+use engine::{Act, Era, GameDate, Text, Trait};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
@@ -56,7 +56,6 @@ pub enum Key {
     ClockIn,
     ShiftDay,
     ShiftDone,
-    Promoted,
     Continue,
     PageOf,
     Done,
@@ -202,7 +201,6 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
         ClockIn => l.of("Clock in", "Pointer"),
         ShiftDay => l.of("Day {n}", "Jour {n}"),
         ShiftDone => l.of("Shift done. Tomorrow is day {n}.", "Service fait. Demain, c'est le jour {n}."),
-        Promoted => l.of("Promoted", "Promu"),
         Continue => l.of("Continue", "Continuer"),
         PageOf => l.of("Page {n} of the Black Book", "Page {n} du Carnet noir"),
         Done => l.of("Done", "Fait"),
@@ -406,15 +404,6 @@ pub fn act_hint(lang: Lang, act: Act) -> &'static str {
         ),
         Act::TakeCorner => lang.of("Grow, if your crew holds", "Grandir, si ton équipe tient"),
         Act::LayLow => lang.of("Cool the heat", "Faire baisser la pression"),
-    }
-}
-
-pub fn rung(lang: Lang, r: Rung) -> &'static str {
-    match r {
-        Rung::Corner => lang.of("Corner", "Coin de rue"),
-        Rung::Block => lang.of("Block", "Pâté de maisons"),
-        Rung::District => lang.of("District", "Quartier"),
-        Rung::City => lang.of("City", "Ville"),
     }
 }
 

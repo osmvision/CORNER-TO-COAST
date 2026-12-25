@@ -36,6 +36,7 @@ pub fn LifePanel(me: Me, lang: RwSignal<Lang>, fill: Fill) -> impl IntoView {
             let m = m.as_ref()?;
             let life = &m.player.life;
             let stage = fill.run(l.pick(&engine::stage_name(life.stage)).to_string());
+            let about = fill.run(l.pick(&engine::stage_goal(life.stage)).to_string());
             let age = l.of("{n} years old", "{n} ans").replace("{n}", &life.age.to_string());
             let line = (life.generation > 1).then(|| {
                 l.of("Generation {n}", "Génération {n}")
@@ -88,6 +89,7 @@ pub fn LifePanel(me: Me, lang: RwSignal<Lang>, fill: Fill) -> impl IntoView {
             Some(view! {
                 <div class="lifebox">
                     <p class="life-age"><b>{age}</b><span>{stage}</span>{line.map(|g| view! { <em>{g}</em> })}</p>
+                    <p class="chapter-line">{about}</p>
                     <div class="gauges">{gauges}</div>
                     <ul class="life-tags">{traits}{children}</ul>
                     {inside.map(|t| view! { <p class="threat"><b>"!"</b>{t}</p> })}
@@ -302,15 +304,15 @@ fn PromotionCard(
     view! {
         <div class="life-backdrop">
             <section class="life-card" role="dialog" aria-modal="true" aria-labelledby="promo-title">
-                <p class="kicker">{move || lang.get().of("Your next step", "La marche suivante")}</p>
+                <p class="kicker">{move || lang.get().of("A chapter ends", "Un chapitre se termine")}</p>
                 <h2 id="promo-title">{say(engine::stage_name(stage))}</h2>
                 <p>{say(why)}</p>
-                <p class="goal"><span>{move || lang.get().of("Your new goal", "Ton nouvel objectif")}</span>{say(engine::stage_goal(stage))}</p>
+                <p class="goal"><span>{move || lang.get().of("What it's about", "De quoi ça parle")}</span>{say(engine::stage_goal(stage))}</p>
                 <div class="life-choices">
-                    <button class="go" disabled=move || busy.get() on:click=move |_| on_move.run(Move::Promote)>{move || lang.get().of("Go up", "Monter")}</button>
-                    <button disabled=move || busy.get() on:click=move |_| on_move.run(Move::Stay)>{move || lang.get().of("Stay where I am", "Rester où j'en suis")}</button>
+                    <button class="go" disabled=move || busy.get() on:click=move |_| on_move.run(Move::Promote)>{move || lang.get().of("Turn the page", "Tourner la page")}</button>
+                    <button disabled=move || busy.get() on:click=move |_| on_move.run(Move::Stay)>{move || lang.get().of("Not yet", "Pas encore")}</button>
                 </div>
-                <small>{move || lang.get().of("If you stay, the offer comes back next year.", "Si tu restes, l'offre reviendra l'an prochain.")}</small>
+                <small>{move || lang.get().of("If you wait, the offer comes back next year.", "Si tu attends, l'offre reviendra l'an prochain.")}</small>
             </section>
         </div>
     }

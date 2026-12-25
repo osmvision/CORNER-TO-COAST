@@ -22,6 +22,7 @@ mod nemesis;
 mod paper;
 mod place;
 mod play;
+mod powers;
 mod privacy;
 mod resbar;
 mod rise;
@@ -172,7 +173,8 @@ pub struct SaveSummary {
     pub week: u64,
     pub year: i32,
     pub month: u32,
-    pub rung: Rung,
+    /// What the street makes of them: "Lieutenant".
+    pub title: engine::Text,
     pub corners: u32,
     pub cash: i64,
     pub respect: i32,
@@ -558,6 +560,17 @@ pub async fn name_gang(
         if card {
             w.choose(&id, engine::GANG_CARD, 0)?;
         }
+        view_for(w, &id)
+    })
+    .await
+}
+
+/// Takes one of the two powers a level offers.
+#[server]
+pub async fn pick_power(id: String, power: String) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    play(&id, |w| {
+        w.pick_power(&id, &power)?;
         view_for(w, &id)
     })
     .await
