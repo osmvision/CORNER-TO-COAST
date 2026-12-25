@@ -48,6 +48,15 @@ impl WallDesk {
         self.after.set(true);
     }
 
+    /// Closes the wall; `false` when it was not open.
+    pub fn close(self) -> bool {
+        let was = self.open.get_untracked();
+        if was {
+            self.open.set(false);
+        }
+        was
+    }
+
     pub fn pinning(self) -> bool {
         self.after.get()
     }

@@ -260,7 +260,8 @@ pub fn GameScreen() -> impl IntoView {
     let situation = Memo::new(move |_| me.with(|m| m.as_ref().and_then(|m| m.situation.clone())));
     let lives = RwSignal::new(None::<Lives>);
     let show_lives = RwSignal::new(false);
-    provide_context(crate::wall::WallDesk::new(pid));
+    let wall = crate::wall::WallDesk::new(pid);
+    provide_context(wall);
     let ready = RwSignal::new(false);
     // The life could not be read: say so, rather than offer to start a new one.
     let unread = RwSignal::new(false);
@@ -433,9 +434,14 @@ pub fn GameScreen() -> impl IntoView {
                     }
                 };
                 // Lives kept but none in play: let the player choose which one to go back to.
+                let fresh = crate::lives::take_fresh();
+                // Somebody on another life has read the first paper already.
+                if fresh {
+                    intro_done.set(true);
+                }
                 if !playing
                     && !unread.get_untracked()
-                    && !crate::lives::take_fresh()
+                    && !fresh
                     && kept.as_ref().is_some_and(|k| !k.lives.is_empty())
                 {
                     show_lives.set(true);
@@ -672,6 +678,8 @@ pub fn GameScreen() -> impl IntoView {
         }
         if menu.get_untracked() {
             menu.set(false);
+        } else if wall.close() {
+            // It hangs over everything else.
         } else if calendar.get_untracked() {
             calendar.set(false);
         } else if show_lives.get_untracked() {
