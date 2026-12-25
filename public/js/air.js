@@ -111,9 +111,9 @@ float body() {
   if (kind < 2.5) { float k = max(0.0, 1.0 - r); return mix(k * k * k + smoothstep(0.2, 0.05, r) * 0.7, k * k * 0.6, haze); }
   if (kind < 3.5) {
     vec2 n = texture2D(noise, spot * 0.021).rg;
-    float wave = texture2D(noise, spot * vec2(0.05, 0.16)).g - 0.5;
-    float x = q.x + wave * 0.9;
-    float wet = mix(0.3, 1.0, smoothstep(0.4, 0.56, n.r));
+    float wave = texture2D(noise, spot * vec2(0.03, 0.075)).g - 0.5;
+    float x = q.x + wave * 0.7;
+    float wet = mix(0.35, 1.0, smoothstep(0.36, 0.62, n.r));
     return exp(-x * x * 5.0) * pow(1.0 - abs(q.y), 1.3) * (1.0 - smoothstep(0.7, 1.0, abs(q.x))) * wet;
   }
   float v = (1.0 - q.y) * 0.5;
@@ -266,7 +266,7 @@ export function makeSteam({ air, keep, puffs }) {
         vec4 eye = viewMatrix * vec4(p, 1.0);
         eye.xy += position.xy * size;
         eye.z += size * 0.3;
-        cut = position.xy * 0.24 + vec2(at.w * 7.0, at.w * 3.0 - t * 0.1);
+        cut = position.xy * 0.3 + vec2(at.w * 7.0, at.w * 3.0 - t * 0.1);
         tone = vec4(ink.rgb, ink.a * smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(0.35, 1.0, t)) * (1.0 - smoothstep(far.x, far.y, -eye.z)));
         gl_Position = projectionMatrix * eye;
       }`,
@@ -274,7 +274,7 @@ export function makeSteam({ air, keep, puffs }) {
       uniform sampler2D noise; varying vec2 q; varying vec4 tone; varying vec2 cut;
       void main() {
         float k = max(0.0, 1.0 - dot(q, q));
-        gl_FragColor = vec4(tone.rgb, tone.a * k * (0.25 + 0.75 * smoothstep(0.25, 0.7, texture2D(noise, cut).r + k * 0.15)));
+        gl_FragColor = vec4(tone.rgb, tone.a * k * smoothstep(0.3, 0.72, texture2D(noise, cut).r + k * 0.2));
       }`,
   })), 6);
 }

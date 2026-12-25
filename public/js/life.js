@@ -1,20 +1,21 @@
 // What moves in a city: the lamps and their light on the wet streets, the traffic, the law, the train,
-// and the people on the pavements. The parts are in air.js, traffic.js, folk.js and train.js.
+// and the people on the pavements. The parts are in air.js, traffic.js, folk.js, windows.js and train.js.
 import * as THREE from 'three';
 import { BEAT_BLUE, BEAT_RED, CONE, Glows, HALO, POOL, SHAFT, WET, buzz, makeAir, makeGrade, makeSteam, wetGround } from '/js/air.js';
 import { DANCE, STAND, TALK, WALK, makeDogs, makePeople, makePigeons } from '/js/folk.js';
-import { carGeometry, carPaint, makeTraffic } from '/js/traffic.js';
+import { carGeometry, carPaint, isGreen, makeTraffic } from '/js/traffic.js';
 import { makeTrain } from '/js/train.js';
+import { frontsOf, makeWindows } from '/js/windows.js';
 
 const RED = 0xff2a1c;
 const LAMP = 0xffa646;
 /** The paint of 1980: cream, powder blue, burgundy, mustard, silver, orange, bottle green, white. */
-const PAINTS = [0xf3e3bd, 0x8fb8d8, 0xa8324a, 0xe0a83a, 0xc4c9d4, 0xe2743a, 0x4f9a72, 0xffffff, 0x5a6fb0];
+const PAINTS = [0xcdb98c, 0x6f9fc4, 0xa8324a, 0xd6982c, 0x9aa1b0, 0xd9622c, 0x3f8a62, 0xd8d2c4, 0x4a62ad, 0xb8433a, 0x7d5aa0];
 
 /** Where people stand and talk at home, from the middle of each block; the rest of the pavement belongs to somebody else. */
 const SPOTS = {
-  stoop: [[-11, 15.4], [12, 15]], kim: [[-15, 14.8], [9, 15.6]], shelter: [[5, 15.4], [-14, 15.8]],
-  goldstar: [[-9, 15]], rialto: [[-12, 14.6], [12, 15]], cabstand: [[-4, 16], [15, 16]],
+  stoop: [[-7, 15.4], [12, 15]], kim: [[-9, 15.4], [9, 15.6]], shelter: [[5, 15.4], [-7, 15.6]],
+  goldstar: [[-9, 15]], rialto: [[-9, 15], [12, 15]], cabstand: [[-4, 16], [15, 16]],
   dock9: [[2, 16]], barber: [[7, 15]], overpass: [[12, 15.6]],
 };
 
@@ -44,6 +45,7 @@ export function makeLife({ scene, keep, kit, rand: seed, home, night, blocks, he
   const steps = new Glows();
 
   // ── The lamps, and what they show ─────────────────────────────────────
+  const signals = [];
   for (const b of near) {
     for (const [dx, dz, turn] of [[-edge + 5, edge - 1, Math.PI / 2], [edge - 1, -4, Math.PI]]) {
       if (!home && rand() < 0.35) continue;
@@ -51,13 +53,22 @@ export function makeLife({ scene, keep, kit, rand: seed, home, night, blocks, he
       kit.prop('streetlight', x, paved(b) - 0.2, z, turn);
       if (!night) continue;
       const [hx, hz] = [x - Math.cos(turn) * 2.3, z + Math.sin(turn) * 2.3];
-      still.add(POOL, hx, 1.9, hz, 27, 27, LAMP, 0.42);
-      still.add(HALO, hx, 11.3, hz, 10, 10, LAMP, 0.9);
+      still.add(POOL, hx, 1.9, hz, 27, 27, LAMP, home ? 0.42 : 0.3);
+      still.add(HALO, hx, 11.3, hz, 9, 9, LAMP, 0.8);
       still.add(SHAFT, hx, 11, hz, 13, 10.5, LAMP, 0.16);
-      still.add(WET, hx, 11, hz, 5.5, 34, LAMP, 1.0);
+      still.add(WET, hx, 11, hz, 6.5, 36, LAMP, 0.8);
     }
     if (rand() < 0.4) kit.prop('firehydrant', b.c.x - edge + 1.4, paved(b) - 0.2, b.c.z + 9, 0);
-    if (rand() < 0.5) kit.prop('trafficlight', b.c.x + edge - 1.2, paved(b) - 0.2, b.c.z + edge - 1.2, Math.PI);
+    if (rand() < 0.6) {
+      const [x, z] = [b.c.x + edge - 1.2, b.c.z + edge - 1.2];
+      kit.prop('trafficlight', x, paved(b) - 0.2, z, Math.PI);
+      if (!night) continue;
+      // Red and green lie on top of each other; one of them is out.
+      signals.push([b.i + 1, b.j + 1, ...[0xff3020, 0x30ff90].map((color) => [
+        moving.add(HALO, x, 8, z + 1, 5, 5, color, 1),
+        moving.add(WET, x + 2, 8, z + 2, 5, 26, color, 0.7),
+      ])]);
+    }
   }
   // Every sign and every shop window is in the wet pavement again, upside down.
   if (night) {
@@ -66,18 +77,19 @@ export function makeLife({ scene, keep, kit, rand: seed, home, night, blocks, he
       const flick = rand() < 0.35 ? buzz(rand()) : 0;
       const wide = w / 1.6;
       still.add(HALO, x, y, z + 2, wide * 1.7, Math.max(12, d * 1.1), color, 0.55, { flick, soft: 1 });
-      still.add(POOL, x, 1.9, z + 8, wide * 1.6, 20, color, 0.36, { flick });
+      still.add(POOL, x, 1.9, z + 8, wide * 1.6, 20, color, home ? 0.36 : 0.14, { flick });
       still.add(WET, x, y, z + 1, wide * 1.1, 36, color, 1.25, { flick });
     }
   }
 
   // ── The traffic ───────────────────────────────────────────────────────
+  if (night) makeWindows({ air, keep, rand, fronts: frontsOf(kit.walls), most: home ? 90 : 160 });
   const cops = Math.min(6, 1 + Math.floor(heat / 14));
   const cabs = 6;
   const count = home ? 34 : 46;
-  const traffic = makeTraffic({ rand, lo, hi, line, count, fast: (n) => (n < cops ? 34 : 20 + rand() * 9) });
+  const traffic = makeTraffic({ rand, lo, hi, line, count, fast: (n) => (n < cops ? 36 : 24 + rand() * 10) });
   // Others are parked along the kerb, between the crossings.
-  const parked = seen.flatMap((b) => [[-12, 0], [-2.5, 0], [7, 0], [-9, 1], [2, 1]].filter(() => rand() < 0.4).map(([slot, along]) => (along
+  const parked = seen.flatMap((b) => [[-12, 0], [-2.5, 0], [7, 0], [-9, 1], [2, 1]].filter(() => rand() < (home ? 0.4 : 0.14)).map(([slot, along]) => (along
     ? { x: b.c.x + edge + 1.7, z: b.c.z + slot, turn: 0 } : { x: b.c.x + slot, z: b.c.z + edge + 1.7, turn: -Math.PI / 2 })));
   const paint = keep(carPaint(night));
   const wagons = 7;
@@ -97,7 +109,7 @@ export function makeLife({ scene, keep, kit, rand: seed, home, night, blocks, he
     // [glow, sideways, up, ahead, does it follow the brake]
     const lamp = (kind, w, l, color, strength, side, up, ahead, more) => lamps.push([moving.add(kind, 0, 0, 0, w, l, color, strength, more), side, up, ahead, !!more?.brake]);
     if (night) {
-      lamp(CONE, 15, 34, 0xffe6b0, 0.46, 0, 0.3, 3.2);
+      lamp(CONE, 15, 34, 0xffe6b0, 0.62, 0, 0.3, 3.2);
       for (const s of [-1, 1]) {
         lamp(HALO, 3.8, 3.8, 0xffeec4, 0.9, s, 1.2, 3.6);
         lamp(HALO, 3.6, 3.6, RED, 0.9, s, 1.4, -3.5, { brake: true });
@@ -144,9 +156,9 @@ export function makeLife({ scene, keep, kit, rand: seed, home, night, blocks, he
     for (let i = 0; i < walkers; i++) {
       const way = rand() < 0.5 ? -1 : 1;
       const v = 2.6 + rand() * 1.4;
-      const p = { t: rand() * 4, r: edge - 2.4 + rand() * 1.2, way, v, b, x: 0, y, z: 0, turn: 0, act: WALK, phase: rand() * 6.28, speed: v * 1.75 };
+      const p = { t: rand() * 4, r: edge - 2.4 + rand() * 1.2, way, v, b, x: 0, y, z: 0, turn: null, act: WALK, phase: rand() * 6.28, speed: v * 1.75 };
       people.push(p);
-      if (dogs.length < 3 && rand() < 0.12) dogs.push({ of: p, act: WALK, phase: rand() * 6, speed: 13, hat: 0 });
+      if (home ? i === 0 && ['stoop', 'cabstand', 'barber'].includes(b.named) : dogs.length < 4 && rand() < 0.08) dogs.push({ of: p, act: WALK, phase: rand() * 6, speed: 13, hat: 0 });
     }
   }
   const party = home && blocks.find((b) => b.i === 4 && b.j === 6);
@@ -186,7 +198,7 @@ export function makeLife({ scene, keep, kit, rand: seed, home, night, blocks, he
     const to = Math.atan2(dx * p.way, dz * p.way);
     // Round the corner in a step or two, not at once.
     const off = Math.atan2(Math.sin(to - p.turn), Math.cos(to - p.turn));
-    p.turn = dt ? p.turn + off * Math.min(1, dt * 7) : to;
+    p.turn = p.turn === null ? to : p.turn + off * Math.min(1, dt * 7);
   };
 
   // ── The air ───────────────────────────────────────────────────────────
@@ -199,8 +211,8 @@ export function makeLife({ scene, keep, kit, rand: seed, home, night, blocks, he
   });
   for (const [x, z] of vents) {
     kit.post(1.2, 1.2, 0.08, 0x201d26, x, 0.06, z, false, 10);
-    for (let i = 0; i < 9; i++) {
-      puffs.push({ x, y: 0.6, z, rise: 13 + rand() * 6, from: 2, to: 13 + rand() * 6, every: 6.4, seed: (i + rand() * 0.5) / 9, alpha: night ? 0.34 : 0.22, color: night ? 0xb7a3b4 : 0xe8ecf2, lean: 5 + rand() * 3 });
+    for (let i = 0; i < 12; i++) {
+      puffs.push({ x: x + rand() - 0.5, y: 0.4, z, rise: 11 + rand() * 9, from: 1.2, to: 8 + rand() * 7, every: 5.6, seed: (i + rand() * 0.8) / 12, alpha: night ? 0.3 : 0.2, color: night ? 0xb7a3b4 : 0xe8ecf2, lean: 5 + rand() * 3 });
     }
   }
   if (night) {
@@ -214,9 +226,9 @@ export function makeLife({ scene, keep, kit, rand: seed, home, night, blocks, he
   makeGrade({ air, keep, ...(night ? { middle: [1.2, 1.12, 1.06], edge: [0.6, 0.56, 0.82] } : { middle: [1.05, 1.03, 1], edge: [0.86, 0.84, 0.9] }) });
   makePigeons({
     scene, keep, clock, rand, night, each: 11,
-    flocks: near.filter((b) => (home ? ['kim', 'dock9', 'cabstand'].includes(b.named) : rand() < 0.07)).map((b, i) => ({ x: b.c.x + 1, y: paved(b), z: b.c.z + edge - 4, up: 34, wide: 4.5, phase: 0.55 - i * 0.37 })),
+    flocks: near.filter((b) => (home ? ['kim', 'dock9', 'cabstand'].includes(b.named) : rand() < 0.07)).map((b, i) => ({ x: b.c.x + 1, y: paved(b), z: b.c.z + edge - 4, up: 25, wide: 4.5, phase: 0.55 - i * 0.37 })),
   });
-  const ride = home && makeTrain({ scene, keep, kit, z: line(3), from: line(0), to: line(8), clock, glows: railway, posts: Array.from({ length: 8 }, (_, i) => [-15, 0, 15].map((dx) => line(i) + pitch / 2 + dx)).flat() });
+  const ride = !home ? null : makeTrain({ scene, keep, kit, z: line(3), from: line(0), to: line(8), clock, glows: railway, posts: Array.from({ length: 8 }, (_, i) => [-15, 0, 15].map((dx) => line(i) + pitch / 2 + dx)).flat() });
 
   air.lights(still);
   air.lights(moving);
@@ -237,7 +249,14 @@ export function makeLife({ scene, keep, kit, rand: seed, home, night, blocks, he
       for (const [glow, side, up, ahead, brake] of lamps) {
         moving.move(glow, car.x + side * cos + ahead * sin, up, car.z - side * sin + ahead * cos, car.turn);
         if (brake) moving.dim(glow, 0.5 + car.brake);
+        // Past the last street there is nothing to light.
+        else if (up === 0.3) moving.dim(glow, 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(car.x + sin * 34), Math.abs(car.z + cos * 34)), half + street, half + street + 14));
       }
+    }
+    for (const [i, j, red, green] of signals) {
+      const go = isGreen(time, i, j, 1);
+      for (const g of red) moving.dim(g, go ? 0 : 1);
+      for (const g of green) moving.dim(g, go ? 1 : 0);
     }
     for (const mesh of fleet) mesh.instanceMatrix.needsUpdate = true;
     people.forEach((p, n) => { if (p.way) stroll(p, dt); if (p.way || !time) put(crowd, n, p); });

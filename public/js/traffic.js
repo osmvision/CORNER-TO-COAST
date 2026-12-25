@@ -72,7 +72,7 @@ export function makeTraffic({ rand, lo, hi, line, count, fast }) {
       if (c.turning && cross - c.p < 26) top = Math.min(top, 15);
     } else top = 15;
     const want = Math.min(top, Math.sqrt(Math.max(0, gap - 0.4) * 44));
-    const push = Math.max(-75 * dt, Math.min(20 * dt, want - c.v));
+    const push = Math.max(-75 * dt, Math.min(26 * dt, want - c.v));
     c.v = Math.max(0, c.v + push);
     if (gap <= 0) c.v = 0;
     const slowing = c.v < want - 1 ? 0 : push < -3 * dt || c.v < 1 ? 1 : 0;
