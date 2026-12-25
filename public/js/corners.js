@@ -19,7 +19,6 @@ export function cornerBuilding(kit, id, x, z) {
           k.stone(0.6, 2.9, 1.3, dx + door + e, 0, 2.7, base);
           k.stone(0.6, 1.8, 1.3, dx + door + e, 0, 4, base);
           k.stone(0.8, 2.4, 0.9, dx + door + e, 0, 6.6, base);
-          k.beam([dx + door + e, 4.8, 2.4], [dx + door + e, 3, 6.6], 0.16, 0x1f1b22);
         }
         k.pool(dx + door, 6.6, 8, 10, 0xff9a40, 0.6);
         k.halo(dx + door, 5.6, 2.9, 6, 7, 0xffa04a, 0.4);
@@ -44,6 +43,11 @@ export function cornerBuilding(kit, id, x, z) {
       k.cans(16.4, 4);
       k.prop('tree1', -17.5, 11, 1, 0.72);
       k.prop('tree2', 17.4, 10.5, 2, 0.66);
+      // Bulbs left up since the block party.
+      k.garland([-18.4, 11.4, 2.6], [-6, 9.4, 9.8], 9);
+      k.garland([-6, 9.4, 9.8], [6.4, 11.6, 2.6], 9);
+      k.garland([6.4, 11.6, 2.6], [17.4, 7.2, 10.5], 9);
+      k.post(0.2, 0.16, 9.6, 0x2b2730, -6, 0, 9.8, false, 6);
       k.prop('firehydrant', 9.6, 12, 0);
     },
     // Fruit up to the knees, and a name in lights over it that never goes off.
@@ -92,7 +96,7 @@ export function cornerBuilding(kit, id, x, z) {
         kit.add(new THREE.CylinderGeometry(1.35, 1.35, 5.7, 14).rotateX(Math.PI / 2), 0x17141c, x + bx + dx, 1.6 + 1.35, z + bz);
         kit.add(new THREE.CylinderGeometry(0.6, 0.6, 5.8, 10).rotateX(Math.PI / 2), 0xa8a4b0, x + bx + dx, 1.6 + 1.35, z + bz);
       }
-      k.mirror('s_bus', 24, bx, bz + 2.8, 8, 0.4);
+      k.mirror('s_bus', 24, bx, bz + 2.8, 7, 0.26);
       k.pool(bx, bz + 5, 28, 9, 0xc8ffe0, 0.42);
       k.pool(bx + 18, bz, 15, 7, 0xfff0c0, 0.8);
       for (const e of [-1.9, 1.9]) k.spark(bx + 12.2, 2.2, bz + e, 1.4, 0xfff0c8);
@@ -176,7 +180,7 @@ export function cornerBuilding(kit, id, x, z) {
     // The train goes over; under it, those who have nowhere else to go.
     overpass() {
       const [deck, back] = [13, -9];
-      k.wall(38, 9.4, 1.2, 0, 0, back - 5, { front: 'g_wall', side: 'm_concrete', top: 'm_concrete', tint: 0xffffff, cut: [0, 0.02, 1, 0.98] });
+      k.wall(38, 7, 1.2, 0, 0, back - 5, { front: 'g_wall', side: 'm_concrete', top: 'm_concrete', tint: 0xffffff, cut: [0, 0.02, 1, 0.98] });
       for (const dx of [-17, -5.7, 5.7, 17]) {
         for (const dz of [back - 3, back + 4.6]) {
           k.box(1.3, deck - 1, 1.3, 0x3f5a58, dx, 0, dz);
@@ -204,9 +208,9 @@ export function cornerBuilding(kit, id, x, z) {
       k.pool(0, back - 1, 40, 14, 0xff8a3a, 0.5);
       k.halo(0, 5, back - 4.2, 44, 14, 0xff8a3a, 0.34);
       const tent = (dx, dz, c, turn) => {
-        kit.add(new THREE.CylinderGeometry(2.9, 2.9, 6.4, 3, 1).rotateX(Math.PI / 2).scale(1, 0.92, 1).rotateY(turn), c, x + dx, 1.6 + 1.35, z + dz);
+        kit.add(new THREE.CylinderGeometry(2.9, 2.9, 6.4, 3, 1).rotateX(-Math.PI / 2).scale(1, 0.92, 1).rotateY(turn), c, x + dx, 1.6 + 1.35, z + dz);
         const [s, o] = [Math.sin(turn), Math.cos(turn)];
-        kit.add(new THREE.CylinderGeometry(1.9, 1.9, 0.12, 3, 1).rotateX(Math.PI / 2).rotateY(turn), 0xffa550, x + dx + s * 3.24, 1.6 + 1.05, z + dz + o * 3.24, true);
+        kit.add(new THREE.CylinderGeometry(1.9, 1.9, 0.12, 3, 1).rotateX(-Math.PI / 2).rotateY(turn), 0xffa550, x + dx + s * 3.24, 1.6 + 1.05, z + dz + o * 3.24, true);
         k.pool(dx + s * 5, dz + o * 5, 7, 6, 0xffa550, 0.5);
       };
       tent(-12.4, 3.2, 0x3f8a7c, 0.5);

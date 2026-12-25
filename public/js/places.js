@@ -7,14 +7,14 @@ export { PAINTS } from '/js/dress.js';
 export function pawn(k) {
   const h = k.house('pawn', 24, 15, -6.4, 4);
   const side = k.house('f_tan', 12, 14, 12.4, 3, { wet: 0.2 });
-  k.sign('s_pawn', 20, -7, 6, 4.4);
+  k.sign('s_pawn', 19.6, -5.4, 6.2, 4.4);
   k.roofNeon('n_star', 13.5, -7.4, h, 0.6, 0xffb52e, 1);
   k.neon('n_loans', 3.7, 5.2, 5.6, 6);
   k.box(3.9, 13.4, 0.5, 0x17131c, 5.2, 5.4, 5.5);
   k.halo(5.2, 12, 5.2, 11, 19, 0xff6a2a, 0.36);
   k.pool(-6, 8.4, 34, 13, 0xffb040, 0.85);
   // The balls hang from an iron arm, as they have for five hundred years.
-  const [bx, by, bz] = [-17, 12.4, 7];
+  const [bx, by, bz] = [-17.8, 13.6, 7.4];
   k.beam([bx, by, 4], [bx, by, bz + 1.6], 0.2, 0x2b2730);
   k.box(4.6, 0.3, 0.3, 0x2b2730, bx, by - 0.2, bz);
   for (const [dx, drop] of [[-1.8, 1.7], [1.8, 1.7], [0, 3.8]]) {
@@ -43,17 +43,17 @@ export function garage(k, cab = false) {
   const h = k.house('garage', 33, 15, -1, 1.6);
   if (cab) {
     k.stone(21, 0.9, 9.4, -4, h, -4.6, 0x8d8391);
-    k.prop('taxi', -4, -4.8, Math.PI / 2, 2.75, null, h + 0.9);
-    k.wall(21, 3.2, 0.9, -4, h - 0.6, 1.8, { front: 's_cab', side: 'm_white', top: 'm_white', tint: 0xffffff, roof: 0.5 });
-    k.bulbs([-14.6, h + 2.9, 2.5], [6.6, h + 2.9, 2.5], 22, 0xffd24a, 0.8);
-    k.bulbs([-14.6, h - 0.7, 2.5], [6.6, h - 0.7, 2.5], 22, 0xffd24a, 0.8, 1, 1);
+    k.shown('taxi', -4, h + 0.9, -4.8, Math.PI / 2, 2.75, 1.08);
+    k.wall(23, 3.7, 0.9, -4, h - 0.7, 3.1, { front: 's_cab', side: 'm_white', top: 'm_white', tint: 0xffffff, roof: 0.5 });
+    k.bulbs([-15.4, h + 3.2, 3.8], [7.4, h + 3.2, 3.8], 22, 0xffd24a, 0.8);
+    k.bulbs([-15.4, h - 0.8, 3.8], [7.4, h - 0.8, 3.8], 22, 0xffd24a, 0.8, 1, 1);
     k.box(2.6, 1, 1.7, 0xfff2b0, -4, h + 8.3, -4.8, true);
     k.halo(-4, h + 4, 1.4, 34, 20, 0xffb52e, 0.42);
     k.pool(-4, -3, 28, 16, 0xffb52e, 0.55, h + 0.95);
-    [[-14.4, 0.16], [-9.2, 0.16], [9.6, -0.16], [14.4, -0.16]].forEach(([dx, t]) => k.prop('taxi', dx, 7.4, t));
-    k.prop('taxi', 0.4, 8.6, -0.05);
+    [[-14.4, 0.16], [-9.2, 0.16], [9.6, -0.16], [14.4, -0.16]].forEach(([dx, t]) => k.shown('taxi', dx, 0, 7.4, t, 1.12, 1.1));
+    k.shown('taxi', 0.4, 0, 8.6, -0.05, 1.12, 1.2);
   } else {
-    k.sign('s_auto', 22, -2, h - 0.4, 1.8);
+    k.sign('s_auto', 22, -2, h - 0.6, 3.1);
     [[1, -13, 0.2], [4, -5, -0.1], [6, 5, 0.15], [3, 13.6, -0.2]].forEach(([i, dx, t]) => k.car(i, dx, 8.6, t));
     k.fan(-6, h, -6, 1.2);
   }
@@ -77,7 +77,7 @@ export function garage(k, cab = false) {
 /** The loading dock: trucks backed to their doors, boxes of the sea in the yard, the crane that lifts them. */
 export function docks(k) {
   const h = k.house('warehouse', 27, 13, 5.4, -4.4, { wet: 0.4 });
-  const tints = [0xd2583a, 0x3f8fa8, 0xe0a83a, 0x6f9a5a, 0xb9b2bd];
+  const tints = [0xe0522f, 0x3fa0b8, 0xf0b03a, 0x7fb05a, 0xc9c2cd];
   // A roof in teeth, glass on the side of the street.
   for (let i = 0; i < 4; i++) {
     const dx = -4.6 + i * 6.6;
@@ -85,7 +85,7 @@ export function docks(k) {
     k.box(5.2, 1.7, 0.12, 0xffc27a, dx, h + 0.4, -5.95, true);
     for (const e of [-1.7, 0, 1.7]) k.box(0.18, 1.7, 0.2, 0x3a3038, dx + e, h + 0.4, -5.9);
   }
-  k.sign('s_pier', 11, 5.4, h - 0.6, -3.9);
+  k.sign('s_pier', 12, 5.4, h - 0.7, -2.9);
   for (const dx of [-4.6, 9.6]) {
     // A truck, its back to the door.
     const c = dx < 0 ? 0xe4ddd0 : 0x4f8fa0;
@@ -166,7 +166,7 @@ export function building(kit, kind, x, z, y = 1.2) {
     gym() {
       const h = k.house('f_ware', 27, 16, -5, 4);
       const side = k.house('f_low', 12, 14, 13, 3);
-      k.sign('s_gym', 17, -5, h - 1, 4.8);
+      k.sign('s_gym', 17, -5, h - 1, 5.4);
       k.halo(-5, h + 0.6, 4.4, 30, 12, 0xff5a3a, 0.4);
       k.pool(-5, 7.6, 26, 11, 0xffb060, 0.6);
       k.car(5, 13, 9, 0.2);
@@ -182,7 +182,7 @@ export function building(kit, kind, x, z, y = 1.2) {
       const h = k.house('laundry', 27, 15, -5, 4, { wet: 0.42 });
       const side = k.house('brown4', 10.4, 14, 14, 3, { wet: 0.2 });
       k.sign('s_suds', 17, -5, 6.4, 4.4);
-      k.awning('aw_blue', 26.4, -5, 6.3, 4, 3, 1.3);
+      k.awning('aw_blue', 26.4, -5, 6.3, 4, 2, 0.8);
       k.roofNeon('n_suds', 17, -5, h, 1.2, 0x38b8ff);
       k.pool(-5, 9, 36, 15, 0x48b8ff, 0.9);
       k.halo(-5, 6, 4.6, 32, 14, 0x48b8ff, 0.3);
@@ -263,7 +263,7 @@ export function building(kit, kind, x, z, y = 1.2) {
       const h = k.house('precinct', 35, 16, 0, 1.6, { wet: 0.3 });
       k.stone(12, 1.2, 4.4, 0, 0, 3.8, 0xcfd0de);
       k.stone(13.6, 0.6, 5.6, 0, 0, 4.2, 0xb9bace);
-      k.sign('s_police', 22, 0, 10.9, 2.6);
+      k.sign('s_police', 25, 0, 10.9, 2.6);
       for (const dx of [-6.6, 6.6]) {
         k.post(0.5, 0.34, 4.6, 0x2b2f3a, dx, 0, 6.6);
         k.ball(1.25, 0x5a9aff, dx, 5.7, 6.6, true);
@@ -283,7 +283,7 @@ export function building(kit, kind, x, z, y = 1.2) {
       k.fan(-4, h, -7, 1.3);
       k.fan(-8, h, -7, 1.3);
       for (const [dx, dz, t] of [[-14.4, 8.6, 0.35], [-9.6, 9.4, 0.35], [14, 8.8, -0.4]]) {
-        k.car(-1, dx, dz, t);
+        k.shown('police', dx, 0, dz, t, 1.1, 1.1, 0xc8d8ff);
         k.spark(dx - 0.6, 3.4, dz + 0.4, 2, 0xff2a20, 1, dx);
         k.spark(dx + 0.6, 3.4, dz + 0.4, 2, 0x3a6aff, 1, dx + 0.5);
       }

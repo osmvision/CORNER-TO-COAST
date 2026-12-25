@@ -143,9 +143,9 @@ def pictures(night):
         x,y=2+i*21,rr.randint(3,12); c=['#e8462a','#f2e3b8','#1f8f8a','#ffb52e','#d8d3c8','#7a2be8','#e02f55'][i]; d.rectangle((x*S,y*S,(x+19)*S,(y+40)*S),fill=c); d.ellipse(((x+4)*S,(y+6)*S,(x+15)*S,(y+17)*S),fill='#17131f'); d.rectangle(((x+3)*S,(y+22)*S,(x+16)*S,(y+26)*S),fill='#17131f'); d.rectangle(((x+3)*S,(y+30)*S,(x+13)*S,(y+33)*S),fill='#17131f')
     o['m_bills']=im
     return o
-signs=make(); tubes=neon_signs(); size=json.load(open(R+'/size.json')); names=[n for n in size if n!='roofs']+['roof%d'%i for i in range(4)]
+signs=make(); tubes=neon_signs(); size=json.load(open(R+'/size.json')); names=[n for n in size if n!='roofs']+['roof%d'%i for i in range(5)]
 # Paper, cloth and stone take the colour of the evening.
-DIM=('aw_','m_')
+DIM=('aw_','m_concrete','m_white','m_bills')
 def sheet(kind):
     im={n:Image.open(f'{R}/{kind}/{n}.png').convert('RGB') for n in names}
     for n,i in {**signs,**tubes,**pictures(kind=='dusk')}.items(): im[n]=ImageChops.multiply(i,Image.new('RGB',i.size,(150,128,178))) if kind=='dusk' and n.startswith(DIM) else i

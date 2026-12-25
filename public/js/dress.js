@@ -1,7 +1,7 @@
 // What makes a box with a picture on it a place: cornices and parapets, things on roofs, things on the
 // pavement, tubes and bulbs. Used by the nine corners and by the buildings a player walks into.
 import * as THREE from 'three';
-import { personGeometry } from '/js/brick.js';
+import { personGeometry, propGeometry } from '/js/brick.js';
 
 /** The paint of the cars of 1980. */
 export const PAINTS = [0xb8463a, 0x4f7f9c, 0xe6dfcc, 0x5f7a4c, 0xc98a3a, 0x7a5236, 0x9aa3a8, 0x3d4a63];
@@ -31,16 +31,28 @@ export function lot(kit, x, y, z) {
     neon: (name, bw, dx, dy, dz, power) => lit.neon(name, bw, x + dx, y + dy, z + dz, power),
     spark: (dx, dy, dz, size, c, kind, phase) => lit.spark(x + dx, y + dy, z + dz, size, c, kind, phase),
     mirror: (name, bw, dx, dz, far, power, from) => lit.mirror(name, bw, x + dx, y + 0.13, z + dz, far, power, from),
-    car: (i, dx, dz, turn = 0) => kit.prop(i < 0 ? 'police' : 'sedan', x + dx, y, z + dz, turn, 1, i < 0 ? null : PAINTS[i % PAINTS.length]),
+    car: (i, dx, dz, turn = 0) => k.shown('sedan', dx, 0, dz, turn, 1.1, 1.05, PAINTS[i % PAINTS.length]),
+  };
+
+  /** A car under the lamps of its own place: lit from the street, whatever the hour. */
+  k.shown = (name, dx, dy, dz, turn, scale = 1, power = 1, warm = 0xfff0d8) => {
+    const geo = propGeometry(name).clone().scale(scale, scale, scale).rotateY(turn).translate(x + dx, y + dy, z + dz);
+    const [c, n] = [geo.attributes.color, geo.attributes.normal];
+    const tone = new THREE.Color(warm);
+    for (let i = 0; i < c.count; i++) {
+      const s = power * (0.34 + 0.62 * Math.max(0, n.getZ(i)) + 0.5 * Math.max(0, n.getY(i)) + 0.12 * Math.abs(n.getX(i)));
+      c.setXYZ(i, c.getX(i) * tone.r * s, c.getY(i) * tone.g * s, c.getZ(i) * tone.b * s);
+    }
+    kit.heaps[night ? 1 : 0].push(geo);
   };
 
   /**
    * A building with a roof you could stand on: its cornice stands out, a parapet runs around the tar,
    * and its windows shine in the wet pavement. `dz` is where its front stands.
    */
-  k.house = (name, bw, d, dx, dz, { dy = 0, tint = 0xffffff, wet = 0.34, crown = 1.5, ...more } = {}) => {
+  k.house = (name, bw, d, dx, dz, { dy = 0, tint = 0xffffff, wet = 0.34, crown = 1.5, top: tar = 'roof4', ...more } = {}) => {
     const mid = dz - d / 2;
-    const h = w.house(name, bw, d, x + dx, y + dy, z + mid, { tint, ...more });
+    const h = w.house(name, bw, d, x + dx, y + dy, z + mid, { tint, top: tar, ...more });
     const top = dy + h;
     if (crown) {
       w.box(bw + 0.7, crown, 1.3, x + dx, y + top - crown + 0.7, z + dz + 0.35, { front: name, side: 'm_concrete', back: 'm_concrete', top: 'm_concrete', cut: [0, 1 - crown / h, 1, 1], tint: 0xffffff, roof: 0.85 });
@@ -53,15 +65,16 @@ export function lot(kit, x, y, z) {
   /** A sign over a shop, thick, with its light on the wall and on the pavement. */
   k.sign = (name, bw, dx, dy, dz) => w.sign(name, bw, x + dx, y + dy, z + dz);
   k.awning = (name, bw, dx, dy, dz, out = 4, drop = 1.7) => w.awning(name, bw, out, drop, x + dx, y + dy, z + dz);
-  /** Neon on a frame on a roof: legs, two rails, a box of transformers. */
+  /** Neon on a roof: a dark board on legs, so that the tubes are read against it and not against the city. */
   k.roofNeon = (name, bw, dx, dy, dz, c, power = 1) => {
     const h = lit.neon(name, bw, x + dx, y + dy + 1, z + dz, power);
-    for (const s of [-0.42, 0, 0.42]) {
-      k.box(0.3, h * 0.9 + 1, 0.3, IRON, dx + bw * s, dy, dz - 0.5);
+    if (name === 'n_star') kit.add(new THREE.CylinderGeometry(bw * 0.5, bw * 0.5, 0.3, 24).rotateX(Math.PI / 2), 0x120e18, x + dx, y + dy + 1 + h * 0.482, z + dz - 0.4, true);
+    else k.box(bw * 0.99, h * 0.97, 0.3, 0x120e18, dx, dy + 1, dz - 0.4, true);
+    for (const s of [-0.3, 0.3]) {
+      k.box(0.4, 1.4, 0.4, IRON, dx + bw * s, dy, dz - 0.5);
       k.beam([dx + bw * s, dy + h * 0.7, dz - 0.5], [dx + bw * s, dy, dz - 3.4], 0.14, IRON);
     }
-    for (const t of [0.12, 0.5, 0.85]) k.box(bw * 0.9, 0.25, 0.25, IRON, dx, dy + 1 + h * t, dz - 0.5);
-    k.halo(dx, dy + 1 + h / 2, dz - 0.3, bw * 1.7, h * 2.1, c, 0.42);
+    k.halo(dx, dy + 1 + h / 2, dz - 0.7, bw * 2, h * 2.6, c, 0.5);
     k.pool(dx, dz + 0.8, bw * 1.2, 9, c, 0.5, dy + 0.1 - 0);
     return h;
   };
