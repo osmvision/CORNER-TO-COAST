@@ -1,7 +1,7 @@
 // The home view: the player's own streets, the closest look at the one map. The country lies behind
 // it, and pinching, the wheel or the buttons go from one to the other and back.
 import * as THREE from 'three';
-import { initial, neon } from '/js/blocks.js';
+import { initial, neon, tellApart } from '/js/blocks.js';
 
 /** From the closest to the widest. `zoom` walks along it. */
 const LEVELS = ['streets', 'city', 'region', 'country'];
@@ -59,6 +59,7 @@ export function makeHome(m, api) {
     h.json = json;
     h.data = JSON.parse(json);
     const { id, name, owner, home } = h.data;
+    tellApart(h.data.corners ?? [], home.ink);
     const key = [id, name, owner, home.lang, home.ink].join('|');
     if (h.scene && key !== h.key) {
       // Another life, another city, other words: the streets are drawn again.
@@ -200,9 +201,11 @@ export function makeHome(m, api) {
     const box = [west - 3, east + 8, c('dock9').z - b / 4, c('stoop').z + b / 2 + (short ? 8 : p * 0.7), 20];
     const pad = short ? [6, 4, 2] : small ? [4, 8, 6] : [24, 8, 6];
     const streets = TILTS.map((t) => frame(box, t, pad)).reduce((a, f) => (f.d < a.d * 0.96 ? f : a));
+    // Under the mist there is less city to show, so the camera stays closer.
+    const wide = s.radius * (h.data.home.reach > 0 ? 0.86 : 0.7);
     h.frames = {
       streets,
-      city: frame([-s.radius, s.radius, -s.radius, s.radius, 40], CITY_TILT, small ? [-30, 30, 6] : [30, 30, 10]),
+      city: frame([-wide, wide, -wide, wide, 40], CITY_TILT, small ? [-30, 30, 6] : [30, 30, 10]),
     };
     h.dist = { streets: h.frames.streets.d, city: h.frames.city.d };
     controls.minDistance = h.dist.streets * 0.45;
@@ -566,7 +569,7 @@ export function makeHome(m, api) {
       if (wants) {
         const it = p.name;
         [it.w, it.h] = [p.w, p.h];
-        const [left, right] = [r.x0 + p.w / 2 + 4, r.x1 - p.w / 2 - 4];
+        const [left, right] = [r.x0 + p.w / 2 + 10, r.x1 - p.w / 2 - 10];
         const side = Math.max(left, Math.min(x, right));
         [0, 12, -12].forEach((by, k) => { spots[k][0] = side; spots[k][1] = Math.min(y, r.y1 - p.h / 2 - 3) + by; });
         it.at = P.place(it, spots, 3);

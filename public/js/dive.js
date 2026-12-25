@@ -117,7 +117,7 @@ export function buildCity(data, emblem) {
   // Nobody lives where the water is, or at the foot of the landmark.
   const markAt = [river && /bridge|boat|ship/.test(theme.mark) ? riverAt : -HALF * 0.22, -HALF - (sea ? 82 : 92)];
   const outer = lastStreets({
-    grid: GRID, rings: home ? 1 : 3, rand, at: (i, j) => blockCenter(i, j),
+    grid: GRID, rings: home ? 2 : 3, rand, at: (i, j) => blockCenter(i, j),
     keepOut: (i, j) => {
       const c = blockCenter(i, j);
       return (sea && j < 0) || (river && i === RIVER) || (Math.abs(c.x - markAt[0]) < 125 && j < 0 && j > -3);

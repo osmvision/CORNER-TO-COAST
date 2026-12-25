@@ -47,6 +47,26 @@ export function neon(ink, least = 0.5, rich = 0.8) {
 /** Green and yellow light looks far stronger than red and blue: this evens them out. */
 const even = (c) => THREE.MathUtils.clamp((0.24 / (c.r * 0.21 + c.g * 0.72 + c.b * 0.07 + 0.01)) ** 1.05, 0.22, 1.2);
 
+/** Hues that never look alike under neon, for a gang whose own colour is taken. */
+const SPARE = ['#8a4dff', '#22c5e8', '#ff4fa0', '#e8382c', '#3d6bff', '#ff8a1f', '#35d07f'];
+const hueOf = (c) => lamp.set(c).getHSL({}).h;
+const between = (a, b) => { const d = Math.abs(hueOf(a) - hueOf(b)); return Math.min(d, 1 - d); };
+/**
+ * Two gangs of nearly the same colour cannot be told apart on the streets. The player keeps theirs,
+ * and a gang too close to one already there burns in the spare colour furthest from all of them.
+ */
+export function tellApart(corners, own) {
+  const seen = new Map([[own, own]]);
+  for (const c of corners) {
+    if (c.holder === 'open' || c.holder === 'you') continue;
+    if (!seen.has(c.ink)) {
+      const room = (ink) => Math.min(...[...seen.values()].map((o) => between(ink, o)));
+      seen.set(c.ink, room(c.ink) > 0.11 ? c.ink : SPARE.reduce((a, b) => (room(b) > room(a) + 0.02 ? b : a)));
+    }
+    c.ink = seen.get(c.ink);
+  }
+}
+
 /** The letter a gang goes by, without the little word in front of its name. */
 export const initial = (who) => [...who.replace(/^((the|les|le|la)\s+|l['’])/i, '')][0]?.toUpperCase() ?? '';
 
@@ -429,9 +449,9 @@ export function dressHome({ scene, keep, corners, block }) {
     scene.add(mesh);
     return mesh;
   };
-  const mist = plane(1700, mistTexture(0.1, 0.205), 27, 36, 20);
+  const mist = plane(1700, mistTexture(0.125, 0.235), 27, 36, 20);
   // Past the last street the city melts into the night.
-  plane(3400, mistTexture(0.118, 0.178, 0.03), 0, 0, 19);
+  plane(3400, mistTexture(0.15, 0.23, 0.03), 0, 0, 19);
   let lift = null;
   /** Clears the mist for good; `now` plays it. */
   function clearMist(now) {
