@@ -1,10 +1,18 @@
-// The home view: the names on the player's own streets, and the buttons that go in and out of them
+// The home view: the marks on the player's own streets, and the buttons that go in and out of them
 // (public/js/home.js, crates/app/src/homemap.rs).
 
-/* ── A corner: whose it is, then its name ─────────────────── */
+// The lettering of street signs, for the few words that stand on the map itself.
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed-700-latin.woff2") format("woff2");
+}
+
+/* ── A corner: a tile that says whose it is, and its name when it matters ── */
 
 .home-pin,
-.home-place,
 .home-tag {
   position: absolute;
   left: 0;
@@ -17,94 +25,163 @@
   border: 0;
   background: none;
   box-shadow: none;
-  color: var(--ink);
+  color: var(--paper);
   letter-spacing: 0;
   text-transform: none;
+  white-space: nowrap;
   will-change: transform;
   user-select: none;
 
   // Every gesture goes through to the map, which answers for them: see `under` in home.js.
   pointer-events: none;
-
-  &.hot {
-    z-index: 3;
-  }
 }
 
 .home-pin {
-  flex-direction: column;
-  max-width: var(--plate, 120px);
+  --night: #120e1a;
+  --edge: var(--gang);
 
-  b {
-    position: relative;
-    max-width: 100%;
-    padding: 1px 6px 2px;
-    background: var(--paper);
-    border: 2px solid var(--ink);
-    border-top: 4px solid var(--gang);
-    font: 800 0.8125rem/1 var(--label);
-    text-align: center;
-    text-wrap: balance;
-  }
+  height: 26px;
 
-  // The gang's name, on its own colour.
-  small {
+  // Leaning like the bolts and the bars at the top of the page.
+  i {
     position: relative;
     z-index: 1;
-    max-width: 100%;
-    margin-bottom: -2px;
-    padding: 1px 6px;
-    overflow: hidden;
-    background: var(--gang);
-    border: 2px solid var(--ink);
-    border-bottom: 0;
-    color: #fffdf6;
-    font: 900 0.8125rem/1.1 var(--display);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    background: var(--night);
+    border: 2px solid var(--edge);
+    box-shadow:
+      0 0 0 2px var(--night),
+      0 0 14px 1px var(--edge);
+    color: var(--edge);
+    font: 900 1.0625rem/1 var(--display);
+    transform: skewX(-8deg);
+  }
 
-    &:empty {
-      display: none;
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: currentcolor;
+  }
+
+  b,
+  small {
+    display: none;
+    height: 26px;
+    padding: 0 11px 1px 10px;
+    background: var(--night);
+    box-shadow:
+      0 0 0 2px var(--night),
+      0 3px 10px rgba(6, 3, 12, 0.6);
+    color: #fbf3df;
+    font: 700 1.0625rem/25px "Barlow Condensed", var(--label);
+    letter-spacing: 0.045em;
+    text-transform: uppercase;
+    transform: skewX(-8deg);
+  }
+
+  &.says {
+    z-index: 3;
+
+    b {
+      display: block;
+      animation: home-say 180ms ease-out both;
     }
   }
 
-  // The mark alone, when there is no room for the name.
-  i {
-    display: none;
-    width: 20px;
-    height: 20px;
-    background: var(--gang);
-    border: 2px solid var(--ink);
-    outline: 2px solid var(--paper);
-  }
+  &.hot {
+    z-index: 4;
 
-  &.hot b,
-  &:focus-visible b {
-    border-color: var(--ink);
-    background: #fff;
+    i {
+      scale: 1.12;
+    }
   }
 
   &:focus-visible {
-    outline: 3px solid var(--red);
-    outline-offset: 3px;
+    outline: 3px solid var(--paper);
+    outline-offset: 5px;
   }
 }
 
-// Nobody's corner: quieter, the pale street comes through.
-.home-pin.is-open b {
-  border: 1px solid rgba(34, 30, 25, 0.55);
-  background: rgba(250, 246, 235, 0.94);
-  font-weight: 700;
+@media (max-width: 760px) {
+  .home-pin :is(b, small) {
+    padding: 0 9px 1px 8px;
+    font-size: 1rem;
+  }
 }
 
-// The next one worth taking.
+@keyframes home-say {
+  from {
+    clip-path: inset(-4px 100% -4px -4px);
+  }
+
+  to {
+    clip-path: inset(-4px -12px -12px -4px);
+  }
+}
+
+// The player's own shine in the full colour of the gang.
+.home-pin.is-you i {
+  background: var(--gang);
+  border-color: #fff6df;
+  color: var(--night);
+}
+
+// A quiet corner that is held says so with the banner on its pole: the button is only there for the
+// keyboard and for those who listen to the page.
+.home-pin:is(.is-you, .is-gang):not(.says, .contested, .home-place) i {
+  visibility: hidden;
+}
+
+// Nobody's: no colour, no light.
+.home-pin.is-open {
+  --edge: #cfc5dd;
+
+  i {
+    border-style: dashed;
+    border-width: 1.5px;
+    box-shadow: 0 0 0 2px var(--night);
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+// The next one worth taking calls for a finger.
 .home-pin.next {
+  --edge: #ffb52e;
+
   z-index: 2;
 
+  i {
+    background: #ffb52e;
+    border: 2px solid #fff6df;
+    box-shadow:
+      0 0 0 2px var(--night),
+      0 0 18px 3px rgba(255, 181, 46, 0.75);
+    color: var(--night);
+  }
+
   b {
-    border: 2px solid var(--ink);
-    border-top: 4px solid #e2a800;
-    background: #fff6d8;
+    border-bottom: 2px solid #ffb52e;
+    line-height: 24px;
+  }
+
+  // A ring leaves the tile, the way a finger lands on it.
+  &::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 26px;
+    height: 26px;
+    border: 3px solid #ffb52e;
+    animation: home-ping 1.7s ease-out infinite;
   }
 
   &::after {
@@ -112,155 +189,165 @@
     position: absolute;
     left: 50%;
     bottom: calc(100% + 4px);
-    width: 22px;
-    height: 16px;
-    margin-left: -11px;
-    background: #e2a800;
-    clip-path: polygon(0 0, 100% 0, 50% 100%);
-    filter: drop-shadow(0 1px 0 var(--ink));
-    animation: home-nod 1.5s ease-in-out infinite;
-    pointer-events: none;
+    width: 20px;
+    height: 13px;
+    margin-left: -10px;
+    background: #ffb52e;
+    clip-path: polygon(0 0, 50% 45%, 100% 0, 100% 45%, 50% 100%, 0 45%);
+    animation: home-nod 1.7s ease-in-out infinite;
+  }
+}
+
+@keyframes home-ping {
+  from {
+    opacity: 1;
+    transform: skewX(-8deg) scale(1);
+  }
+
+  75%,
+  to {
+    opacity: 0;
+    transform: skewX(-8deg) scale(2.3);
   }
 }
 
 @keyframes home-nod {
   50% {
-    translate: 0 -5px;
+    translate: 0 -6px;
   }
 }
 
 // Somebody wants it.
-.home-pin.contested b {
-  border-color: var(--red);
-  animation: home-want 1.1s ease-in-out infinite alternate;
+.home-pin.contested {
+  --edge: #ff4433;
+
+  i {
+    background: #d9261a;
+    border-color: #fff6df;
+    color: #fff6df;
+    animation: home-want 0.8s ease-in-out infinite alternate;
+  }
+
+  b {
+    border-bottom: 2px solid #ff4433;
+    line-height: 24px;
+  }
 }
 
 @keyframes home-want {
   to {
-    box-shadow: 0 0 0 4px rgba(200, 32, 26, 0.45);
+    box-shadow:
+      0 0 0 2px var(--night),
+      0 0 22px 7px rgba(255, 60, 40, 0.85);
   }
 }
 
-.home-pin.tight,
-.home-far .home-pin {
-  b,
-  small {
+// From above the city a corner is only a light.
+.home-far .home-pin:not(.home-place) {
+  height: 14px;
+
+  i {
+    width: 14px;
+    height: 14px;
+    font-size: 0;
+  }
+
+  svg {
     display: none;
   }
 
-  i {
-    display: block;
+  &.is-open:not(.next, .contested) i {
+    visibility: hidden;
   }
 }
 
-.home-far .home-pin i {
-  width: 16px;
-  height: 16px;
+.home-far .home-pin,
+.mode-money .home-pin,
+.mode-pressure .home-pin {
+  &::before,
+  &::after {
+    display: none;
+  }
 }
 
 // It changes hands before the player's eyes.
-.home-pin.rose b,
-.home-pin.fell b {
+.home-pin:is(.rose, .fell) i {
   animation: home-turn 900ms var(--snap) both;
 }
 
-.home-pin.fell b {
-  border-color: var(--red);
-  background: #ffe1db;
-}
-
 @keyframes home-turn {
-  0% {
-    scale: 1;
-  }
-
   35% {
-    scale: 1.32;
-    rotate: -3deg;
-  }
-
-  100% {
-    scale: 1;
-    rotate: 0deg;
+    scale: 1.9;
+    rotate: -8deg;
   }
 }
 
-// Money: what a corner pays each week, under its name.
-.mode-money .home-pin b[data-take]:not([data-take=""])::after {
-  content: attr(data-take);
+// Money: what a corner pays each week, in the place of its mark.
+.mode-money .home-pin small {
   display: block;
-  color: #7a5200;
-  font: 900 0.875rem/1.1 var(--display);
+  padding: 0 8px 1px;
+  background: #ffcf5e;
+  color: var(--night);
+  letter-spacing: 0;
 }
 
-.mode-pressure .home-pin:not(.contested) {
-  filter: grayscale(0.85);
+.home-far.mode-money .home-pin small,
+.mode-money .home-pin i:has(~ small:not(:empty)),
+.home-pin small:empty,
+.home-pin.home-place small {
+  display: none;
+}
 
-  b {
-    background: #ddd5c2;
-    color: #5d5548;
-  }
+.mode-pressure .home-pin:not(.contested, .home-place) i {
+  opacity: 0.55;
+  filter: grayscale(0.9);
 }
 
 /* ── The shops and the police ─────────────────────────────── */
 
 .home-place {
-  gap: 5px;
-  max-width: 170px;
+  --edge: #efe5cf;
 
   i {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    background: var(--ink);
+    border-color: transparent;
     border-radius: 50%;
+    box-shadow: 0 0 0 1.5px var(--edge);
+    transform: none;
   }
 
-  svg {
-    width: 14px;
-    height: 14px;
-    fill: var(--paper);
+  &.says b {
+    margin-left: 3px;
   }
 
-  b {
-    color: var(--ink);
-    font: 700 0.8125rem/1.1 var(--label);
-    text-align: left;
-    text-shadow: 0 0 3px #f4eedd, 0 0 3px #f4eedd, 0 0 5px #f4eedd, 0 0 8px #f4eedd;
+  &.is-held {
+    --edge: var(--gang);
   }
 
-  &.mine i,
-  &.theirs i {
-    background: var(--gang);
-  }
+  &.at-precinct {
+    --edge: #7fb0ff;
 
-  &.at-precinct i {
-    background: #24508f;
-  }
-
-  &.tight b {
-    display: none;
-  }
-
-  &:focus-visible {
-    outline: 3px solid var(--red);
+    i {
+      background: #1d3f7c;
+      color: #dbe8ff;
+    }
   }
 }
 
 /* ── From further away: one name for the lot ──────────────── */
 
 .home-tag {
-  padding: 7px 10px;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 rgba(20, 17, 14, 0.35);
-  font: 900 0.9375rem/1 var(--display);
-  white-space: nowrap;
+  height: 32px;
+  padding: 0 14px 1px;
+  background: #120e1a;
+  border-bottom: 2px solid var(--red);
+  box-shadow: 0 4px 14px rgba(6, 3, 12, 0.6);
+  color: #fbf3df;
+  font: 700 1.1875rem/1 "Barlow Condensed", var(--label);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 
   &.hot {
-    background: #fff;
+    background: var(--red);
   }
 }
 
@@ -365,9 +452,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-pin,
-  .home-pin b,
+  .home-pin :is(i, b),
+  .home-pin::before,
   .home-pin::after {
     animation: none !important;
+  }
+
+  .home-pin.next::before {
+    display: none;
   }
 }

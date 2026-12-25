@@ -1,12 +1,19 @@
 // The home view: the player's own streets, the closest look at the one map. The country lies behind
 // it, and pinching, the wheel or the buttons go from one to the other and back.
 import * as THREE from 'three';
+import { initial, neon } from '/js/blocks.js';
 
 /** From the closest to the widest. `zoom` walks along it. */
 const LEVELS = ['streets', 'city', 'region', 'country'];
-// How high the camera looks down on the streets, from its best angle to the flattest: a short screen needs less height.
-const TILTS = [0.98, 0.9, 0.82, 0.75, 0.68, 0.6];
+// How high the camera looks down on the streets: low enough to see shop windows, not roofs. A wide screen takes the lowest.
+const TILTS = [0.74, 0.68, 0.62, 0.56];
 const CITY_TILT = 0.92;
+/** What stands on the tile of a corner: a flag for the player's own, a plus for one to take, a mark for a fight. */
+const MARKS = {
+  you: 'M5 2h3v2l6 1 6-2v10l-6 2-6-1v8H5z',
+  open: 'M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z',
+  fight: 'M10 3h4l-1 12h-2zM10 17h4v4h-4z',
+};
 /** How long the traffic keeps moving once nobody touches the map. Then nothing is drawn at all. */
 const CALM = 7000;
 const EASE = 1600;
@@ -70,7 +77,7 @@ export function makeHome(m, api) {
     for (const p of h.pins) p.el.remove();
     h.pins = [];
     h.tag?.el.remove();
-    h.tag = h.hot = null;
+    h.tag = h.hot = h.walls = null;
     h.scene?.dispose();
     h.scene = null;
   }
@@ -190,8 +197,8 @@ export function makeHome(m, api) {
     const small = m.size.x < 700;
     // The shops below the corners only come along when there is room for them.
     const short = h.rect.y1 - h.rect.y0 < 300;
-    const box = [west - 4, east + 4, c('dock9').z - b / 2, c('stoop').z + b / 2 + (short ? 8 : p), 16];
-    const pad = short ? [6, 4, 2] : small ? [6, 14, 10] : [30, 26, 16];
+    const box = [west - 3, east + 8, c('dock9').z - b / 4, c('stoop').z + b / 2 + (short ? 8 : p * 0.7), 20];
+    const pad = short ? [6, 4, 2] : small ? [4, 8, 6] : [24, 8, 6];
     const streets = TILTS.map((t) => frame(box, t, pad)).reduce((a, f) => (f.d < a.d * 0.96 ? f : a));
     h.frames = {
       streets,
@@ -379,66 +386,82 @@ export function makeHome(m, api) {
   }
 
   /**
-   * The names let every gesture through to the map, or a finger that lands on one could not move it.
-   * So the map answers for them: what stands at these pixels of the screen.
+   * The marks let every gesture through to the map, or a finger that lands on one could not move it.
+   * So the map answers for them: what stands at these pixels of the screen. A whole block answers for
+   * its corner, building included.
    */
   function under(e) {
     const box = dom.getBoundingClientRect();
     const [x, y] = [e.clientX - box.left, e.clientY - box.top];
-    const hit = (p, w, high, by) => p.seen && Math.abs(x - p.x) < w / 2 + by && y > p.y - high - by && y < p.y + by;
-    if (hit(h.tag, h.tag.w, h.tag.h, 4)) return h.tag;
-    return h.pins.find((p) => (h.level === 'city' && p.corner ? hit(p, 16, 16, 5) : hit(p, p.name.tight ? 24 : p.name.w, p.name.tight ? 24 : p.name.h, 5)));
+    const hit = (p, by) => p.seen && Math.abs(x - p.x) < p.w / 2 + by && Math.abs(y - p.y) < p.h / 2 + by;
+    const city = h.level === 'city';
+    if (hit(h.tag, 4)) return h.tag;
+    const pin = h.pins.find((p) => hit(p, city ? 4 : 7));
+    if (pin) return pin;
+    ray.setFromCamera(new THREE.Vector2((x / box.width) * 2 - 1, -(y / box.height) * 2 + 1), h.camera);
+    // The eye looks low over the roofs: the ground behind a wall belongs to somebody else.
+    h.walls ??= h.scene.scene.children.filter((o) => o.isMesh && !o.isInstancedMesh && o.castShadow);
+    const spot = ray.intersectObjects(h.walls, false)[0]?.point ?? ray.ray.intersectPlane(ground, at);
+    if (!spot) return null;
+    return h.pins.find(({ of: c, corner }) => Math.max(Math.abs(c.b.c.x - spot.x), Math.abs(c.b.c.z - spot.z)) < (h.scene.pitch - 4) / 2 && (corner || shows(c))) ?? null;
   }
   const click = (p) => {
     if (p === h.tag || (p.corner && h.level === 'city')) aim('streets');
     else api.page(p.corner ? 'corner' : 'place', p.of.id);
   };
-  dom.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || e.buttons) return;
-    const p = h.on && !h.busy ? under(e) : null;
+  /** Its name comes out and its block lights up, under the mouse or under the finger. */
+  function heat(p) {
     if (p === h.hot) return;
     h.hot?.el.classList.remove('hot');
     p?.el.classList.add('hot');
     h.hot = p;
+    h.scene?.streets.point(p?.corner && h.level === 'streets' ? p.of.id : null);
     dom.style.cursor = p ? 'pointer' : '';
+    stir(300);
+  }
+  let asked = null;
+  dom.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || e.buttons) return;
+    if (!asked) requestAnimationFrame(() => { const last = asked; asked = null; heat(h.on && !h.busy && !h.trip ? under(last) : null); });
+    asked = e;
   });
+  dom.addEventListener('pointerleave', () => heat(null));
+  // With a keyboard the names come one after the other.
+  m.container.addEventListener('focusin', (e) => { const p = h.pins.find((x) => x.el === e.target); if (p && e.target.matches(':focus-visible')) heat(p); });
+  m.container.addEventListener('focusout', () => heat(null));
+  dom.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' && h.on && !h.busy && fingers.size === 1) heat(under(e)); });
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerType !== 'mouse') heat(null); });
 
-  // A block is a bigger target than its name: tapping the ground is tapping the corner.
+  // A block is a bigger target than its mark: tapping the building is tapping the corner.
   dom.addEventListener('pointerup', (e) => {
     if (!h.on || h.busy || !h.down || Math.hypot(e.clientX - h.down[0], e.clientY - h.down[1]) > 7) return;
     const pin = under(e);
-    if (pin) { click(pin); return; }
-    const box = dom.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, -((e.clientY - box.top) / box.height) * 2 + 1), h.camera);
-    if (!ray.ray.intersectPlane(ground, at)) return;
-    const hit = (b) => Math.max(Math.abs(b.c.x - at.x), Math.abs(b.c.z - at.z)) < h.scene.pitch / 2;
-    const corner = h.scene.corners.find((c) => hit(c.b));
-    if (corner && h.level === 'city') { aim('streets'); return; }
-    if (corner) { api.page('corner', corner.id); return; }
-    const place = h.scene.places.find((p) => hit(p.b) && shows(p));
-    if (place) api.page('place', place.id);
+    if (pin) click(pin);
   });
 
-  // ── Names ──────────────────────────────────────────────────────────────
+  // ── Marks and names ────────────────────────────────────────────────────
 
   const shows = (p) => p.id === 'store' || p.id === 'precinct' || h.level === 'city';
+  const drawing = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
   function makePins() {
-    for (const c of h.scene.corners) {
-      const el = document.createElement('button');
+    // A name stands on the kerb in front, a mark at the corner of the street: neither hides a shop window.
+    const front = (b) => b.c.clone().setY(1.6).add(new THREE.Vector3(0, 0, b.named ? h.scene.block / 2 + 4 : 14));
+    const beside = (c) => c.pole.clone().add(new THREE.Vector3(4, 3, 0));
+    const add = (el, of, more) => {
       el.type = 'button';
-      el.innerHTML = '<i></i><small></small><b></b>';
-      const pin = { el, of: c, corner: true, pos: c.pos, name: api.slot(), gang: el.children[1], text: el.children[2] };
+      el.innerHTML = '<i></i><b></b><small></small>';
+      const [mark, text, pay] = el.children;
+      const pin = { el, of, mark, text, pay, pos: front(of.b), side: more?.corner ? beside(of) : null, name: api.slot(), sizes: [], ...more };
       el.addEventListener('click', () => click(pin));
       h.pins.push(pin);
-    }
+    };
+    for (const c of h.scene.corners) add(document.createElement('button'), c, { corner: true });
     for (const p of h.scene.places) {
       const el = document.createElement('button');
-      el.type = 'button';
-      el.className = `home-place at-${p.id}`;
-      el.innerHTML = `<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p.icon}"/></svg></i><b></b>`;
-      el.addEventListener('click', () => api.page('place', p.id));
-      h.pins.push({ el, of: p, pos: p.b.c.clone().setY(3).add(new THREE.Vector3(0, 0, h.scene.block / 2)), name: api.slot(), text: el.lastChild });
+      el.className = `home-pin home-place at-${p.id}`;
+      add(el, p);
+      h.pins.at(-1).mark.innerHTML = drawing(p.icon);
     }
     const tag = document.createElement('button');
     tag.type = 'button';
@@ -454,28 +477,31 @@ export function makeHome(m, api) {
     if (!h.scene) return;
     for (const p of h.pins) {
       const c = p.of;
-      p.name.w = 0;
+      p.sizes = [];
+      p.text.textContent = c.label;
       if (!p.corner) {
-        p.text.textContent = c.label;
-        p.el.classList.toggle('mine', c.holder === 'you');
-        p.el.classList.toggle('theirs', c.holder === 'gang');
-        p.el.style.setProperty('--gang', c.holder === 'you' ? h.data.home.ink : h.data.old_ink ?? h.data.ink);
+        p.el.classList.toggle('is-held', !!c.holder);
+        p.el.style.setProperty('--gang', `#${neon(c.holder === 'you' ? h.data.home.ink : h.data.old_ink ?? h.data.ink).getHexString()}`);
+        p.el.setAttribute('aria-label', c.label);
         continue;
       }
-      p.el.className = `home-pin${p === h.hot ? ' hot' : ''} is-${c.holder}${c.contested ? ' contested' : ''}${c.next ? ' next' : ''}`;
-      p.el.style.setProperty('--gang', c.ink);
-      p.gang.textContent = c.holder === 'you' ? c.who : '';
-      p.text.textContent = c.label;
-      p.text.dataset.take = c.pay ?? '';
+      for (const [name, on] of Object.entries({ 'home-pin': true, 'is-you': c.holder === 'you', 'is-gang': c.holder !== 'you' && c.holder !== 'open', 'is-open': c.holder === 'open', contested: c.contested, next: c.next })) p.el.classList.toggle(name, !!on);
+      p.el.style.setProperty('--gang', `#${neon(c.ink).getHexString()}`);
+      const face = c.contested ? 'fight' : c.holder;
+      if (MARKS[face]) p.mark.innerHTML = drawing(MARKS[face]); else p.mark.textContent = initial(c.who);
+      p.pay.textContent = c.pay ?? '';
       p.el.setAttribute('aria-label', [c.label, c.who || c.free, c.next ? h.data.home.next : ''].filter(Boolean).join('. '));
     }
     h.tag.el.textContent = h.data.home.tag;
     h.tag.w = 0;
   }
+  // The names are measured again once their letters are there.
+  document.fonts?.load('700 16px "Barlow Condensed"').then(() => { for (const p of h.pins) p.sizes = []; stir(EASE); }).catch(() => {});
 
-  const rank = (p) => (p.of.id === h.look ? -1 : p.of.next ? 0 : p.of.contested ? 1 : p.of.holder === 'you' ? 2 : p.corner ? 3 : 4);
-  const spots = Array.from({ length: 5 }, () => [0, 0]);
-  const dot = { w: 24, h: 24, at: -1 };
+  /** A name is only there when it helps: the next corner to take, one that somebody wants, one being looked at. */
+  const speaks = (p) => p === h.hot || (p.corner && (p.of.next || p.of.contested || p.of.id === h.look));
+  const rank = (p) => (p === h.hot ? -2 : p.of.id === h.look ? -1 : p.of.next ? 0 : p.of.contested ? 1 : p.corner ? 2 : 3);
+  const spots = Array.from({ length: 3 }, () => [0, 0]);
 
   function show(p, on) {
     if (p.seen === on) return;
@@ -484,11 +510,17 @@ export function makeHome(m, api) {
     p.x = NaN;
   }
 
+  /** Shows its name or not; how much room it takes then is only measured once. */
+  function say(p, on) {
+    if (p.said !== on) { p.said = on; p.el.classList.toggle('says', on); }
+    [p.w, p.h] = p.sizes[+on] ??= [p.el.offsetWidth, p.el.offsetHeight];
+  }
+
   function moveTo(p, x, y) {
     x = Math.round(x); y = Math.round(y);
     if (p.x === x && p.y === y) return;
     p.x = x; p.y = y;
-    p.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+    p.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
   }
 
   function layout() {
@@ -502,59 +534,52 @@ export function makeHome(m, api) {
     P.block(-1e5, -1e5, r.x0 - 1, 1e5);
     P.block(r.x1 + 1, -1e5, 1e5, 1e5);
     const city = h.level === 'city';
-    // A name is never wider than its own block.
-    const one = h.scene.corners.find((c) => c.id === 'barber').b.c;
-    const edge = (side) => api.toScreen(at.set(one.x + (side * h.scene.pitch) / 2, 0, one.z + 20), 0, h.camera, w, high).x;
-    const room = Math.round(Math.min(168, Math.max(84, -edge(-1) + edge(1) - 6)) / 4) * 4;
-    if (room !== h.room) {
-      h.room = room;
-      m.container.style.setProperty('--plate', `${room}px`);
-      for (const p of h.pins) p.name.w = 0;
-    }
     if (city !== h.wasCity) {
       h.wasCity = city;
       m.container.classList.toggle('home-far', city);
-      for (const p of h.pins) p.name.w = 0;
+      for (const p of h.pins) p.sizes = [];
     }
     show(h.tag, city);
     if (city) {
       const s = api.toScreen(h.tag.pos, 0, h.camera, w, high);
       if (!h.tag.w) { h.tag.w = h.tag.el.offsetWidth; h.tag.h = h.tag.el.offsetHeight; }
       // Above the streets, as low as it can stand without hiding a place.
-      const [tx, half] = [s.x, h.tag.w / 2 + 14];
-      let ty = s.y;
-      const over = h.pins.filter((p) => !p.corner).map((p) => api.toScreen(p.pos, 0, h.camera, w, high)).map((q) => [q.x, q.y - 12])
+      const [tx, half, tall] = [s.x, h.tag.w / 2 + 14, h.tag.h / 2];
+      let ty = s.y - tall;
+      const over = h.pins.filter((p) => !p.corner).map((p) => api.toScreen(p.pos, 0, h.camera, w, high)).map((q) => [q.x, q.y])
         .filter(([x]) => Math.abs(x - tx) < half).sort((a, b) => b[1] - a[1]);
-      for (const [, y] of over) if (y > ty - h.tag.h - 14 && y < ty + 14 && y - 16 - h.tag.h > r.y0) ty = y - 16;
-      P.block(tx - h.tag.w / 2, ty - h.tag.h, tx + h.tag.w / 2, ty);
+      for (const [, y] of over) if (Math.abs(y - ty) < tall + 14 && y - 16 - h.tag.h > r.y0) ty = y - 16 - tall;
+      P.block(tx - h.tag.w / 2, ty - tall, tx + h.tag.w / 2, ty + tall);
       moveTo(h.tag, tx, ty);
     }
     let seen = 0;
     for (const p of [...h.pins].sort((a, b) => rank(a) - rank(b))) {
       const s = api.toScreen(p.pos, 0, h.camera, w, high);
       const [x, y] = [s.x, s.y];
-      const edge = p.corner && !city ? -40 : 12;
-      const near = s.z > 0 && x > r.x0 + edge && x < r.x1 - edge && y > r.y0 - 10 && y < r.y1 + 60;
-      if (near && p.corner && y > r.y0 && y < r.y1 + 10) seen++;
+      const near = s.z > 0 && x > r.x0 + 12 && x < r.x1 - 12 && y > r.y0 + 6 && y < r.y1 + 40;
+      if (near && p.corner && y < r.y1 + 10) seen++;
       if (!near || (!p.corner && !shows(p.of))) { show(p, false); continue; }
       show(p, true);
-      if (city && p.corner) { moveTo(p, x, y); P.block(x - 10, y - 20, x + 10, y); continue; }
-      const it = p.name;
-      if (!it.w) { p.el.classList.remove('tight'); it.w = p.el.offsetWidth; it.h = p.el.offsetHeight; it.tight = false; }
-      const half = it.h / 2;
-      const inside = THREE.MathUtils.clamp(x, r.x0 + it.w / 2 + 3, r.x1 - it.w / 2 - 3);
-      const pushed = Math.abs(inside - x) < it.w * 0.45 ? inside : x;
-      [[pushed, y - half - 1], [pushed, y - half - 12], [pushed, y - half + 12], [pushed, y - half - 26], [pushed, y - half + 26]].forEach(([a, b], k) => { spots[k][0] = a; spots[k][1] = b; });
-      const k = P.place(it, spots, 5);
-      it.at = k;
-      // No room for the name: the mark alone stays, still under the finger.
-      if ((k < 0) !== it.tight) { it.tight = k < 0; p.el.classList.toggle('tight', it.tight); }
-      if (k < 0) {
-        // Not even for the mark: the block itself still answers the finger.
-        dot.at = -1;
-        spots[0][0] = x; spots[0][1] = y - 12;
-        if (P.place(dot, spots, 1) < 0) show(p, false); else moveTo(p, x, y);
-      } else moveTo(p, spots[k][0], spots[k][1] + half);
+      // A corner of the streets seen from afar is only a light.
+      const wants = speaks(p) && !(city && p.corner);
+      say(p, wants);
+      if (wants) {
+        const it = p.name;
+        [it.w, it.h] = [p.w, p.h];
+        const [left, right] = [r.x0 + p.w / 2 + 4, r.x1 - p.w / 2 - 4];
+        const side = Math.max(left, Math.min(x, right));
+        [0, 12, -12].forEach((by, k) => { spots[k][0] = side; spots[k][1] = Math.min(y, r.y1 - p.h / 2 - 3) + by; });
+        it.at = P.place(it, spots, 3);
+        if (it.at >= 0) { moveTo(p, spots[it.at][0], spots[it.at][1]); continue; }
+        say(p, false);
+      }
+      const [half, tall] = [p.w / 2, p.h / 2];
+      let [px, py] = [x, Math.min(y, r.y1 - tall - 3)];
+      if (p.side && !city && m.mode !== 'money') { const q = api.toScreen(p.side, 0, h.camera, w, high); [px, py] = [q.x, q.y]; }
+      // Under a name there is no room for a mark: the block itself still answers the finger.
+      if (!P.free(px - half, py - tall, px + half, py + tall)) { show(p, false); continue; }
+      P.block(px - half, py - tall, px + half, py + tall);
+      moveTo(p, px, py);
     }
     if (h.trip || h.look) return;
     const astray = seen < 5;
@@ -582,7 +607,7 @@ export function makeHome(m, api) {
       h.camera.position.lerpVectors(h.trip.from.pos, h.trip.to.pos, k);
       controls.target.lerpVectors(h.trip.from.target, h.trip.to.target, k);
       h.camera.lookAt(controls.target);
-      if (t >= 1) { const { done } = h.trip; h.trip = null; for (const p of h.pins) p.name.at = -1; done?.(); }
+      if (t >= 1) { const { done } = h.trip; h.trip = null; done?.(); }
       stir(CALM);
     } else controls.update(dt);
     const level = wide() > (h.dist.streets + h.dist.city) / 2 ? 'city' : 'streets';
@@ -662,7 +687,14 @@ export function makeHome(m, api) {
   h.face = { home: true, shown: true, camera: h.camera, controls, pins: [], city: null };
   return {
     h, setData, build, begin, enter, leave, zoom, draw, rest, corner, open, report, wideLevel, stir,
-    setMode: (mode) => { h.scene?.setMode(mode); for (const p of h.pins) p.name.w = 0; stir(); },
+    setMode(mode) {
+      // The page repeats itself every few seconds; the same words again must not wake a map at rest.
+      if (h.mode === mode) return;
+      h.mode = mode;
+      h.scene?.setMode(mode);
+      for (const p of h.pins) p.sizes = [];
+      stir();
+    },
     get on() { return h.on; },
     get ready() { return !!h.data; },
   };
