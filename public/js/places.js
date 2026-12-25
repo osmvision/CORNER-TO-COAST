@@ -1,4 +1,5 @@
 // The buildings a player can walk into, or read about: each stands on a block of its own.
+import * as THREE from 'three';
 import { lot } from '/js/dress.js';
 
 export { PAINTS } from '/js/dress.js';
@@ -234,7 +235,7 @@ export function building(kit, kind, x, z, y = 1.2) {
     },
     // The first door the player ever knocked on.
     store() {
-      const h = k.house('store', 25, 15, -6, 4, { wet: 0.42 });
+      const h = k.house('pops', 25, 15, -6, 4, { wet: 0.42 });
       const side = k.house('brown3', 10.6, 14, 13, 3, { wet: 0.2 });
       k.sign('s_pops', 18, -6, 6.6, 4.6);
       k.awning('aw_red', 24.4, -6, 6.5, 4, 4.2, 1.8);
@@ -261,9 +262,19 @@ export function building(kit, kind, x, z, y = 1.2) {
     // Stone, blue light, and too many cars.
     precinct() {
       const h = k.house('precinct', 35, 16, 0, 1.6, { wet: 0.3 });
+      // Its little tower, a clock that is always four minutes slow.
+      k.stone(9, 1.4, 6, 0, h, -2.6, 0xc4c2d2);
+      k.stone(6.4, 5, 4.6, 0, h + 1.4, -2.6, 0xd8d6e6);
+      k.stone(7.6, 0.7, 5.6, 0, h + 6.4, -2.6, 0xb4b2c6);
+      k.post(3.6, 0.2, 2.6, 0x3f6a70, 0, h + 7.1, -2.6, false, 4);
+      k.post(0.16, 0.1, 3, 0xe8b330, 0, h + 9.4, -2.6);
+      kit.add(new THREE.CylinderGeometry(1.75, 1.75, 0.2, 18).rotateX(Math.PI / 2), 0xfff2cc, x, y + h + 3.9, z - 0.22, true);
+      k.box(0.25, 1.3, 0.1, 0x1c1822, 0, h + 3.9, -0.06);
+      k.box(1, 0.25, 0.1, 0x1c1822, 0.4, h + 3.8, -0.06);
+      k.spark(0, h + 3.9, 0.4, 3, 0xffe2b0);
       k.stone(12, 1.2, 4.4, 0, 0, 3.8, 0xcfd0de);
       k.stone(13.6, 0.6, 5.6, 0, 0, 4.2, 0xb9bace);
-      k.sign('s_police', 25, 0, 10.9, 2.6);
+      k.sign('s_police', 24, 0, 10.2, 2.7);
       for (const dx of [-6.6, 6.6]) {
         k.post(0.5, 0.34, 4.6, 0x2b2f3a, dx, 0, 6.6);
         k.ball(1.25, 0x5a9aff, dx, 5.7, 6.6, true);
@@ -279,9 +290,9 @@ export function building(kit, kind, x, z, y = 1.2) {
       k.post(0.2, 0.2, 8, 0xd5d9de, -13, h, -0.6);
       k.box(4.6, 2.7, 0.16, 0x2f5fc0, -10.6, h + 5, -0.6);
       k.box(4.6, 0.7, 0.2, 0xe8ecf6, -10.6, h + 6, -0.6);
-      k.hut(4, h, -8);
-      k.fan(-4, h, -7, 1.3);
-      k.fan(-8, h, -7, 1.3);
+      k.hut(7.4, h, -8);
+      k.fan(-6, h, -8, 1.2);
+      k.fan(-9.6, h, -8, 1.2);
       for (const [dx, dz, t] of [[-14.4, 8.6, 0.35], [-9.6, 9.4, 0.35], [14, 8.8, -0.4]]) {
         k.shown('police', dx, 0, dz, t, 1.1, 1.1, 0xc8d8ff);
         k.spark(dx - 0.6, 3.4, dz + 0.4, 2, 0xff2a20, 1, dx);

@@ -12,16 +12,17 @@ export function cornerBuilding(kit, id, x, z) {
       const houses = [['brown3', -3.07, 0xb9a48c], ['brown1', 0, 0x9a7f74], ['brown2', 3.07, 0xa89a98], ['brown4', -3.07, 0x94767c]];
       const tops = houses.map(([name, door, base], i) => {
         const dx = -14.1 + i * 9.4;
-        k.stone(9.4, 2.2, 14.4, dx, 0, -5, base);
-        const top = k.house(name, 9.4, 14, dx, 2, { dy: 2.2, wet: 0, crown: 1.3 });
-        for (let s = 0; s < 4; s++) k.stone(3.4, 2.2 - s * 0.55, 1.2, dx + door, 0, 2.7 + s * 1.2, 0xffecd0);
-        for (const e of [-1.95, 1.95]) {
-          k.stone(0.6, 2.9, 1.3, dx + door + e, 0, 2.7, base);
-          k.stone(0.6, 1.8, 1.3, dx + door + e, 0, 4, base);
-          k.stone(0.8, 2.4, 0.9, dx + door + e, 0, 6.6, base);
+        k.stone(9.4, 2.8, 14.4, dx, 0, -5, base);
+        const top = k.house(name, 9.4, 14, dx, 2, { dy: 2.8, wet: 0, crown: 1.3 });
+        for (let s = 0; s < 5; s++) k.box(3.4, 2.8 - s * 0.56, 1.15, [0xf2d2ac, 0xd9b48c][s % 2], dx + door, 0, 2.7 + s * 1.15);
+        for (const e of [-2, 2]) {
+          k.box(0.6, 3.7, 1.6, 0x8f6a58, dx + door + e, 0, 2.9);
+          k.box(0.6, 2.4, 2, 0x8f6a58, dx + door + e, 0, 4.7);
+          k.box(0.9, 2.6, 0.9, 0xa87e68, dx + door + e, 0, 7.4);
+          k.ball(0.45, 0xffd9a0, dx + door + e, 3, 7.4, true);
         }
-        k.pool(dx + door, 6.6, 8, 10, 0xff9a40, 0.6);
-        k.halo(dx + door, 5.6, 2.9, 6, 7, 0xffa04a, 0.4);
+        k.pool(dx + door, 8, 9, 11, 0xff9a40, 0.6);
+        k.halo(dx + door, 5.4, 8, 7, 8, 0xffa04a, 0.42);
         return top;
       });
       k.tank(-15.5, tops[0], -8, 0.95);
@@ -34,10 +35,10 @@ export function cornerBuilding(kit, id, x, z) {
       k.box(3.6, 0.12, 2.6, 0xc49a62, -4.7, 0.1, 10.6);
       for (const [a, b] of [[-0.5, 0], [0.4, 0.4]]) k.box(0.5, 0.5, 0.5, 0xfff6e0, -4.7 + a, 0.2, 10.6 + b, true);
       [[-7.2, 10.2, 1.6], [-2.2, 10.8, -1.6], [-5.6, 12.7, 2.9], [-3.6, 8.5, 0.2]].forEach(([dx, dz, turn], i) => k.person(i, dx, dz, { turn, pose: i % 2 ? 'sit' : 'stand' }));
-      k.person(4, 7.2, 4.6, { dy: 1.6, pose: 'sit' });
-      k.person(5, 11.4, 5.8, { dy: 1.1, pose: 'sit' });
-      k.person(2, -17.2, 4.8, { dy: 1.6, pose: 'sit' });
-      k.boombox(8.6, 1.1, 5.4, 0.8);
+      k.person(4, 7.2, 5, { dy: 1.7, pose: 'sit' });
+      k.person(5, 11.4, 6.2, { dy: 1.1, pose: 'sit' });
+      k.person(2, -17.2, 5, { dy: 1.7, pose: 'sit' });
+      k.boombox(8.7, 1.7, 5.2, 0.8);
       k.pool(-4.7, 10.6, 13, 9, 0xffb860, 0.6);
       k.cans(1.2, 4);
       k.cans(16.4, 4);

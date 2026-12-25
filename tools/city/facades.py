@@ -244,7 +244,7 @@ def warehouse():
     upper('Brick_Window_CurvedDouble',4,3.6,t,(0,1,3)); cornice('Brick',6.6,16,t)
     for x in(-5.9,-1.7,2.5,6.2): lamp(x,3.6,(1,.5,.12),45,-.8); bit(x,3.65,.5,.16,paint((1,.75,.35),3),-.5,.5)
     return 16,7.6
-def store():
+def pops():
     shopfront(12,(.3,.025,.02),(1,.5,.17),(2,),power=.9); shelves(-5.8,-2.1,.55,2.1,TINS+FRUITS,.55); shelves(.2,3.8,.55,2.1,TINS,.55)
     bit(4.95,.5,1.7,1.85,paint((.75,.95,1),1.15),0); shelves(4.2,5.7,.6,2.1,TINS,.6,.48,-.03)
     row(3,[PT,None,None,None,None,PT],TAN)
@@ -252,6 +252,10 @@ def store():
     cornice('Trim',6,12,OLIVE)
     for x in(-4,0,4): lamp(x,3.3,(1,.2,.1),32)
     return 12,7
+def store():
+    """Any shop of the city, in nobody's colour."""
+    shopfront(12,(.09,.06,.05),(.9,.42,.13),(2,),power=.7); shelves(-5.8,-2.1,.55,2.1,TINS,.4); shelves(.2,5.8,.55,2.1,TINS,.4)
+    row(3,[PT,W37,W37,W37,W37,PT],TAN); cornice('Trim',6,12,OLIVE); return 12,7
 def laundry():
     """Two rows of round doors: a laundromat before anybody reads the sign."""
     shopfront(14,(.03,.14,.26),(.3,.72,.95),(5,),power=.8); steel=paint((.82,.86,.9),.55)
@@ -268,17 +272,17 @@ def laundry():
     return 14,7
 def precinct():
     row(0,['Trim_Plain_3']+['Trim_Window']*2+[None,None]+['Trim_Window']*2+['Trim_Plain_3']); stone=paint((.62,.58,.55))
-    for z in(3,6): upper('Trim_Window',8,z,None,(1,2,5,7) if z==3 else (0,3,4))
+    upper('Trim_Window',8,3,None,(0,1,5,7))
     box(0,0,4.6,3.1,-.1,.1,paint((.05,.06,.1))); 
     for s in(-1,1): bit(s*.72,0,1.3,2.5,paint((1,.78,.45),1.0),-.2); bit(s*.72,0,.1,2.5,paint((.1,.07,.05)),-.24); bit(s*.72,.9,1.3,.1,paint((.1,.07,.05)),-.24); bit(s*.72,0,1.3,.5,paint((.1,.07,.05)),-.23)
     for s in(-1.75,1.75): box(s,0,.55,3.1,-.5,.5,stone)
     box(0,3.1,5.2,.6,-.55,.9,stone)
     bpy.ops.mesh.primitive_cylinder_add(radius=1,depth=.8,vertices=3,location=(0,-.55,4.1),rotation=(math.pi/2,0,0)); o=bpy.context.object; o.scale=(3.1,.8,1); o.rotation_euler=(math.pi/2,0,0); o.data.materials.append(stone)
-    cornice('Trim',9,16)
-    for x in(-7.7,-2.9,2.9,7.7): put('Trim_Column_Bottom',x,0,-.25); put('Trim_Column_Center',x,3,-.25); put('Trim_Column_Top',x,6,-.25)
+    cornice('Trim',6,16)
+    for x in(-7.7,-2.9,2.9,7.7): put('Trim_Column_Bottom',x,0,-.25); put('Trim_Column_Top',x,3,-.25)
     for x in(-5.3,5.3): lamp(x,1.6,(.2,.42,1),70,-1.4)
-    lamp(-1.8,2.6,(.25,.45,1),40); lamp(1.8,2.6,(.25,.45,1),40); lamp(0,6.2,(.25,.4,1),90,-2.0)
-    return 16,10
+    lamp(-1.8,2.6,(.25,.45,1),40); lamp(1.8,2.6,(.25,.45,1),40); lamp(0,5.6,(.25,.4,1),70,-1.8)
+    return 16,7
 # The rest of the city.
 def f_tene():
     shop(8,[1])
@@ -316,8 +320,8 @@ def side():
     """The blind wall between two houses, soot and all."""
     for f in(0,1,2): row(f*3,[P]*6,BROWN)
     return 12,9
-PX=dict(brown1=34,brown2=34,brown3=34,brown4=34,grocery=32,pawn=32,cinema=30,barber=36,narrow=30,garage=30,warehouse=30,store=32,laundry=32,precinct=28,boss=28,side=20,f_tower=16)
-names=['brown1','brown2','brown3','brown4','grocery','pawn','cinema','barber','narrow','garage','warehouse','store','laundry','precinct','boss','f_tene','f_tan','f_loft','f_stone','f_mans','f_ware','f_low','f_pale','f_tower','side']
+PX=dict(brown1=34,brown2=34,brown3=34,brown4=34,grocery=32,pawn=32,cinema=30,barber=36,narrow=30,garage=30,warehouse=30,store=26,pops=32,laundry=32,precinct=28,boss=28,side=20,f_tower=16)
+names=['brown1','brown2','brown3','brown4','grocery','pawn','cinema','barber','narrow','garage','warehouse','store','pops','laundry','precinct','boss','f_tene','f_tan','f_loft','f_stone','f_mans','f_ware','f_low','f_pale','f_tower','side']
 size={}
 for n in names:
     if only and n not in only: continue

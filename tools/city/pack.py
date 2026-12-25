@@ -23,7 +23,6 @@ def bulbs(d,w,h,step=9,c='#fff0b8',m=4):
         for x in(m,w-m): d.ellipse(((x-1.6)*S,(y-1.6)*S,(x+1.6)*S,(y+1.6)*S),fill=c)
 def make():
     o={}
-    im,d=plate(320,46,'#1f5a34','#f2e7c4'); text(d,(74*S,24*S),"Kim's",font('lob',36*S),'#ffe27a',shadow='#0c2a17'); text(d,(214*S,24*S),'GROCERY',font('slab',28*S),'#fbf3da',shadow='#0c2a17'); o['s_kim']=im
     im,d=plate(270,44,'#16223d','#e8b330'); text(d,(135*S,23*S),'GOLD STAR PAWN',fit('slab','GOLD STAR PAWN',240*S,28*S),'#ffcf4a',shadow='#000'); o['s_pawn']=im
     im,d=plate(190,42,'#f4ecd6','#b3141c'); text(d,(66*S,21*S),"Shorty's",font('lob',30*S),'#b3141c'); text(d,(150*S,22*S),'BARBER',font('bebas',24*S),'#16223d'); o['s_barber']=im
     im,d=plate(300,48,'#f0b41e')
@@ -88,14 +87,14 @@ def pictures(night):
     boombox(d,cx,cy+2*S,236*S)
     for x,y,k in((40,190,1.1),(322,205,1),(60,346,.8),(306,344,.9)): d.polygon([(p*S,q*S) for p,q in star(x,y,20*k)],fill='#fff3cf',outline='#17131f')
     throwup(im,'BOOGIE',176*S,84*S,112*S,('#fff27a','#ffb01f','#ff4fa0'),block='#2a0f52',cloud='#19c2c9',seed=5,deep=8)
-    im=im.resize((w*3//2,h*3//2),Image.LANCZOS); o['g_mural']=onto(brick.crop((0,0,240,180)),im,.35)
+    im=im.resize((w*5//4,h*5//4),Image.LANCZOS); o['g_mural']=onto(brick.crop((0,0,240,180)),im,.35)
     # A long wall where everybody left something.
     w,h=640,118; im=canvas(w,h,'#8d8791'); con=Image.open(K+'T_Concrete_BaseColor.png').convert('RGB'); im=onto(con.crop((0,0,512,96)),im,.9); d=ImageDraw.Draw(im)
     d.rectangle((0,96*S,w*S,h*S),fill='#5d5764')
     for x,t,s2,c,a in((22,'NITE',34,'#1c1722',8),(210,'zep 3',30,'#e8e2d2',-6),(424,'RAE',36,'#c21f2a',6),(610,'MOZ',34,'#1c1722',-10),(300,'koze',24,'#1c1722',4)): tag(im,t,x*S,24*S,s2*S,c,a)
     throwup(im,'DUSK',112*S,64*S,84*S,('#8ff2ff','#1f8fe8','#4b2bc0'),cloud='#ff4f9a',seed=2)
     throwup(im,'KOZE',318*S,64*S,86*S,('#ffe95a','#ff9a1f','#e8321f'),block='#3a0d2a',cloud='#1fb8a8',seed=9)
-    throwup(im,'SPIN9',524*S,64*S,78*S,('#d8ff6a','#3fcf5a','#0d7f6a'),block='#1b1548',cloud='#f2ede0',seed=4); o['g_wall']=im.resize((w*3//2,h*3//2),Image.LANCZOS)
+    throwup(im,'SPIN9',524*S,64*S,78*S,('#d8ff6a','#3fcf5a','#0d7f6a'),block='#1b1548',cloud='#f2ede0',seed=4); o['g_wall']=im.resize((w*5//4,h*5//4),Image.LANCZOS)
     # Two cars of the train that crosses over it, painted end to end.
     for name,word,fill,cloud,sd in(('s_train','NIGHTOWL',('#ffef7a','#ff7a2a','#e0246a'),'#2a1a78',3),('s_train2','ROYALZ',('#c9fbff','#35b8ff','#7a2be8'),'#e8321f',8)):
         w,h=420,92; im=canvas(w,h,'#a9adb4' if not night else '#777a92'); d=ImageDraw.Draw(im)
@@ -107,7 +106,7 @@ def pictures(night):
             if i in(2,8): d.rectangle((x,12*S,x+24*S,84*S),outline='#24222c',width=2*S); d.rectangle((x+4*S,16*S,x+20*S,38*S),fill='#ffd98a'); continue
             d.rounded_rectangle((x,13*S,x+28*S,36*S),3*S,fill='#ffd98a' if (i*7+sd)%5 else '#ffb95a',outline='#24222c',width=2*S)
             if (i*5+sd)%3: d.ellipse((x+9*S,19*S,x+18*S,28*S),fill='#3a2a30'); d.rectangle((x+7*S,27*S,x+20*S,34*S),fill='#3a2a30')
-        o[name]=im.resize((w*3//2,h*3//2),Image.LANCZOS)
+        o[name]=im.resize((w*5//4,h*5//4),Image.LANCZOS)
     # The bus: a bright room on wheels.
     w,h=260,74; im=canvas(w,h,'#e9e4d6' if not night else '#b9aebb'); d=ImageDraw.Draw(im); lit='#d8f0e0' if night else '#33424c'
     d.rectangle((0,38*S,w*S,47*S),fill='#d9531e'); d.rectangle((0,49*S,w*S,52*S),fill='#1f3f7c'); d.rectangle((0,0,w*S,6*S),fill='#8a8494'); d.rectangle((0,70*S,w*S,h*S),fill='#221f28')
@@ -146,10 +145,12 @@ def pictures(night):
 signs=make(); tubes=neon_signs(); size=json.load(open(R+'/size.json')); names=[n for n in size if n!='roofs']+['roof%d'%i for i in range(5)]
 # Paper, cloth and stone take the colour of the evening.
 DIM=('aw_','m_concrete','m_white','m_bills')
+# The player's own streets are only ever seen in the evening: by day these places on the sheet stay black.
+EVENING=('g_','s_train','s_bus','s_board','s_mar','s_blade','s_barber','barber','grocery','brown4','m_bills','n_kims','n_open','n_shorty')
 def sheet(kind):
     im={n:Image.open(f'{R}/{kind}/{n}.png').convert('RGB') for n in names}
     for n,i in {**signs,**tubes,**pictures(kind=='dusk')}.items(): im[n]=ImageChops.multiply(i,Image.new('RGB',i.size,(150,128,178))) if kind=='dusk' and n.startswith(DIM) else i
-    return im
+    return {n:Image.new('RGB',i.size) if kind=='day' and n.startswith(EVENING) else i for n,i in im.items()}
 day=sheet('day'); dusk=sheet('dusk')
 W=2048; P=4; x=y=0; H=0; at={}
 for n in sorted(day,key=lambda n:(-day[n].height,n)):
