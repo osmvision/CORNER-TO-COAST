@@ -445,6 +445,12 @@
 
   .room-caption {
     border-bottom: 0;
+
+    // Kept in place, or the drawing would change size.
+    &.quiet {
+      display: block;
+      visibility: hidden;
+    }
   }
 
   .room-shop {
