@@ -446,7 +446,7 @@ export function makeHome(m, api) {
 
   function makePins() {
     // A name stands on the kerb in front, a mark at the corner of the street: neither hides a shop window.
-    const front = (b) => b.c.clone().setY(1.6).add(new THREE.Vector3(0, 0, b.named ? h.scene.block / 2 + 1 : 14));
+    const front = (b) => b.c.clone().setY(1.6).add(new THREE.Vector3(0, 0, b.named ? h.scene.block / 2 + 4 : 14));
     const beside = (c) => c.pole.clone().add(new THREE.Vector3(4, 3, 0));
     const add = (el, of, more) => {
       el.type = 'button';
@@ -687,7 +687,14 @@ export function makeHome(m, api) {
   h.face = { home: true, shown: true, camera: h.camera, controls, pins: [], city: null };
   return {
     h, setData, build, begin, enter, leave, zoom, draw, rest, corner, open, report, wideLevel, stir,
-    setMode: (mode) => { h.scene?.setMode(mode); for (const p of h.pins) p.sizes = []; stir(); },
+    setMode(mode) {
+      // The page repeats itself every few seconds; the same words again must not wake a map at rest.
+      if (h.mode === mode) return;
+      h.mode = mode;
+      h.scene?.setMode(mode);
+      for (const p of h.pins) p.sizes = [];
+      stir();
+    },
     get on() { return h.on; },
     get ready() { return !!h.data; },
   };

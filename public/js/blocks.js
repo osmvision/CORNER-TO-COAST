@@ -175,6 +175,23 @@ function curtain(keep) {
   return shape(keep, p, c);
 }
 
+/** What the line throws up the front of the building: strong at its foot, gone under the roof. */
+function uplight(keep) {
+  const [p, c] = [[], []];
+  const [across, high] = [[-18.5, -13, 0, 13, 18.5], [0, 3, 7, 15]];
+  const power = (i, j) => [0, 0.8, 1, 0.8, 0][i] * [1, 0.55, 0.2, 0][j];
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 3; j++) {
+      for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+        p.push(across[i + a], high[j + b], 5.4);
+        const l = power(i + a, j + b);
+        c.push(l, l, l);
+      }
+    }
+  }
+  return shape(keep, p, c);
+}
+
 /** Nobody's block: a chalk line, broken. */
 function dashes(keep) {
   const p = [];
@@ -236,6 +253,8 @@ export function dressHome({ scene, keep, corners, block }) {
   const chalk = many(dashes(keep), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false }));
   const curtains = many(curtain(keep), light({ vertexColors: true, side: THREE.DoubleSide }), 2);
 
+  const fronts = many(uplight(keep), light({ vertexColors: true }), 2);
+
   // The colours of a gang hang from a pole over the side street, where they hide nothing.
   const [TOP, LOW] = [19.5, 7];
   const poles = many(keep(new THREE.CylinderGeometry(0.32, 0.42, 21, 6).translate(0, 10.5, 0)), new THREE.MeshLambertMaterial());
@@ -262,7 +281,9 @@ export function dressHome({ scene, keep, corners, block }) {
     g.strokeStyle = g.fillStyle = sign;
     g.lineWidth = 16;
     g.stroke();
-    g.font = '900 116px "Playfair Display", Georgia, serif';
+    const type = (px) => { g.font = `900 ${px}px "Playfair Display", Georgia, serif`; };
+    type(116);
+    type(Math.min(116, (116 * 84) / g.measureText(initial(c.who)).width));
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(initial(c.who), 64, 82);
@@ -299,11 +320,12 @@ export function dressHome({ scene, keep, corners, block }) {
     halos.setColorAt(i, tint.copy(ink).multiplyScalar(power * 0.8));
     curtains.setColorAt(i, tint.copy(ink).multiplyScalar(Math.min(1.4, power * 0.42 * (rise > 1 ? 2 : 1))));
     curtains.setMatrixAt(i, spot.makeScale(1, 9 * rise, 1).setPosition(x, 2, z));
+    fronts.setColorAt(i, tint.copy(ink).multiplyScalar(power * 0.42));
     tubes.setColorAt(i, tint.copy(ink).lerp(WHITE, 0.32).multiplyScalar(Math.min(1.15, 0.25 + power)));
     tubes.setMatrixAt(i, lit ? spot.makeTranslation(x, 1.6, z) : NOWHERE);
     chalk.setColorAt(i, tint.copy(ink).multiplyScalar(hot === c.id ? 1 : c.next ? 0.9 : 0.45));
     chalk.setMatrixAt(i, lit ? NOWHERE : spot.makeTranslation(x, 1.6, z));
-    for (const m of [pads, stone, halos, curtains, tubes, chalk]) m.instanceColor.needsUpdate = true;
+    for (const m of [pads, stone, halos, curtains, fronts, tubes, chalk]) m.instanceColor.needsUpdate = true;
     for (const m of [curtains, tubes, chalk]) m.instanceMatrix.needsUpdate = true;
   }
 
@@ -320,6 +342,7 @@ export function dressHome({ scene, keep, corners, block }) {
     stone.setMatrixAt(i, spot.makeTranslation(x, 0.8, z));
     pads.setMatrixAt(i, spot.makeTranslation(x, 1.64, z));
     halos.setMatrixAt(i, spot.makeTranslation(x, 1.8, z));
+    fronts.setMatrixAt(i, spot.makeTranslation(x, 1.6, z));
     poles.setColorAt(i, tint.set(0x4a4458));
     c.cloth = new THREE.Mesh(cloth, null);
     c.pole = new THREE.Vector3(x + HALF - 0.6, 1.6, z + HALF - 5);
