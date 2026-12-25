@@ -157,7 +157,7 @@ export class Walls {
     // No two roofs have the same age: old tar, new gravel, silver paint.
     const age = Math.abs(Math.sin(x * 12.9 + z * 78.2)) * 3;
     const tar = [0xffffff, 0xffe8cc, 0xf0f4ff][Math.floor(age) % 3];
-    this.box(w, h, d, x, y, z, { front: name, side: 'side', roof: this.night ? 0.9 + (age % 1) * 0.5 : 1.5 + (age % 1) * 1.6, tar, top: `roof${Math.floor(age * 7) % 4}`, ...more });
+    this.box(w, h, d, x, y, z, { front: name, side: 'side', roof: this.night ? 0.9 + (age % 1) * 0.5 : 0.85 + (age % 1) * 0.4, tar, top: `roof${Math.floor(age * 7) % 4}`, ...more });
     return h;
   }
 

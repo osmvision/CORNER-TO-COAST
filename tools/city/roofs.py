@@ -24,7 +24,7 @@ def light(x,y,z,c,e):
 LIT=(1,.5,.15)
 for k,(kind,W,D) in enumerate([('roof0',12,12),('roof1',12,8),('roof2',12,12),('roof3',8,12),('roof4',12,12)]):
     s=reset(); s.cycles.samples=48; R=random.Random(k+7)
-    tar=tex('T_Concrete_Asphalt_BaseColor.png',[(1.5,1.35,1.3),(2.6,2.4,2.3),(1.9,1.6,1.45),(2.3,2.2,2.25),(2.0,1.75,1.7)][k],5); con=tex('T_Concrete_BaseColor.png',(1.15,1.02,.9),4); dark=flat((.05,.05,.055)); met=flat((.5,.52,.55)); red=tex('T_RedBrick_BaseColor.png',(1,.8,.7),4); wood=flat((.32,.2,.12))
+    tar=tex('T_Concrete_Asphalt_BaseColor.png',[(1.5,1.35,1.3),(2.6,2.4,2.3),(1.9,1.6,1.45),(2.3,2.2,2.25),(2.0,1.75,1.7)][k],5); con=tex('T_Concrete_BaseColor.png',(1.15,1.02,.9),4); dark=flat((.05,.05,.055)); met=flat((.3,.31,.35)); red=tex('T_RedBrick_BaseColor.png',(1,.8,.7),4); wood=flat((.32,.2,.12))
     box(0,0,-.1,W,D,.1,tar)
     for sx,sy,w,d in((0,D/2-.2,W,.4),(0,-D/2+.2,W,.4),(W/2-.2,0,.4,D),(-W/2+.2,0,.4,D)): box(sx,sy,0,w,d,.75,con)
     # Patches and seams in the tar, silver paint where it leaked.

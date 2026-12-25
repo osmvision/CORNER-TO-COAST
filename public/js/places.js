@@ -135,7 +135,8 @@ export function building(kit, kind, x, z, y = 1.2) {
     bar() {
       const h = k.house('store', 23, 15, -7, 4, { tint: 0xe0b8ac });
       const side = k.house('narrow', 12, 15, 11.6, 4);
-      k.sign('s_bar', 12, -7, 6, 4.4);
+      k.awning('aw_red', 22.4, -7, 6.2, 4, 2.6, 1.1);
+      k.garland([-18, 5.4, 6.6], [4, 5.4, 6.6], 9, 0.5, 0xff8a5a);
       k.roofNeon('n_bar', 15, -7, h, 1, 0xff4a3a);
       k.pool(-7, 8, 28, 13, 0xff4a30, 0.7);
       k.halo(-7, 7, 4.6, 26, 14, 0xff4a30, 0.35);
@@ -167,8 +168,7 @@ export function building(kit, kind, x, z, y = 1.2) {
     gym() {
       const h = k.house('f_ware', 27, 16, -5, 4);
       const side = k.house('f_low', 12, 14, 13, 3);
-      k.sign('s_gym', 17, -5, h - 1, 5.4);
-      k.halo(-5, h + 0.6, 4.4, 30, 12, 0xff5a3a, 0.4);
+      k.roofNeon('n_gym', 19, -5, h, 1.6, 0xff5a3a);
       k.pool(-5, 7.6, 26, 11, 0xffb060, 0.6);
       k.car(5, 13, 9, 0.2);
       k.person(1, -9, 6.8, { turn: 0.7 });
@@ -206,9 +206,10 @@ export function building(kit, kind, x, z, y = 1.2) {
     club() {
       const h = k.house('cinema', 30, 16, 0, 3, { tint: 0xd8b8e8, h: 15.4, cut: [0, 0, 1, 9.25 / 12.4], crown: 0 });
       k.wall(15.7, 20.6, 2.4, 0, 0, 3.6, { front: 'cinema', side: 'm_concrete', top: 'm_concrete', cut: [0.238, 0, 0.762, 1], tint: 0xe8c8f0 });
-      k.sign('s_club', 22, 0, 6, 5);
+      k.box(29, 1.6, 5.4, 0x3a1040, 0, 5.4, 5.6);
+      k.box(28, 0.2, 5, 0xffb060, 0, 5.2, 5.6, true);
       k.roofNeon('n_club', 25, 0, h + 2, 5.2, 0xff3fa4);
-      k.bulbs([-15, 5.8, 5.6], [15, 5.8, 5.6], 28, 0xffb0e0, 0.8);
+      for (const [dy, s] of [[5.6, 0], [6.8, 1]]) k.bulbs([-14.4, dy, 8.5], [14.4, dy, 8.5], 28, 0xffb0e0, 0.8, 1, s);
       k.box(5, 0.2, 11, 0xb3121f, 0, 0.1, 10);
       k.pool(0, 9, 40, 16, 0xff3fa4, 0.8);
       k.car(7, -12, 13, Math.PI / 2);

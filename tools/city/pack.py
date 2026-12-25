@@ -34,10 +34,6 @@ def make():
     im,d=plate(260,44,'#8a1f1a','#f2e7c4'); text(d,(82*S,22*S),"Pops'",font('lob',34*S),'#ffe9b0',shadow='#3b0a08'); text(d,(180*S,23*S),'CORNER STORE',font('bebas',25*S),'#fbf3da'); o['s_pops']=im
     im,d=plate(270,44,'#1f6d92','#dff4fb'); text(d,(76*S,22*S),'SUDS',font('slab',30*S),'#ffffff',shadow='#0c3347'); text(d,(186*S,23*S),'COIN LAUNDRY',font('bebas',25*S),'#dff4fb'); o['s_suds']=im
     im,d=plate(260,32,'#1b2f57','#dfe6f2'); text(d,(130*S,17*S),'POLICE  ·  9TH PRECINCT',fit('bebas','POLICE  ·  9TH PRECINCT',240*S,24*S),'#ffffff'); o['s_police']=im
-    def neon(t,f,size,w,h,c,bg='#17121c'):
-        im,d=plate(w,h,bg); g=Image.new('RGB',im.size,bg); gd=ImageDraw.Draw(g); gd.text((w*S/2,h*S/2+S),t,font=font(f,size*S),fill=c,anchor='mm',stroke_width=S,stroke_fill=c); g=g.filter(ImageFilter.GaussianBlur(5*S)); d=ImageDraw.Draw(g); d.text((w*S/2,h*S/2+S),t,font=font(f,size*S),fill='#fff6ee',anchor='mm',stroke_width=S,stroke_fill=c); d.rounded_rectangle((3*S,3*S,w*S-3*S,h*S-3*S),6*S,outline=c,width=S*2); return g
-    o['s_bar']=neon('Blue Note Bar'.replace('Blue Note','Lucky'),'lob',30,180,48,'#ff5a3c'); o['s_club']=neon('CLUB PARADISE','lime',28,280,52,'#ff3fa4')
-    im,d=plate(220,46,'#8f1d16','#f4efe2'); text(d,(110*S,24*S),'BOXING GYM',fit('slab','BOXING GYM',195*S,30*S),'#f4efe2'); o['s_gym']=im
     im,d=plate(240,42,'#e8b330','#15130f'); text(d,(120*S,22*S),'AUTO BODY & TOW',fit('bebas','AUTO BODY & TOW',215*S,32*S),'#15130f'); o['s_auto']=im
     im,d=plate(240,42,'#22402f','#e8b330'); text(d,(120*S,22*S),'NEWS  ·  CIGARS',fit('slab','NEWS  ·  CIGARS',215*S,26*S),'#ffe08a'); o['s_news']=im
     for n,a,b in(('aw_green','#2f8a52','#f6efdc'),('aw_red','#b3221f','#f6efdc'),('aw_blue','#2a78a8','#f6efdc'),('aw_gold','#d99a1c','#f6efdc')):
