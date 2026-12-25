@@ -39,11 +39,13 @@ const CHALK = new THREE.Color(0xd8d0e4);
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 const lamp = new THREE.Color();
-/** The colour of a gang as light: the inks of the paper are too dark to glow. */
-export function neon(ink) {
+/** The colour of a gang as light: the inks of the paper are too dark to glow. `least` is how pale it must be. */
+export function neon(ink, least = 0.5, rich = 0.8) {
   const hsl = lamp.set(ink).getHSL({});
-  return lamp.setHSL(hsl.h, hsl.s < 0.12 ? hsl.s : Math.max(hsl.s, 0.78), THREE.MathUtils.clamp(hsl.l, 0.5, 0.62));
+  return lamp.setHSL(hsl.h, hsl.s < 0.12 ? hsl.s : Math.max(hsl.s, rich), THREE.MathUtils.clamp(hsl.l, least, 0.6));
 }
+/** Green and yellow light looks far stronger than red and blue: this evens them out. */
+const even = (c) => THREE.MathUtils.clamp((0.24 / (c.r * 0.21 + c.g * 0.72 + c.b * 0.07 + 0.01)) ** 0.62, 0.5, 1.25);
 
 /** The letter a gang goes by, without the little word in front of its name. */
 export const initial = (who) => [...who.replace(/^((the|les|le|la)\s+|l['’])/i, '')][0]?.toUpperCase() ?? '';
@@ -74,7 +76,7 @@ function mistTexture(from, to, torn = 0.09) {
   const g = c.getContext('2d');
   const img = g.createImageData(size, size);
   const rgb = (hex) => [hex >> 16, (hex >> 8) & 255, hex & 255];
-  const [dark, rim] = [rgb(DAY.mist), rgb(0x40305c)];
+  const [dark, rim] = [rgb(DAY.mist), rgb(0x2f2348)];
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const [dx, dy] = [(x / size) * 2 - 1, (y / size) * 2 - 1];
@@ -113,7 +115,7 @@ function haloTexture() {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const d = beyond(((x + 0.5) / size * 2 - 1) * reach, ((y + 0.5) / size * 2 - 1) * reach);
-      const v = d > 0 ? Math.exp(-d / 3.4) * (1 - THREE.MathUtils.smoothstep(d, SPILL * 0.55, SPILL)) : Math.exp(d / 4.2) * 0.8 + 0.07;
+      const v = d > 0 ? Math.exp(-d / 3.4) * (1 - THREE.MathUtils.smoothstep(d, SPILL * 0.55, SPILL)) : Math.exp(d / 4) * 0.68 + 0.05;
       const i = (y * size + x) * 4;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = 255 * Math.min(1, v) ** 0.4545;
       img.data[i + 3] = 255;
@@ -204,7 +206,7 @@ const SWEEP = {
       float edge = inside * exp(-abs(s - front) * 26.0) * step(0.001, run) * (1.0 - smoothstep(0.85, 1.0, run));
       float ring = exp(-abs(d - wave * ${SPILL}.0) * 0.55) * (1.0 - wave) * step(0.001, wave);
       vec3 hot = mix(ink, vec3(1.0), 0.6);
-      gl_FragColor = vec4(ink * fill * 0.75 + hot * edge * 1.6 + hot * ring, 1.0);
+      gl_FragColor = vec4(ink * fill * 0.5 + hot * edge * 1.5 + hot * ring * 0.7, 1.0);
       #include <colorspace_fragment>
     }`,
 };
@@ -237,10 +239,11 @@ export function dressHome({ scene, keep, corners, block }) {
   // The colours of a gang hang from a pole over the side street, where they hide nothing.
   const [TOP, LOW] = [19.5, 7];
   const poles = many(keep(new THREE.CylinderGeometry(0.32, 0.42, 21, 6).translate(0, 10.5, 0)), new THREE.MeshLambertMaterial());
-  const cloth = keep(new THREE.PlaneGeometry(7.6, 11.4, 3, 4).translate(4.1, -5.7, 0));
+  const cloth = keep(new THREE.PlaneGeometry(8.4, 12.6).translate(4.5, -6.3, 0));
   const flags = new Map();
   function flagOf(c) {
-    const key = `${c.ink}|${c.who}`;
+    const ours = c.holder === 'you';
+    const key = `${c.ink}|${c.who}|${ours}`;
     if (flags.has(key)) return flags.get(key);
     const [cv, t] = canvasOf(128, 192);
     const g = cv.getContext('2d');
@@ -249,16 +252,20 @@ export function dressHome({ scene, keep, corners, block }) {
     g.moveTo(0, 0); g.lineTo(128, 0); g.lineTo(128, 192); g.lineTo(64, 158); g.lineTo(0, 192);
     g.closePath();
     g.clip();
-    g.fillStyle = `#${neon(c.ink).getHexString()}`; g.fillRect(0, 0, 128, 192);
+    // The player's own in the full colour of the gang; the others fly black, with their colour on it.
+    const colour = `#${neon(c.ink, ours ? 0.42 : 0.56, 0.62).getHexString()}`;
+    const [cloth, sign] = ours ? [colour, '#fff6df'] : ['#1a1424', colour];
+    g.fillStyle = cloth; g.fillRect(0, 0, 128, 192);
     const shade = g.createLinearGradient(0, 0, 128, 0);
     [[0, 0.4], [0.2, 0], [0.45, 0.18], [0.7, 0], [1, 0.3]].forEach(([k, a]) => shade.addColorStop(k, `rgba(10,6,20,${a})`));
     g.fillStyle = shade; g.fillRect(0, 0, 128, 192);
-    g.fillStyle = '#fff6df';
-    g.fillRect(0, 0, 128, 9);
-    g.font = '900 122px "Playfair Display", Georgia, serif';
+    g.strokeStyle = g.fillStyle = sign;
+    g.lineWidth = 16;
+    g.stroke();
+    g.font = '900 116px "Playfair Display", Georgia, serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(initial(c.who), 64, 84);
+    g.fillText(initial(c.who), 64, 82);
     const mat = keep(new THREE.MeshBasicMaterial({ map: keep(t), side: THREE.DoubleSide, alphaTest: 0.5, fog: false }));
     flags.set(key, mat);
     return mat;
@@ -273,10 +280,10 @@ export function dressHome({ scene, keep, corners, block }) {
   /** The light of a corner in this mode of the map: its colour in `ink`, and how strong it burns. */
   function lightOf(c) {
     if (mode === 'pressure') { ink.copy(c.contested ? DANGER : ASH); return c.contested ? 1.25 : 0.14; }
-    if (mode === 'money') { const k = (c.take ?? 0) / top(); ink.copy(ASH).lerp(GOLD, Math.min(1, k * 1.6)); return 0.1 + k * 0.95; }
+    if (mode === 'money') { const k = ((c.take ?? 0) / top()) ** 1.7; ink.copy(ASH).lerp(GOLD, Math.min(1, k * 1.8)); return 0.08 + k * 0.92; }
     if (c.holder === 'open') { ink.copy(c.next ? GOLD : CHALK); return 0; }
     ink.copy(neon(c.ink));
-    return c.holder === 'you' ? 1.12 : 0.85;
+    return even(ink) * (c.holder === 'you' ? 1.15 : 0.9);
   }
 
   /** Lights corner `i`. `burn` 0 to 1 is how much of its light is on, `rise` how high the light stands. */
@@ -287,7 +294,7 @@ export function dressHome({ scene, keep, corners, block }) {
     if (hot === c.id) power = Math.max(power * 1.45, 0.4);
     if (c.contested && mode !== 'money') ink.lerp(DANGER, c.beat ?? 0.5);
     const { x, z } = c.b.c;
-    pads.setColorAt(i, tint.set(0x8d86ab).lerp(ink, lit ? 0.2 : 0).multiplyScalar(lit || hot === c.id ? 1 : 0.62));
+    pads.setColorAt(i, tint.set(0x8d86ab).lerp(ink, lit ? 0.3 : 0).multiplyScalar(hot === c.id ? 1 : lit ? 0.72 : 0.6));
     stone.setColorAt(i, tint.set(0x6c6684).lerp(ink, lit ? 0.35 : 0));
     halos.setColorAt(i, tint.copy(ink).multiplyScalar(power * 0.8));
     curtains.setColorAt(i, tint.copy(ink).multiplyScalar(Math.min(1.4, power * 0.42 * (rise > 1 ? 2 : 1))));
@@ -304,7 +311,7 @@ export function dressHome({ scene, keep, corners, block }) {
     const held = c.holder !== 'open';
     c.cloth.visible = held;
     if (held) c.cloth.material = flagOf(c);
-    poles.setMatrixAt(i, held ? spot.makeTranslation(c.cloth.position.x, 1.6, c.cloth.position.z) : NOWHERE);
+    poles.setMatrixAt(i, held ? spot.makeTranslation(c.pole) : NOWHERE);
     poles.instanceMatrix.needsUpdate = true;
   }
 
@@ -315,7 +322,8 @@ export function dressHome({ scene, keep, corners, block }) {
     halos.setMatrixAt(i, spot.makeTranslation(x, 1.8, z));
     poles.setColorAt(i, tint.set(0x4a4458));
     c.cloth = new THREE.Mesh(cloth, null);
-    c.cloth.position.set(x + HALF - 0.6, TOP, z + HALF - 5);
+    c.pole = new THREE.Vector3(x + HALF - 0.6, 1.6, z + HALF - 5);
+    c.cloth.position.copy(c.pole).setY(TOP);
     scene.add(c.cloth);
     c.shown = null;
   });
@@ -381,7 +389,7 @@ export function dressHome({ scene, keep, corners, block }) {
     sweep.visible = t > 0.2;
     const up = span(t, 0.42, 0.56);
     const down = span(t, 0.56, 1);
-    paint(i, held ? up * (1 + (1 - down) * 0.9) : 0, 1 + up * (1 - down) ** 2 * 2.6);
+    paint(i, held ? up * (1 + (1 - down) * 0.35) : 0, 1 + up * (1 - down) ** 2 * 2.6);
     if (t < 0.25) c.cloth.position.y = TOP - (TOP - LOW) * (t / 0.25) ** 2;
     else {
       if (!c.turn.raised) { c.turn.raised = true; hang(c, i); }
@@ -398,7 +406,7 @@ export function dressHome({ scene, keep, corners, block }) {
     scene.add(mesh);
     return mesh;
   };
-  const mist = plane(1700, mistTexture(0.105, 0.235), 27, 54, 20);
+  const mist = plane(1700, mistTexture(0.1, 0.205), 27, 36, 20);
   // Past the last street the city melts into the night.
   plane(3400, mistTexture(0.118, 0.178, 0.03), 0, 0, 19);
   let lift = null;

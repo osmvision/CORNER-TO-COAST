@@ -106,6 +106,13 @@
   }
 }
 
+@media (max-width: 760px) {
+  .home-pin :is(b, small) {
+    padding: 0 9px 1px 8px;
+    font-size: 1rem;
+  }
+}
+
 @keyframes home-say {
   from {
     clip-path: inset(-4px 100% -4px -4px);
@@ -121,6 +128,12 @@
   background: var(--gang);
   border-color: #fff6df;
   color: var(--night);
+}
+
+// A quiet corner that is held says so with the banner on its pole: the button is only there for the
+// keyboard and for those who listen to the page.
+.home-pin:is(.is-you, .is-gang):not(.says, .contested, .home-place) i {
+  visibility: hidden;
 }
 
 // Nobody's: no colour, no light.
@@ -174,8 +187,8 @@
   &::after {
     content: "";
     position: absolute;
-    left: 13px;
-    bottom: calc(100% + 7px);
+    left: 50%;
+    bottom: calc(100% + 4px);
     width: 20px;
     height: 13px;
     margin-left: -10px;
@@ -243,6 +256,14 @@
     display: none;
   }
 
+  &.is-open:not(.next, .contested) i {
+    visibility: hidden;
+  }
+}
+
+.home-far .home-pin,
+.mode-money .home-pin,
+.mode-pressure .home-pin {
   &::before,
   &::after {
     display: none;
@@ -270,7 +291,7 @@
   letter-spacing: 0;
 }
 
-.mode-money .home-far small,
+.home-far.mode-money .home-pin small,
 .mode-money .home-pin i:has(~ small:not(:empty)),
 .home-pin small:empty,
 .home-pin.home-place small {
