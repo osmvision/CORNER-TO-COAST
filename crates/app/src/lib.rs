@@ -2,6 +2,7 @@ mod about;
 mod act;
 mod almost;
 pub mod auth;
+mod backroom;
 mod calendar;
 mod cast;
 mod crew;
@@ -542,6 +543,17 @@ pub async fn open_scene(
 ) -> Result<Option<engine::Opening>, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
     play(&id, |w| w.scene_open(&id, &situation, choice)).await
+}
+
+/// Buys the next thing for the gang's room.
+#[server]
+pub async fn buy_thing(id: String, thing: String) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    play(&id, |w| {
+        w.buy_thing(&id, &thing)?;
+        view_for(w, &id)
+    })
+    .await
 }
 
 /// Gives the gang its name and its colour. `card` answers the opening's card in the same move.

@@ -323,6 +323,7 @@ impl Table<'_> {
                 44 + part
                     + bonus(temper == Temperament::Hothead, 6)
                     + 2 * p.trade(Trade::Gym).min(4)
+                    + p.room_force(approach)
                     - i64::from(p.heat) / 4
                     - guard,
                 0,

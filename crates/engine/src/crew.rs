@@ -444,7 +444,7 @@ impl Player {
         let sum = (self.crew.iter().filter(|m| m.away > 0))
             .map(|m| self.price(BAIL_COST + BAIL_LEVEL * m.level() as i64))
             .sum();
-        (sum > 0).then_some(sum)
+        (sum > 0).then_some(self.lawyer_bill(sum))
     }
 
     pub(crate) fn pay_bail(&mut self, cost: i64) -> Text {
@@ -480,13 +480,14 @@ impl Player {
         let mut back = Vec::new();
         // Out of town with the boss, they mend twice as fast.
         let extra = u8::from(self.gone.is_some());
+        let couch = u8::from(self.owns("couch"));
         for m in &mut self.crew {
             m.busy = false;
             if m.hurt {
                 // Hurt this very night: that bed is for next week.
                 if down.contains(&m.name) {
                     m.hurt = false;
-                    m.weak = SORE_WEEKS - extra;
+                    m.weak = SORE_WEEKS - extra - couch;
                 }
             } else {
                 m.weak = m.weak.saturating_sub(1 + extra);

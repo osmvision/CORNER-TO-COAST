@@ -166,4 +166,8 @@
     (card: "foe_betrayal", scene: "street"),
     (card: "foe_mole", scene: "backstreet"),
     (card: "foe_showdown", scene: "diner"),
+    // backroom.ron
+    (card: "rm_phone", scene: "laundromat"),
+    (card: "rm_couch", scene: "laundromat"),
+    (card: "rm_safe", scene: "laundromat"),
 ]

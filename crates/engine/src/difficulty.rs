@@ -140,7 +140,7 @@ impl Player {
     /// What is left of the weekly take once the crew has had its cut.
     pub fn weekly_net(&self) -> i64 {
         let take = self.weekly_take();
-        take - take * self.crew_cut() / 100
+        take - take * self.crew_cut() / 100 + self.room_take()
     }
 
     /// How much cash can be kept out of sight. Corners, fronts and a safehouse each hide more, and
@@ -165,6 +165,7 @@ impl Player {
         let cities: i64 = self.empire.holds.iter().map(|h| h.income * 2).sum();
         let wash = self.trade(Trade::Wash) * HIDE_WASH;
         (HIDE_BASE + known + cities + chest + wash) * self.difficulty.hiding() / 100
+            + self.in_the_safe()
     }
 
     /// What walks off at the end of a week: a quarter of what the operation cannot hide.

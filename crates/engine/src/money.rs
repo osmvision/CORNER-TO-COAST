@@ -65,12 +65,12 @@ impl Player {
             Spend::Lawyer => self
                 .threat
                 .is_some_and(|t| t.kind == ThreatKind::Raid)
-                .then_some(self.price(LAWYER_COST)),
+                .then_some(self.lawyer_bill(self.price(LAWYER_COST))),
             Spend::Bail => self.bail_cost(),
             Spend::Doctor => {
                 let hurt = self.crew.iter().filter(|m| m.hurt || m.weak > 0).count() as i64;
                 let bills = hurt + self.life_hurt() as i64;
-                (bills > 0).then_some(bills * self.price(DOCTOR_COST))
+                (bills > 0).then_some(self.doctor_bill(bills * self.price(DOCTOR_COST)))
             }
         }
     }

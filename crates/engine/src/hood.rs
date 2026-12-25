@@ -260,7 +260,8 @@ impl Player {
                 (c.clamp(5, 85), 0, 1)
             }
         };
-        let chance = (chance + self.spot(id).map_or(0, Spot::bonus)).min(95);
+        let chance =
+            (chance + self.spot(id).map_or(0, Spot::bonus) + self.room_force(approach)).min(95);
         let chance = (chance + self.difficulty.odds()).clamp(5, 95);
         let blocker = if self.holder(id) == Holder::You {
             Some(Blocker::Yours)

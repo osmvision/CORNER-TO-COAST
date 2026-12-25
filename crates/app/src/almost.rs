@@ -19,6 +19,8 @@ pub fn AlmostBar(
     sheet: RwSignal<Option<String>>,
     /// Opens the player's file, where the rival's poster hangs.
     dossier: RwSignal<bool>,
+    /// Opens the back room.
+    room: RwSignal<bool>,
 ) -> impl IntoView {
     let all = Signal::derive(move || {
         me.with(|m| {
@@ -53,15 +55,17 @@ pub fn AlmostBar(
             GoalKind::Front | GoalKind::Foe => {
                 format!("{percent}\u{202f}%")
             }
+            GoalKind::Room => crate::i18n::money(l, a.need),
             _ => format!("{}/{}", a.have.max(0), a.need),
         };
-        let place = corner.is_some() || kind == GoalKind::Foe;
+        let place = corner.is_some() || matches!(kind, GoalKind::Foe | GoalKind::Room);
         let go = move |_| match &corner {
             Some(id) if kind != GoalKind::Foe => sheet.set(Some(id.clone())),
             _ if kind == GoalKind::Foe => {
                 dossier.set(true);
                 crate::nemesis::show_poster();
             }
+            _ if kind == GoalKind::Room => room.set(true),
             _ => {}
         };
         let inside = view! {
