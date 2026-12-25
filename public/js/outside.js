@@ -182,7 +182,7 @@ export function lastBlock(town, cell, tall) {
 }
 
 /** Lamps along streets that nobody drew: the suburbs by night, out to where the haze takes them. */
-export function farLights({ keep, scene, glow, rand, from, to, wet, order = 0, strength = 1, size = 17 }) {
+export function farLights({ keep, scene, glow, rand, from, to, wet, order = 0, strength = 1, size = 17, roads = true }) {
   const [p, c] = [[], []];
   const ink = new THREE.Color();
   const put = (x, z, bright) => {
@@ -195,7 +195,7 @@ export function farLights({ keep, scene, glow, rand, from, to, wet, order = 0, s
   };
   // Roads a few blocks apart, each lit for as long as somebody lives along it; and windows in between.
   for (let a = -to; a < to; a += 54) {
-    const main = Math.round(a / 54) % 3 === 0;
+    const main = roads && Math.round(a / 54) % 3 === 0;
     for (let b = -to; b < to; b += main ? 13.5 : 27) {
       const [u, v] = [Math.sin(a * 0.013 + b * 0.007) + Math.sin(b * 0.011 - a * 0.004), Math.sin(b * 0.009 - a * 0.012) + Math.sin(a * 0.006 + b * 0.01 + 2)];
       // Close to the city every street is lit; further out only the long roads are.

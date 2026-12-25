@@ -117,7 +117,7 @@ export function buildCity(data, emblem) {
   // Nobody lives where the water is, or at the foot of the landmark.
   const markAt = [river && /bridge|boat|ship/.test(theme.mark) ? riverAt : -HALF * 0.22, -HALF - (sea ? 82 : 92)];
   const outer = lastStreets({
-    grid: GRID, rings: home ? 2 : 3, odds: home ? [1, 1, 1] : undefined, rand, at: (i, j) => blockCenter(i, j),
+    grid: GRID, rings: home ? 1 : 3, rand, at: (i, j) => blockCenter(i, j),
     keepOut: (i, j) => {
       const c = blockCenter(i, j);
       return (sea && j < 0) || (river && i === RIVER) || (Math.abs(c.x - markAt[0]) < 125 && j < 0 && j > -3);
@@ -269,6 +269,7 @@ export function buildCity(data, emblem) {
         building(kit, site.kind, c.x, c.z);
         for (const s of [-1, 1]) town.tree(c.x + s * 17.5, c.z + 17, 0.75);
         if (site.kind !== 'boss') town.lamp(c.x + 17.5, c.z + 8, 6);
+        if (home && /^s\d|boss/.test(site.id)) town.yard(c);
         blocks.push({ n, i, j, k, c, crew, site });
         continue;
       }
@@ -279,7 +280,10 @@ export function buildCity(data, emblem) {
       };
       const low = inFront(i, j);
       // Whatever stands in the mist, or behind the first rows, is drawn plainly.
-      town.faint = home && (i < 1 || i > 7 || j < 2);
+      const edge = i < 1 || i > 6 || j < 1 || j > 6;
+      town.faint = edge || (home && (i < 2 || j < 3));
+      // The nine corners are the stage: around them the same evening, quieter the further it is.
+      if (home) town.dim(1.02 - Math.max(0, Math.hypot(i - 4, (j - 4.5) * 0.9) - 2) * 0.13, i < 2 || i > 6 || j < 2);
       const reach = home
         ? (j > 6 ? 13 : j === 6 ? 18 : low ? (i >= 6 ? 25 : 20) : [96, 66, 42, 34, 30, 26][j] * (0.85 + rand() * 0.3))
         : low ? 20 : 20 + centre ** (theme.tall > 1 ? 1.5 : 2) * (44 + worth * 66) * (0.5 + rand()) * (theme.tall ?? 1);
@@ -290,6 +294,7 @@ export function buildCity(data, emblem) {
   }
   town.mark = null;
   town.faint = false;
+  if (home) town.dim(0.6, false);
   town.far = true;
   outer.forEach((o, n) => {
     slabs.setMatrixAt(blocks.length + n, new THREE.Matrix4().makeTranslation(o.c.x, 0.6, o.c.z));
@@ -362,6 +367,7 @@ export function buildCity(data, emblem) {
     const p = { ...b.site, b, pos: b.c.clone().setY(TOPS[b.site.kind] ?? 24) };
     if (p.holder) Object.assign(p, padFor(b, inkOf(p.holder), 0.75));
     if (home && p.beam) p.beam.visible = false;
+    if (home && p.pad) p.pad.visible = false;
     return p;
   });
   const placeInk = (p) => (p.holder === 'you' ? new THREE.Color(data.home?.ink ?? RED) : new THREE.Color(data.old_ink ?? crews[0].ink).lerp(new THREE.Color(0xffffff), 0.25));
@@ -401,7 +407,7 @@ export function buildCity(data, emblem) {
     scene.add(cars);
   }
   if (home) farSide({ keep, scene, rand, half: HALF });
-  if (night) farLights({ keep, scene, glow, rand, from: home ? 285 : HALF + 90, to: 1250, wet: home ? (x, z) => z > 150 || wet(x, z) : wet, order: home ? 21 : 0, size: home ? 24 : 17 });
+  if (night) farLights({ keep, scene, glow, rand, from: home ? 285 : HALF + 90, to: 1250, wet: home ? (x, z) => z > 80 + rand() * 260 || wet(x, z) : wet, order: home ? 21 : 0, size: home ? 24 : 17, roads: !home });
   scene.add(...kit.meshes(keep));
   // The shadows are drawn again when the walls arrive.
   const face = { fresh: true, ready: Promise.all([sheet(night), sheet(night, true), street(), pavement()].map((p) => p.ready)).then(() => { face.fresh = true; }) };

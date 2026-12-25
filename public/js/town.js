@@ -133,10 +133,21 @@ export class Town {
   /** `kind` of trees; `night` lights the lamps. */
   constructor(kit, { style = 'brick', trees = 'tree', snow = false } = {}, rand, night) {
     Object.assign(this, { kit, trees, snow, rand, night, s: STYLES[style] ?? STYLES.brick });
-    this.dim = night ? 0.66 : 0.62;
+    this.shade = night ? 0.66 : 0.62;
+    this.signs = true;
+    this.glow = 1;
     /** The light that falls on every wall: the last sun, or the lamps. */
     this.sun = new THREE.Color(night ? 0xffe8e0 : 0xfff0d6).multiplyScalar(night ? 1.22 : 1.12);
   }
+
+  /** How much of the evening's light the next blocks get, and whether their shops hang out signs. */
+  dim(k, signs) {
+    this.glow = Math.max(0.3, k) ** 1.5;
+    this.sun = new THREE.Color(0xffe4e4).multiplyScalar(Math.max(0.5, k));
+    this.signs = signs;
+  }
+
+  light(x, y, z, w, d, color, strength, up = false) { this.kit.walls.light(x, y, z, w, d, color, strength * this.glow, up); }
 
   pick(list) { return list[Math.floor(this.rand() * list.length)]; }
 
@@ -165,8 +176,8 @@ export class Town {
     this.kit.box(0.35, h, 0.35, 0x2c2e38, x, Y, z);
     this.kit.box(1, 0.7, 1, 0xffd896, x, Y + h, z, true);
     if (this.night) {
-      this.kit.walls.light(x, Y + 0.35, z, 17, 15, 0xff9a48, 0.42);
-      this.kit.walls.light(x, Y + h, z + 0.6, 6, 6, 0xffb060, 0.6, true);
+      this.light(x, Y + 0.35, z, 17, 15, 0xff9a48, 0.42);
+      this.light(x, Y + h, z + 0.6, 6, 6, 0xffb060, 0.6, true);
     }
   }
 
@@ -185,9 +196,9 @@ export class Town {
       for (let k = 0; k * th < h - 0.1; k++) quad(y + k * th, Math.min(u, y + (k + 1) * th), [0, 0, Math.min(1, len / tw), Math.min(1, (h - k * th) / th)]);
     };
     wall(s, [x0, z1], [x1, z1], x1 - x0, 1);
-    wall(e, [x1, z1], [x1, z0], z1 - z0, this.dim);
+    wall(e, [x1, z1], [x1, z0], z1 - z0, this.shade);
     wall(w, [x0, z0], [x0, z1], z1 - z0, 0.92);
-    wall(n, [x1, z0], [x0, z0], x1 - x0, this.dim * 0.92);
+    wall(n, [x1, z0], [x0, z0], x1 - x0, this.shade * 0.92);
     const top = roof ?? this.pick(this.s.roofs);
     const old = 0.86 + this.rand() * 0.4;
     W.quad(top, [x0, u, z1], [x1, u, z1], [x1, u, z0], [x0, u, z0], (/^roof/.test(top) ? (this.night ? 1.2 : 1.9) : 1) * old, roofTint ?? this.s.roofTint ?? 0xffffff);
@@ -239,7 +250,7 @@ export class Town {
         for (const dx of [-1.7, 1.7]) { kit.box(2.6, 1.7, 2.2, 0x9a9ca4, dx, 0.3, 0); kit.post(0.85, 0.85, 0.15, 0x33343c, dx, 2, 0, false, 8); }
         kit.box(1, 0.8, 5, 0x82848c, 3.6, 0.2, 0);
       },
-      glass: () => { kit.add(gable(5.4, 1.5, 3), this.night ? 0xffc36a : 0xa8c8d4, 0, 0.7, 0, this.night); kit.box(5.8, 0.7, 3.4, 0x55505a, 0, 0, 0); if (this.night) kit.walls.light(sx, u + 1.4, sz, 13, 11, 0xffa850, 0.35); },
+      glass: () => { kit.add(gable(5.4, 1.5, 3), this.night ? 0xffc36a : 0xa8c8d4, 0, 0.7, 0, this.night); kit.box(5.8, 0.7, 3.4, 0x55505a, 0, 0, 0); if (this.night) this.light(sx, u + 1.4, sz, 13, 11, 0xffa850, 0.35); },
       wash: () => {
         for (const dx of [-3, 3]) kit.box(0.2, 2.8, 0.2, 0x8a8078, dx, 0, 0);
         [0xf0e8d8, 0xc0463a, 0x4a7fa4, 0xe8b84a, 0xf0e8d8].forEach((c, i) => kit.box(0.9, 1.3 + (i % 2) * 0.5, 0.1, c, -2.2 + i * 1.1, 2.5 - 1.3 - (i % 2) * 0.5, 0));
@@ -268,7 +279,7 @@ export class Town {
     kit.box(w + 1, h + 1, 0.4, 0x26232c, x, y + 2.5, z - 0.3);
     kit.walls.panel(name, w, h, x, y + 3, z);
     kit.box(w, 0.25, 0.8, 0x55505a, x, y + 2.2, z + 0.5);
-    if (this.night) kit.walls.light(x, y + 3 + h / 2, z + 0.4, w * 1.9, h * 2.4, 0xffc890, 0.3, true);
+    if (this.night) this.light(x, y + 3 + h / 2, z + 0.4, w * 1.9, h * 2.4, 0xffc890, 0.3, true);
   }
 
   paint() { return new THREE.Color(this.pick(this.s.paint)).multiplyScalar(0.82 + this.rand() * 0.18).getHex(); }
@@ -287,14 +298,14 @@ export class Town {
   /** Under the shop windows, the pavement is lit. */
   spill(name, x, z, w) {
     if (this.night && /^f_(low|tene|loft|stone|pale|tower)|store|t_(deco|stucco|creole|glass|step|slab|pueblo)/.test(name)) {
-      this.kit.walls.light(x, Y + 0.25, z + 3.2, w * 1.15, 14, 0xff9a48, 0.5);
+      this.light(x, Y + 0.25, z + 3.2, w * 1.15, 14, 0xff9a48, 0.5);
     }
   }
 
   /** A sign sticking out over the pavement: light in one colour, too far away to read. */
   neon(name, x0, x1, z, h) {
     const { kit, rand } = this;
-    if (this.far || !/^f_(low|tene|loft|stone|pale|tower)|store|t_(deco|stucco|creole|glass|step|pueblo)/.test(name) || rand() > (this.kit.south ? 0.6 : 0.36)) return;
+    if (this.far || !this.signs || !/^f_(low|tene|loft|stone|pale|tower)|store|t_(deco|stucco|creole|glass|step|pueblo)/.test(name) || rand() > (this.kit.south ? 0.6 : 0.36)) return;
     const c = this.pick([0xff2f6e, 0x30d8ff, 0xff5a28, 0xffb52e, 0x4fe08a, 0xff3fa4]);
     const tall = Math.min(h - 7, 4 + rand() * 5);
     const x = rand() < 0.5 ? x0 + 1.6 : x1 - 1.6;
@@ -302,10 +313,10 @@ export class Town {
     kit.box(1, tall + 0.8, 2.6, 0x1c1a26, x, Y + 6, z + 1.4);
     kit.box(1.2, tall, 1.9, this.night ? c : new THREE.Color(c).lerp(new THREE.Color(0x8a7a70), 0.35).getHex(), x, Y + 6.4, z + 1.5, true);
     if (!this.night) return;
-    kit.walls.light(x, Y + 6.4 + tall / 2, z + 2.9, 11, tall * 2.4, c, 0.6, true);
-    kit.walls.light(x, Y + 0.5, z + 4, 12, 12, c, 0.4);
+    this.light(x, Y + 6.4 + tall / 2, z + 2.9, 11, tall * 2.4, c, 0.6, true);
+    this.light(x, Y + 0.5, z + 4, 12, 12, c, 0.4);
     // The street is still wet from the afternoon.
-    if (this.kit.south) kit.walls.light(x, 0.4, z + 13, 4.5, 26, c, 0.42);
+    if (this.kit.south) this.light(x, 0.4, z + 13, 4.5, 26, c, 0.42);
   }
 
   /** One house between two walls. Returns the height of its roof. */
@@ -379,7 +390,7 @@ export class Town {
     this.row(c.x - R, c.x + R, c.z + R - d, c.z + R, reach * 0.8);
     kit.walls.floor(rand() < 0.5 ? 'g_yard' : 'g_dirt', 16.5, 16, c.x, Y + 0.08, c.z);
     this.tree(c.x - 3, c.z - 2, 1);
-    if (this.night) kit.walls.light(c.x + 3, Y + 0.4, c.z, 16, 14, 0xffa050, 0.5);
+    if (this.night) this.light(c.x + 3, Y + 0.4, c.z, 16, 14, 0xffa050, 0.5);
   }
 
   tower(c, reach) {
@@ -405,7 +416,7 @@ export class Town {
     }
     this.mark?.(top - Y, x, top, z);
     this.spill(name, x, z + d / 2, w * 1.3);
-    if (this.night) kit.walls.light(x, Y + 0.3, z, w * 2.3, d * 2.3, 0xff9a58, 0.4);
+    if (this.night) this.light(x, Y + 0.3, z, w * 2.3, d * 2.3, 0xff9a58, 0.4);
     for (const dx of [-15, -7, 7, 15]) this.tree(c.x + dx, c.z + R - 3, 0.75);
     this.car(c.x - 12, c.z + 11, Math.PI / 2);
   }
@@ -443,7 +454,7 @@ export class Town {
     }
     kit.box(15, 5.4, 0.8, 0x6a5a58, c.x, Y, z - 10.6);
     kit.walls.panel('b_wall', 14.4, 5.2, c.x, Y + 0.1, z - 10.1);
-    if (this.night) { kit.walls.light(c.x, Y + 0.3, z, 54, 38, 0xffd8a0, 0.62); for (const s of [-1, 1]) for (const b of [-9.5, 9.5]) kit.walls.light(c.x + s * 17, Y + 8.9, z + b + 0.6, 9, 9, 0xffe0b0, 0.6, true); }
+    if (this.night) { this.light(c.x, Y + 0.3, z, 54, 38, 0xffd8a0, 0.62); for (const s of [-1, 1]) for (const b of [-9.5, 9.5]) this.light(c.x + s * 17, Y + 8.9, z + b + 0.6, 9, 9, 0xffe0b0, 0.6, true); }
     // Five against five, or near enough.
     for (let i = 0; i < 7; i++) {
       const [a, b] = [c.x + (this.rand() - 0.5) * 27, z + (this.rand() - 0.5) * 15];
@@ -477,7 +488,7 @@ export class Town {
       const u = this.block(c.x + x - w / 2, c.x + x + w / 2, c.z + z - d / 2, c.z + z + d / 2, h * k, { s: 't_proj', e: 't_sidebrick', tint, sideTint: tint, part: [0, 0, 1, cut[3] * k], roof: 'r_gravel' });
       kit.box(6, 4, 5, 0x6e4a42, c.x + x, u, c.z + z);
       this.mark?.(h * k, c.x + x, u + 4, c.z + z);
-      if (this.night) kit.walls.light(c.x + x, Y + 0.4, c.z + z + d / 2 + 3, 16, 12, 0xffc070, 0.5);
+      if (this.night) this.light(c.x + x, Y + 0.4, c.z + z + d / 2 + 3, 16, 12, 0xffc070, 0.5);
     }
     for (const [a, b] of [[-15, 1], [-14, 11], [-5, 15], [15, -13], [16, -5], [4, 15.5]]) this.tree(c.x + a, c.z + b);
     this.lamp(c.x - 9, c.z + 8);
@@ -498,9 +509,21 @@ export class Town {
     kit.add(new THREE.CylinderGeometry(1.8, 1.8, 0.4, 12).rotateX(Math.PI / 2), night ? 0xff8a4a : 0x8a4a5a, at, Y + 11, c.z + 13.1, night);
     kit.box(2.6, 4.6, 0.4, 0x5a2a1c, at, Y, c.z + 13); kit.box(1.8, 3, 0.3, night ? 0xffc870 : 0x3a2a24, at, Y + 17, c.z + 13.1, night);
     for (let i = 0; i < 4; i++) for (const k of [-1, 1]) kit.box(0.4, 5.4, 1.7, night ? [0xffa040, 0xd85a4a, 0x5aa0d0, 0xffc860][i] : 0x6a5a7a, at + k * 7.1, Y + 3.4, c.z - 13 + i * 5.4, night);
-    if (night) { kit.walls.light(at, Y + 0.4, c.z + 16, 18, 12, 0xffa850, 0.6); kit.walls.light(at + 11, Y + 0.4, c.z - 4, 12, 26, 0xff9a50, 0.35); }
+    if (night) { this.light(at, Y + 0.4, c.z + 16, 18, 12, 0xffa850, 0.6); this.light(at + 11, Y + 0.4, c.z - 4, 12, 26, 0xff9a50, 0.35); }
     for (let i = 0; i < 8; i++) kit.box(1, 1.6, 0.4, 0xa8a4a4, c.x + 9 + (i % 4) * 2.6, Y, c.z - 9 + Math.floor(i / 4) * 5);
     for (const [a, b] of [[8, -15], [16, -15], [15, 2], [8, 9], [15, 13], [-15, -14], [-15, 5], [-14, 14]]) this.tree(c.x + a, c.z + b);
+  }
+
+  /** The open ground around a place, so that it does not stand on an empty plate. */
+  yard(c) {
+    const { kit } = this;
+    kit.walls.floor('g_yard', R * 2, 17, c.x, Y + 0.08, c.z + 11, 0x9c8ea0);
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 3; k++) kit.box(0.25, 3, 0.25, 0x4a4c58, c.x + s * 18.6, Y, c.z - 14 + k * 13);
+      for (const y of [1.4, 2.9]) kit.box(0.16, 0.16, 27, 0x4a4c58, c.x + s * 18.6, Y + y, c.z - 1);
+    }
+    this.tree(c.x - 14, c.z - 17, 0.8);
+    this.tree(c.x + 12, c.z - 17, 0.7);
   }
 
   /** Nobody has built here for years. */
@@ -519,7 +542,7 @@ export class Town {
     for (const y of [1.6, 3.3]) kit.box(36, 0.16, 0.16, 0x6a6e7a, c.x, Y + y, c.z + 18);
     kit.post(0.9, 0.9, 1.8, 0x5a3428, c.x - 5, Y, c.z + 7, false, 8);
     kit.add(new THREE.ConeGeometry(0.8, 2, 5), 0xffa030, c.x - 5, Y + 2.6, c.z + 7, true);
-    if (night) kit.walls.light(c.x - 5, Y + 0.4, c.z + 7, 24, 20, 0xff7a28, 0.75);
+    if (night) this.light(c.x - 5, Y + 0.4, c.z + 7, 24, 20, 0xff7a28, 0.75);
     this.bins(c.x + 13, c.z + 4);
     this.car(c.x + 4, c.z + 9, 0.5);
     this.tree(c.x - 14, c.z + 8);
@@ -543,7 +566,7 @@ export class Town {
         kit.add(gable(w + 1.4, 4, 10.6), this.snow ? 0xe8eef6 : this.pick([0x6a4038, 0x4a4a58, 0x5a5044, 0x7a4a34]), x, u, z);
         kit.box(1.2, 3, 1.2, 0x7a4238, x + w * 0.25, u + 1.5, z - 2);
       }
-      if (this.night) kit.walls.light(x, Y + 0.4, z + 7.5, 15, 9, 0xffa850, 0.45);
+      if (this.night) this.light(x, Y + 0.4, z + 7.5, 15, 9, 0xffa850, 0.45);
       if (rand() < 0.5) this.car(x + w / 2 + 2.4, z + 4, 0);
       this.tree(x - w / 2 - 1.5 + rand(), z + 6.5, 0.8);
     }
@@ -583,13 +606,13 @@ export class Town {
     const wing = this.block(c.x - R, c.x - R + 10, c.z - R + 11, c.z + 13, 9, { s: 't_side', e: 't_stucco', tint, sideTint: tint, roof });
     if (roof === 'r_gravel') this.clutter(c.x - R, c.x - R + 10, c.z - R + 11, c.z + 13, wing, 9);
     kit.walls.floor('g_pool', 21, 14, c.x + 5, Y + 0.14, c.z + 2.5);
-    if (night) kit.walls.light(c.x + 5, Y + 0.4, c.z + 2.5, 26, 18, 0x30c8e8, 0.7);
+    if (night) this.light(c.x + 5, Y + 0.4, c.z + 2.5, 26, 18, 0x30c8e8, 0.7);
     for (const [a, b] of [[-6, -5], [17, -5], [17, 9], [-6, 10], [6, 16], [14, 16]]) this.tree(c.x + a, c.z + b);
     // The sign that says there are rooms, in light and no words.
     kit.box(0.8, 15, 0.8, 0x3a3444, c.x + 16, Y, c.z + 15);
     kit.box(6, 3, 0.8, 0xff3f8a, c.x + 14, Y + 10, c.z + 15, true);
     kit.box(3.4, 3.4, 0.9, 0x37e0ff, c.x + 14, Y + 13.4, c.z + 15, true, 0);
-    if (night) kit.walls.light(c.x + 14, Y + 12, c.z + 16, 22, 20, 0xff3f8a, 0.55, true);
+    if (night) this.light(c.x + 14, Y + 12, c.z + 16, 22, 20, 0xff3f8a, 0.55, true);
   }
 
   /** Fills one block. `reach` is how high it may go. */
