@@ -1,3 +1,4 @@
+mod about;
 mod act;
 mod almost;
 pub mod auth;
@@ -643,6 +644,14 @@ const MODULES: [&str; 6] = [
     "/js/atlas.js",
 ];
 
+/// Google's proof that this site is ours. The whole tag Google gives works as well as its code.
+fn site_proof() -> Option<String> {
+    let v = std::env::var("GOOGLE_SITE_VERIFICATION").ok()?;
+    let code = v.rsplit("content=").next()?;
+    let code = code.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_');
+    (!code.is_empty()).then(|| code.to_owned())
+}
+
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     view! {
         <!DOCTYPE html>
@@ -650,6 +659,8 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
             <head>
                 <meta charset="utf-8"/>
                 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+                <meta name="description" content="Corner to Coast is a free crime strategy game about one life, from a single corner in 1980 to the whole country."/>
+                {site_proof().map(|v| view! { <meta name="google-site-verification" content=v/> })}
                 <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
                 <script type="importmap" inner_html=IMPORT_MAP></script>
                 {MODULES.iter().map(|m| view! { <link rel="modulepreload" href=*m/> }).collect_view()}
@@ -674,6 +685,7 @@ pub fn App() -> impl IntoView {
         <Router>
             <Routes fallback=|| "Page not found.">
                 <Route path=path!("") view=game::GameScreen/>
+                <Route path=path!("about") view=about::AboutPage/>
                 <Route path=path!("privacy") view=privacy::PrivacyPage/>
             </Routes>
         </Router>

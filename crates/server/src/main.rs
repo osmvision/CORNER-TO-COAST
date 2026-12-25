@@ -7,7 +7,7 @@ use std::{collections::HashMap, net::SocketAddr, sync::Arc, time::Duration};
 
 use app::auth::{
     FULL,
-    ssr::{Auth, AuthConfig, PKCE, PROVIDERS, bring_lives, cookie_value, pkce_pair},
+    ssr::{Auth, AuthConfig, PKCE, PROVIDERS, bring_lives, cookie_value, new_verifier},
 };
 use app::saves::{MemoryStore, SaveStore, Saves, SharedSaves};
 use app::shell;
@@ -121,7 +121,15 @@ async fn main() {
             get({
                 let auth = auth.clone();
                 let saves = saves.clone();
-                move |q, h| auth_callback(auth.clone(), saves.clone(), q, h)
+                move |q, h| auth_callback(auth.clone(), saves.clone(), false, q, h)
+            }),
+        )
+        .route(
+            "/auth/google/callback",
+            get({
+                let auth = auth.clone();
+                let saves = saves.clone();
+                move |q, h| auth_callback(auth.clone(), saves.clone(), true, q, h)
             }),
         )
         .route(
@@ -189,15 +197,17 @@ async fn auth_start(auth: Auth, Path(provider): Path<String>) -> Response {
     let Some(cfg) = auth.filter(|_| PROVIDERS.contains(&provider.as_str())) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let (verifier, challenge) = pkce_pair();
-    let mut res = Redirect::to(&cfg.authorize_url(&provider, &challenge)).into_response();
+    let verifier = new_verifier();
+    let mut res = Redirect::to(&cfg.start_url(&provider, &verifier)).into_response();
     append_cookie(&mut res, cfg.cookie(PKCE, &verifier, 600));
     res
 }
 
+/// The way back from a sign-in page: `google` when Google answers us itself, not through Supabase.
 async fn auth_callback(
     auth: Auth,
     saves: SharedSaves,
+    google: bool,
     Query(query): Query<HashMap<String, String>>,
     headers: HeaderMap,
 ) -> Response {
@@ -209,7 +219,13 @@ async fn auth_callback(
         .and_then(|h| h.to_str().ok())
         .unwrap_or_default();
     let user = match (query.get("code"), cookie_value(cookies, PKCE)) {
-        (Some(code), Some(verifier)) => cfg.exchange(code, verifier).await.ok(),
+        (Some(code), Some(verifier)) => if google {
+            cfg.exchange_google(code, verifier).await
+        } else {
+            cfg.exchange(code, verifier).await
+        }
+        .inspect_err(|e| eprintln!("a sign-in failed: {e}"))
+        .ok(),
         _ => None,
     };
     // A guest keeps the pass, and the lives behind it, until they are safe in the account.

@@ -272,7 +272,14 @@ pub mod ssr {
         secret: Vec<u8>,
         secure: bool,
         email_codes: bool,
+        google: Option<Google>,
         http: reqwest::Client,
+    }
+
+    /// Our own Google client. With it Google names this site on its page, not Supabase's address.
+    struct Google {
+        id: String,
+        secret: String,
     }
 
     pub struct User {
@@ -351,6 +358,9 @@ pub mod ssr {
                 secure: site.starts_with("https://"),
                 email_codes: var("AUTH_EMAIL")
                     .is_some_and(|v| matches!(v.trim(), "1" | "true" | "on")),
+                google: var("GOOGLE_CLIENT_ID")
+                    .zip(var("GOOGLE_CLIENT_SECRET"))
+                    .map(|(id, secret)| Google { id, secret }),
                 http: reqwest::Client::builder()
                     .timeout(Duration::from_secs(10))
                     .build()
@@ -366,7 +376,33 @@ pub mod ssr {
             self.email_codes
         }
 
-        pub fn authorize_url(&self, provider: &str, challenge: &str) -> String {
+        fn google_callback(&self) -> String {
+            format!("{}/auth/google/callback", self.site)
+        }
+
+        /// Where the browser goes to sign in. The verifier stays in a cookie: only marks of it leave.
+        pub fn start_url(&self, provider: &str, verifier: &str) -> String {
+            let challenge = challenge(verifier);
+            let Some(google) = self.google.as_ref().filter(|_| provider == "google") else {
+                return self.authorize_url(provider, &challenge);
+            };
+            reqwest::Url::parse_with_params(
+                "https://accounts.google.com/o/oauth2/v2/auth",
+                [
+                    ("client_id", google.id.as_str()),
+                    ("redirect_uri", &self.google_callback()),
+                    ("response_type", "code"),
+                    ("scope", "openid email profile"),
+                    ("code_challenge", &challenge),
+                    ("code_challenge_method", "S256"),
+                    ("nonce", &nonce(verifier)),
+                ],
+            )
+            .map(String::from)
+            .unwrap_or_default()
+        }
+
+        fn authorize_url(&self, provider: &str, challenge: &str) -> String {
             let callback = format!("{}/auth/callback", self.site);
             reqwest::Url::parse_with_params(
                 &format!("{}/auth/v1/authorize", self.supabase),
@@ -423,6 +459,49 @@ pub mod ssr {
                 self.post(
                     "token?grant_type=pkce",
                     json!({ "auth_code": code, "code_verifier": verifier }),
+                )
+                .await?,
+            )
+        }
+
+        /// Google's own code becomes a signed proof of who this is, and Supabase finds the account.
+        pub async fn exchange_google(&self, code: &str, verifier: &str) -> Result<User, String> {
+            let google = self.google.as_ref().ok_or("Google sign-in is not set up")?;
+            let form = reqwest::Url::parse_with_params(
+                "https://form.invalid",
+                [
+                    ("grant_type", "authorization_code"),
+                    ("code", code),
+                    ("code_verifier", verifier),
+                    ("client_id", &google.id),
+                    ("client_secret", &google.secret),
+                    ("redirect_uri", &self.google_callback()),
+                ],
+            )
+            .map_err(|e| e.to_string())?;
+            let answer: Value = self
+                .http
+                .post("https://oauth2.googleapis.com/token")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .body(form.query().unwrap_or_default().to_owned())
+                .send()
+                .await
+                .map_err(|e| e.to_string())?
+                .json()
+                .await
+                .map_err(|e| e.to_string())?;
+            let Some(id_token) = answer["id_token"].as_str() else {
+                return Err(format!("Google refused: {}", answer["error"]));
+            };
+            user_of(
+                self.post(
+                    "token?grant_type=id_token",
+                    json!({
+                        "provider": "google",
+                        "id_token": id_token,
+                        "access_token": answer["access_token"],
+                        "nonce": verifier,
+                    }),
                 )
                 .await?,
             )
@@ -493,13 +572,23 @@ pub mod ssr {
         })
     }
 
-    /// PKCE verifier and its S256 challenge.
-    pub fn pkce_pair() -> (String, String) {
+    /// A new PKCE verifier: only the browser that starts a sign-in can finish it.
+    pub fn new_verifier() -> String {
         let mut bytes = [0u8; 32];
         getrandom::fill(&mut bytes).expect("the OS has a random source");
-        let verifier = B64.encode(bytes);
-        let challenge = B64.encode(Sha256::digest(verifier.as_bytes()));
-        (verifier, challenge)
+        B64.encode(bytes)
+    }
+
+    fn challenge(verifier: &str) -> String {
+        B64.encode(Sha256::digest(verifier.as_bytes()))
+    }
+
+    /// What Google signs into its proof. Supabase hashes the verifier the same way to compare.
+    fn nonce(verifier: &str) -> String {
+        Sha256::digest(verifier.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
     }
 
     pub fn cookie_value<'a>(cookies: &'a str, name: &str) -> Option<&'a str> {
@@ -566,6 +655,7 @@ pub mod ssr {
                 secret: b"0123456789abcdef0123456789abcdef".to_vec(),
                 secure: true,
                 email_codes: false,
+                google: None,
                 http: reqwest::Client::new(),
             }
         }
@@ -625,13 +715,34 @@ pub mod ssr {
 
         #[test]
         fn pkce_challenge_matches_verifier() {
-            let (v, ch) = pkce_pair();
-            assert_eq!(ch, B64.encode(Sha256::digest(v.as_bytes())));
-            assert!(
-                cfg()
-                    .authorize_url("google", &ch)
-                    .contains("code_challenge_method=s256")
+            // The example in RFC 7636.
+            assert_eq!(
+                challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+                "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
             );
+            let v = new_verifier();
+            assert_ne!(v, new_verifier());
+            let url = cfg().start_url("google", &v);
+            assert!(url.starts_with("https://x.supabase.co/auth/v1/authorize?provider=google"));
+            assert!(url.contains(&challenge(&v)) && url.contains("code_challenge_method=s256"));
+        }
+
+        #[test]
+        fn our_own_google_client_never_shows_supabase() {
+            let mut c = cfg();
+            c.google = Some(Google {
+                id: "me.apps".into(),
+                secret: "hush".into(),
+            });
+            let v = new_verifier();
+            let url = c.start_url("google", &v);
+            assert!(url.starts_with("https://accounts.google.com/"));
+            assert!(url.contains("https%3A%2F%2Fgame.example%2Fauth%2Fgoogle%2Fcallback"));
+            assert!(url.contains(&nonce(&v)) && url.contains(&challenge(&v)));
+            for hidden in ["supabase", "hush", &v] {
+                assert!(!url.contains(hidden));
+            }
+            assert!(c.start_url("discord", &v).contains("x.supabase.co"));
         }
 
         #[test]
