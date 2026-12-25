@@ -60,10 +60,6 @@ const HOME_KINDS = {
 };
 early();
 
-/** A point drawn as large as a sprite of the same size, for a camera of `FOV` degrees. */
-const FOV = 40;
-const SPRITE = 1 / Math.tan((FOV * Math.PI) / 360);
-
 /**
  * data: {id, name, owner, ink, rivals: [{owner, ink}], heat, hour, mine, income,
  *        places: [{id, label, kind, icon, holder}] — the gang's four places, the boss's room, and at home the shop and the law,
@@ -108,17 +104,6 @@ export function buildCity(data, emblem) {
     })));
     s.scale.setScalar(size);
     return s;
-  };
-  /** Many glows of one kind, one draw call: positions is a flat array of x, y, z. */
-  const makeGlows = (positions, color, size, opacity = 1) => {
-    const geo = keep(new THREE.BufferGeometry());
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
-    const points = new THREE.Points(geo, keep(new THREE.PointsMaterial({
-      map: glow, color, size: size * SPRITE, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-    })));
-    points.frustumCulled = false;
-    scene.add(points);
-    return points;
   };
 
   if (!home) scene.add(...skyDome(keep, colors, night, rand));
@@ -364,12 +349,12 @@ export function buildCity(data, emblem) {
       const b = blocks.find((x) => x.named === c.id);
       if (b) corners.push({ ...c, b, pos: new THREE.Vector3(b.c.x, 2, b.c.z + BLOCK / 2 + 7) });
     }
-    streets = dressHome({ scene, keep, corners, districts: data.districts, block: BLOCK, street: STREET });
+    streets = dressHome({ scene, keep, corners, block: BLOCK });
   }
   // Only the player's own streets have map modes.
   const setMode = (mode) => streets?.setMode(mode);
 
-  const life = makeLife({ scene, keep, kit, rand, home, night, blocks, heat: data.heat ?? 0, makeGlows, half: HALF, grid: GRID, pitch: PITCH, block: BLOCK, street: STREET });
+  const life = makeLife({ scene, keep, kit, rand, home, night, blocks, heat: data.heat ?? 0, half: HALF, grid: GRID, pitch: PITCH, block: BLOCK, street: STREET });
 
   // The places, put where they belong.
   const TOPS = { docks: 42, boss: 42, pawn: 32, precinct: 36 };

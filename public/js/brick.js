@@ -81,7 +81,7 @@ export function personGeometry(n) {
 }
 
 /** The colour each sign throws on what is around it. */
-const GLOW = { s_kim: 0x4fd07a, s_pawn: 0xffb52e, s_barber: 0xff5a4a, s_cab: 0xffb52e, s_pier: 0x58b8a8, s_pops: 0xff5a40, s_suds: 0x48b8ff, s_police: 0x4a80ff, s_board: 0x35c8b0, s_bar: 0xff5030, s_club: 0xff3fa4 };
+const GLOW = { s_pawn: 0xffb52e, s_barber: 0xff5a4a, s_cab: 0xffb52e, s_pier: 0x58b8a8, s_pops: 0xff5a40, s_suds: 0x48b8ff, s_police: 0x4a80ff };
 
 const tone = new THREE.Color();
 /** Gathers the walls of a city, then draws them all at once. */
@@ -93,6 +93,7 @@ export class Walls {
     this.p = []; this.t = []; this.c = [];
     /** Light on the ground and in the air: [x, y, z, width, depth, colour, strength, flat]. */
     this.lights = [];
+    this.shine = new Shine(night);
   }
 
   /** Light spilling on the ground, or a halo in front of a sign when `up`. */
@@ -164,7 +165,7 @@ export class Walls {
     // No two roofs have the same age: old tar, new gravel, silver paint.
     const age = Math.abs(Math.sin(x * 12.9 + z * 78.2)) * 3;
     const tar = [0xffffff, 0xffe8cc, 0xf0f4ff][Math.floor(age) % 3];
-    this.box(w, h, d, x, y, z, { front: name, side: 'side', roof: this.night ? 0.9 + (age % 1) * 0.5 : 1.5 + (age % 1) * 1.6, tar, top: `roof${Math.floor(age * 7) % 4}`, ...more });
+    this.box(w, h, d, x, y, z, { front: name, side: 'side', roof: this.night ? 0.9 + (age % 1) * 0.5 : 0.85 + (age % 1) * 0.4, tar, top: `roof${Math.floor(age * 7) % 4}`, ...more });
     return h;
   }
 
@@ -224,10 +225,143 @@ export class Walls {
     const { t, ready } = sheet(this.night, !!this.kind);
     const mesh = new THREE.Mesh(geo, keep(new THREE.MeshBasicMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide })));
     mesh.castShadow = true;
+    const shine = this.shine.meshes(keep);
+    if (shine.length) mesh.add(...shine);
     // Black walls until the picture is there would look broken; no walls at all look unfinished.
     mesh.visible = false;
     ready.then((ok) => { mesh.visible = ok; });
     this.p = this.t = this.c = null;
     return mesh;
+  }
+}
+
+/** What shines without lighting anything itself: bulbs, flames. Drawn as round sparks that face the eye. */
+const SPARK = {
+  vertexShader: `attribute vec3 tint; attribute vec2 way; attribute vec3 how; varying vec3 vTint; varying vec2 vWay; varying float vOn; uniform float t;
+    void main() {
+      vWay = way; vTint = tint;
+      // how: size, kind (0 steady, 1 chasing, 2 flame), phase.
+      float chase = 0.28 + 0.9 * step(fract(how.z - t * 1.3), 0.45);
+      float flame = 0.82 + 0.12 * sin(t * 9.0 + how.z) + 0.1 * sin(t * 23.0 + how.z * 3.0);
+      vOn = how.y < 0.5 ? 1.0 : how.y < 1.5 ? chase : flame;
+      vec4 at = modelViewMatrix * vec4(position, 1.0);
+      at.xy += way * how.x * (how.y > 1.5 ? 0.9 + 0.1 * flame : 1.0);
+      gl_Position = projectionMatrix * at;
+    }`,
+  fragmentShader: `varying vec3 vTint; varying vec2 vWay; varying float vOn;
+    void main() {
+      float r = length(vWay);
+      if (r > 1.0) discard;
+      float a = (1.0 - smoothstep(0.24, 0.4, r)) + 0.38 * (1.0 - r) * (1.0 - r);
+      gl_FragColor = vec4(vTint * vOn * a, 1.0);
+      #include <colorspace_fragment>
+    }`,
+};
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clock = (uniforms) => () => { uniforms.t.value = still ? 0 : (performance.now() / 1000) % 600; };
+
+/** The lights of a city that are more than a painted wall: neon tubes, their reflections, bulbs. */
+export class Shine {
+  constructor(night) {
+    this.night = night;
+    this.p = []; this.t = []; this.c = [];
+    this.sparks = [];
+    this.more = [];
+  }
+
+  quad(name, pts, [u0, v0, u1, v1], low, high = low) {
+    const [a0, b0, a1, b1] = uvOf(name);
+    const at = (u, v) => [a0 + (a1 - a0) * u, b0 + (b1 - b0) * v];
+    const uv = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      const s = i < 2 ? low : high;
+      this.p.push(...pts[i]); this.t.push(...uv[i]); this.c.push(s, s, s);
+    }
+  }
+
+  /** Tubes standing in the air, `w` wide. Returns how high they are. */
+  neon(name, w, x, y, z, power = 1) {
+    const [, , pw, ph] = KIT.at[name];
+    const h = (w * ph) / pw;
+    const [l, r] = [x - w / 2, x + w / 2];
+    this.quad(name, [[l, y, z], [r, y, z], [r, y + h, z], [l, y + h, z]], [0, 0, 1, 1], power);
+    return h;
+  }
+
+  /** A front seen again in the wet pavement before it: broken into bands, gone after `far` units. */
+  mirror(name, w, x, y, z, far, power = 0.4, from = 0) {
+    if (!this.night) return;
+    const h = (w * KIT.at[name][3]) / KIT.at[name][2];
+    const bands = 7;
+    for (let i = 0; i < bands; i++) {
+      const [a, b] = [i / bands, (i + 0.82) / bands];
+      const v = (k) => Math.min(1, from + (k * far * 0.62) / h);
+      const s = (k) => power * (1 - k) ** 1.3 * (i % 2 ? 0.7 : 1);
+      const push = i % 2 ? 0.18 : -0.1;
+      const [l, r] = [x - w / 2 + push, x + w / 2 + push];
+      this.quad(name, [[l, y, z + a * far], [r, y, z + a * far], [r, y, z + b * far], [l, y, z + b * far]], [0, v(a), 1, v(b)], s(a), s(b));
+    }
+  }
+
+  /** `kind`: 0 a steady bulb, 1 one of a chasing row, 2 a flame. */
+  spark(x, y, z, size, color, kind = 0, phase = 0) {
+    this.sparks.push([x, y, z, size, color, kind, phase]);
+  }
+
+  /** The pole of a barber, turning for as long as somebody watches. */
+  pole(r, h, x, y, z) {
+    this.more.push([r, h, x, y, z]);
+  }
+
+  meshes(keep) {
+    const out = [];
+    const geometry = (lists) => {
+      const geo = keep(new THREE.BufferGeometry());
+      for (const [name, list, size] of lists) geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), size));
+      return geo;
+    };
+    if (this.p.length) {
+      const mesh = new THREE.Mesh(geometry([['position', this.p, 3], ['uv', this.t, 2], ['color', this.c, 3]]), keep(new THREE.MeshBasicMaterial({
+        map: sheet(this.night).t, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+      })));
+      mesh.renderOrder = 6;
+      out.push(mesh);
+    }
+    if (this.sparks.length) {
+      const [p, c, w, k] = [[], [], [], []];
+      for (const [x, y, z, size, color, kind, phase] of this.sparks) {
+        tone.set(color);
+        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+          p.push(x, y, z); c.push(tone.r, tone.g, tone.b); w.push(a, b); k.push(size, kind, phase);
+        }
+      }
+      const uniforms = { t: { value: 0 } };
+      const mesh = new THREE.Mesh(geometry([['position', p, 3], ['tint', c, 3], ['way', w, 2], ['how', k, 3]]), keep(new THREE.ShaderMaterial({
+        ...SPARK, uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      })));
+      mesh.onBeforeRender = clock(uniforms);
+      mesh.renderOrder = 7;
+      out.push(mesh);
+    }
+    for (const [r, h, x, y, z] of this.more) {
+      const uniforms = { t: { value: 0 } };
+      const mesh = new THREE.Mesh(keep(new THREE.CylinderGeometry(r, r, h, 20, 1, true)), keep(new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader: 'varying vec2 vUv; varying vec3 vN; void main() { vUv = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec2 vUv; varying vec3 vN; uniform float t;
+          void main() {
+            float s = fract(vUv.x + vUv.y * ${(h / 8).toFixed(2)} - t * 0.35) * 4.0;
+            vec3 c = s < 1.1 ? vec3(0.86, 0.02, 0.02) : s < 2.0 ? vec3(1.0, 0.93, 0.85) : s < 3.1 ? vec3(0.03, 0.12, 0.7) : vec3(1.0, 0.93, 0.85);
+            gl_FragColor = vec4(c * (0.45 + 0.65 * max(0.0, vN.z)), 1.0);
+            #include <colorspace_fragment>
+          }`,
+      })));
+      mesh.onBeforeRender = clock(uniforms);
+      mesh.position.set(x, y + h / 2, z);
+      out.push(mesh);
+    }
+    for (const m of out) m.frustumCulled = false;
+    this.p = this.t = this.c = this.sparks = null;
+    return out;
   }
 }
