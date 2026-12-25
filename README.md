@@ -6,6 +6,10 @@
 
 A bilingual, browser-based strategy game set in a fictional American underworld, starting on New Year's Eve 1979.
 
+### [▶ Play it in your browser](https://osmvision.github.io/corner-to-coast/)
+
+Free, on phone or computer, in English or French. The first load can take up to a minute.
+
 [![CI](https://github.com/osmvision/CORNER-TO-COAST/actions/workflows/ci.yml/badge.svg)](https://github.com/osmvision/CORNER-TO-COAST/actions/workflows/ci.yml)
 [![Security](https://github.com/osmvision/CORNER-TO-COAST/actions/workflows/security.yml/badge.svg)](https://github.com/osmvision/CORNER-TO-COAST/actions/workflows/security.yml)
 [![License: MIT](https://img.shields.io/badge/code-MIT-black.svg)](LICENSE)
