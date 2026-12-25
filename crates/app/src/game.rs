@@ -260,6 +260,7 @@ pub fn GameScreen() -> impl IntoView {
     let situation = Memo::new(move |_| me.with(|m| m.as_ref().and_then(|m| m.situation.clone())));
     let lives = RwSignal::new(None::<Lives>);
     let show_lives = RwSignal::new(false);
+    provide_context(crate::wall::WallDesk::new(pid));
     let ready = RwSignal::new(false);
     // The life could not be read: say so, rather than offer to start a new one.
     let unread = RwSignal::new(false);
@@ -1213,6 +1214,7 @@ pub fn GameScreen() -> impl IntoView {
             <Map3D world=shown animate lang on_pick hover mounted/>
             <TopBar me world lang paper show_lives menu unread_news calendar/>
             <LivesMenu open=show_lives lives pid playing=Signal::derive(move || joined.get()) lang/>
+            <crate::wall::WallSheet lang/>
             <WorldCard country lang/>
             {move || ready.get().then(|| if joined.get() {
                 view! {
@@ -1488,6 +1490,7 @@ fn JoinPanel(
     let background = RwSignal::new("block");
     let temper = RwSignal::new("cool");
     let difficulty = RwSignal::new(Difficulty::default());
+    let keepsake = RwSignal::new(String::new());
     let on_city_step = RwSignal::new(false);
     let gender = Signal::derive(move || match gender_id.get() {
         "woman" => Gender::Woman,
@@ -1560,6 +1563,7 @@ fn JoinPanel(
             background: background.get_untracked().into(),
             temperament: temper.get_untracked().into(),
             difficulty: difficulty.get_untracked().id().into(),
+            keepsake: keepsake.get_untracked(),
         });
     };
 
@@ -1614,6 +1618,7 @@ fn JoinPanel(
                         </select>
                     </label>
                     {owner}
+                    <crate::wall::PocketPicker lang value=keepsake/>
                     <fieldset>
                         <legend>{move || lang.get().of("How hard?", "Quelle difficulté ?")}</legend>
                         {difficulty_row(lang, difficulty)}

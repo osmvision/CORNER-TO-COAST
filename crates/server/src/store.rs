@@ -1,11 +1,16 @@
 use app::SaveSummary;
 use app::saves::{Fut, SaveStore};
-use engine::World;
+use engine::{FrontPage, World};
 use sqlx::{PgPool, postgres::PgPoolOptions, types::Json};
 
 pub async fn connect(url: &str) -> Result<PgPool, sqlx::Error> {
     let pool = PgPoolOptions::new().max_connections(5).connect(url).await?;
     sqlx::migrate!("../../migrations").run(&pool).await?;
+    // Not a numbered migration: a server that has not been updated yet refuses to start on a
+    // database with a migration it does not know, and the live game shares this one.
+    sqlx::raw_sql(include_str!("walls.sql"))
+        .execute(&pool)
+        .await?;
     Ok(pool)
 }
 
@@ -104,6 +109,21 @@ impl SaveStore for PgSaves {
                     .await
                     .map_err(err)?;
             }
+            sqlx::query(
+                "insert into walls (owner, life, page, pinned_at)
+                 select $2, life, page, pinned_at from walls where owner = $1
+                 on conflict (owner, life) do nothing",
+            )
+            .bind(&from)
+            .bind(&to)
+            .execute(&mut *tx)
+            .await
+            .map_err(err)?;
+            sqlx::query("delete from walls where owner = $1")
+                .bind(&from)
+                .execute(&mut *tx)
+                .await
+                .map_err(err)?;
             tx.commit().await.map_err(err)
         })
     }
@@ -130,6 +150,36 @@ impl SaveStore for PgSaves {
             )
             .bind(owner)
             .bind(slot as i16)
+            .execute(&pool)
+            .await
+            .map_err(err)?;
+            Ok(())
+        })
+    }
+
+    fn wall(&self, owner: String) -> Fut<Vec<FrontPage>> {
+        let pool = self.0.clone();
+        Box::pin(async move {
+            let rows: Vec<(Json<FrontPage>,)> =
+                sqlx::query_as("select page from walls where owner = $1 order by pinned_at, life")
+                    .bind(owner)
+                    .fetch_all(&pool)
+                    .await
+                    .map_err(err)?;
+            Ok(rows.into_iter().map(|(Json(p),)| p).collect())
+        })
+    }
+
+    fn pin(&self, owner: String, page: FrontPage) -> Fut<()> {
+        let pool = self.0.clone();
+        Box::pin(async move {
+            sqlx::query(
+                "insert into walls (owner, life, page) values ($1, $2, $3)
+                 on conflict (owner, life) do nothing",
+            )
+            .bind(owner)
+            .bind(&page.life)
+            .bind(Json(&page))
             .execute(&pool)
             .await
             .map_err(err)?;

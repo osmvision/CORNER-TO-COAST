@@ -31,6 +31,13 @@ fn mark_fresh() {
     }
 }
 
+/// The slot in play is empty now: loads the page again, at the join screen.
+pub fn start_fresh() {
+    tell_other_tabs();
+    mark_fresh();
+    reload();
+}
+
 #[cfg(feature = "hydrate")]
 const FRESH: &str = "ctc_new_life";
 
@@ -216,6 +223,7 @@ pub fn LivesMenu(
                         "Jusqu'à trois vies. Chacune se sauvegarde après chaque coup, et on ne revient jamais en arrière : ce que tu choisis reste choisi.",
                     )}</p>
                     <ol class="lives-list">{rows}</ol>
+                    <crate::wall::WallButton lang/>
                     <Show when=move || playing.get()>
                         <button type="button" class="back-ink" on:click=move |_| open.set(false)>
                             {move || lang.get().of("Close", "Fermer")}
