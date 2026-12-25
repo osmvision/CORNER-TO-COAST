@@ -1,0 +1,1298 @@
+/* The calendar: the date in the masthead, the page behind it, and the week that turns.
+   Red is for a date that bites; everything else stays ink on paper. */
+
+$tag: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+
+.cal-art,
+.cal-moon {
+  display: block;
+  flex: none;
+}
+
+.cal-moon {
+  width: 15px;
+  height: 15px;
+}
+
+.cal-moon-dark {
+  fill: rgba(246, 241, 227, 0.24);
+}
+
+.cal-moon-lit {
+  fill: #f3dfa2;
+}
+
+/* ── The date in the masthead ───────────────────────────── */
+
+.topbar .topdate:has(.daybtn) {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.daybtn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  max-width: 100%;
+  height: 46px;
+  padding: 0 4px 0 2px;
+  border: 0;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+
+  &,
+  &:hover:not(:disabled) {
+    background: transparent;
+    color: var(--paper);
+  }
+
+  &:active:not(:disabled) {
+    transform: none;
+  }
+
+  &:hover .day-num,
+  &:active .day-num {
+    transform: rotate(-9deg) scale(1.06);
+  }
+}
+
+// A leaf torn off a wall calendar: a red head, a big number, a rough lower edge.
+.day-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  height: 46px;
+  padding: 6px 5px 0;
+  background: linear-gradient(var(--red) 0 8px, var(--paper) 8px);
+  color: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% 91%, 88% 100%, 74% 92%, 60% 99%, 45% 92%, 31% 100%, 16% 93%, 0 98%);
+  transform: rotate(-5deg);
+  transition: transform 180ms var(--snap);
+
+  b {
+    font: 900 2rem/1 var(--display);
+    font-variant-numeric: lining-nums;
+    letter-spacing: -0.05em;
+  }
+}
+
+.day-side {
+  flex: 0 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+
+.day-month {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 800 0.875rem/1 var(--label);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.day-next {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  max-width: 100%;
+  height: 23px;
+  padding: 0 11px 0 9px;
+  background: #37322c;
+  color: var(--paper);
+  clip-path: $tag;
+  font: 700 0.8125rem/1 var(--label);
+  white-space: nowrap;
+
+  .cal-art {
+    width: 15px;
+    height: 15px;
+  }
+
+  b {
+    min-width: 0;
+    overflow: hidden;
+    // Room for the tails of letters.
+    padding-block: 3px;
+    text-overflow: ellipsis;
+  }
+
+  .day-short {
+    display: none;
+  }
+
+  &.calm {
+    padding-left: 0;
+    background: none;
+    color: #b9b2a0;
+  }
+
+  &.mark {
+    color: #f0c75e;
+  }
+
+  &.alarm-1 {
+    box-shadow: inset 0 -3px 0 var(--red);
+  }
+
+  &.alarm-2 {
+    background: #e8b330;
+    color: var(--ink);
+  }
+
+  &.alarm-3 {
+    background: var(--red);
+    color: #fff;
+  }
+}
+
+.daybtn.yearly .day-num b {
+  font-size: 1.35rem;
+}
+
+@media (max-width: 760px), (max-height: 500px) {
+  // Once a life is on, the date takes the place of the paper's name.
+  .topbar:has(.daybtn) .brand {
+    display: none;
+  }
+
+  .topbar .daybtn {
+    grid-row: 1 / 3;
+    grid-column: 1;
+    justify-self: start;
+    height: 44px;
+    gap: 9px;
+  }
+}
+
+@media (max-width: 480px) {
+  .day-next {
+    gap: 7px;
+    padding: 0 9px 0 8px;
+    letter-spacing: -0.02em;
+
+    .day-long,
+    i {
+      display: none;
+    }
+
+    .day-short {
+      display: inline;
+    }
+  }
+}
+
+/* ── The page ───────────────────────────────────────────── */
+
+.cal-wash {
+  position: absolute;
+  inset: 0;
+  z-index: 31;
+  background: rgba(18, 17, 16, 0.62);
+  animation: fade 200ms var(--ease-out);
+}
+
+.calsheet {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+  background: var(--paper);
+  animation: cal-up 320ms var(--ease-out);
+
+  button {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+@keyframes cal-up {
+  from {
+    transform: translateY(46px) rotate(-1.2deg);
+    opacity: 0;
+  }
+}
+
+.cal-scroll {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.cal-month {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 32px;
+  animation: 300ms var(--ease-out) both;
+
+  &.from-right {
+    animation-name: cal-from-right;
+  }
+
+  &.from-left {
+    animation-name: cal-from-left;
+  }
+}
+
+// The page swings on its corner, the way a wall calendar does.
+@keyframes cal-from-right {
+  from {
+    transform: translateX(60%) rotate(7deg);
+    opacity: 0;
+  }
+}
+
+@keyframes cal-from-left {
+  from {
+    transform: translateX(-60%) rotate(-7deg);
+    opacity: 0;
+  }
+}
+
+.cal-head {
+  --sky: #2f3944;
+
+  position: relative;
+  height: calc(118px + var(--safe-top));
+  padding: calc(20px + var(--safe-top)) 18px 0;
+  background: radial-gradient(circle, rgba(18, 17, 16, 0.38) 1.3px, transparent 1.9px) 0 0 / 7px 7px, var(--sky);
+  color: var(--paper);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 38px), 0 100%);
+
+  &.spring {
+    --sky: #4d6048;
+  }
+
+  &.summer {
+    --sky: #b07a10;
+  }
+
+  &.autumn {
+    --sky: #94431d;
+  }
+
+  &.yearly {
+    --sky: #2a2622;
+  }
+
+  h2 {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 0;
+    transform: rotate(-4deg);
+    transform-origin: 0 50%;
+
+    span {
+      font: 900 clamp(2.5rem, 12vw, 3.9rem) / 1 var(--display);
+      letter-spacing: -0.03em;
+      text-shadow: 3px 3px 0 var(--ink);
+
+      &::first-letter {
+        text-transform: uppercase;
+      }
+    }
+
+    small {
+      padding: 5px 10px;
+      background: var(--red);
+      color: #fff;
+      clip-path: $tag;
+      font: 800 1rem/1 var(--label);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  &.yearly h2 span {
+    font-size: clamp(1.7rem, 7.4vw, 3rem);
+  }
+}
+
+.cal-sky {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 62%;
+  height: 100%;
+  opacity: 0.3;
+}
+
+// Five steps going up: time climbs to the right.
+.cal-strip {
+  --tall: clamp(104px, 16.5vh, 138px);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  gap: 7px;
+  max-width: 640px;
+  margin: 18px auto 0;
+  padding: 0 14px 0 12px;
+}
+
+.wk {
+  position: relative;
+  height: var(--tall);
+  padding: 0;
+  border: 2.5px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: translateY(calc((2 - var(--i)) * 7px)) rotate(-4deg);
+  transition: transform 160ms var(--snap);
+
+  &,
+  &:hover:not(:disabled) {
+    background: #fffaf0;
+    color: var(--ink);
+  }
+
+  &:active:not(:disabled),
+  &.on {
+    transform: translateY(calc((2 - var(--i)) * 7px - 5px)) rotate(-4deg);
+  }
+
+  // Which one is being read.
+  &.on::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -17px;
+    border: 8px solid transparent;
+    border-top: 0;
+    border-bottom-color: var(--red);
+    translate: -50% 0;
+  }
+
+  &.past,
+  &.past:hover:not(:disabled) {
+    background: var(--paper-shade);
+    color: #756e60;
+    box-shadow: none;
+  }
+
+  &.alarm-1 .wk-art {
+    color: var(--red-text);
+  }
+
+  &.alarm-2,
+  &.alarm-2:hover:not(:disabled) {
+    background: radial-gradient(circle, rgba(200, 32, 26, 0.5) 1.6px, transparent 2.2px) 0 0 / 7px 7px, #fffaf0;
+
+    .wk-art {
+      color: var(--red-text);
+    }
+  }
+
+  &.alarm-3,
+  &.alarm-3:hover:not(:disabled) {
+    background: repeating-linear-gradient(-45deg, #f0c75e 0 9px, #e2ab2a 9px 18px);
+
+    .wk-art {
+      color: var(--red-text);
+    }
+  }
+
+  &.now,
+  &.now:hover:not(:disabled) {
+    z-index: 1;
+    background: radial-gradient(circle, rgba(18, 17, 16, 0.24) 1.3px, transparent 1.9px) 0 0 / 7px 7px, var(--red);
+    color: #fff;
+  }
+
+  &.now {
+    height: calc(var(--tall) + 12px);
+    margin-top: -6px;
+  }
+}
+
+.wk-num {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  font: 900 clamp(1.8rem, 8.4vw, 2.4rem) / 1 var(--display);
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.05em;
+}
+
+.wk-art {
+  position: absolute;
+  right: 5px;
+  bottom: 6px;
+
+  .cal-art {
+    width: 38px;
+    height: 38px;
+  }
+
+  // How many more are under it.
+  em {
+    position: absolute;
+    left: -13px;
+    bottom: -1px;
+    padding: 3px 5px;
+    background: var(--ink);
+    color: var(--paper);
+    font: 800 0.8125rem/1 var(--label);
+  }
+
+  &.mark {
+    color: var(--gold);
+    transform: rotate(9deg);
+  }
+
+  &.good {
+    color: #4d6048;
+  }
+
+  &.bad {
+    color: var(--red-text);
+  }
+}
+
+.wk.past .wk-art .cal-art {
+  width: 28px;
+  height: 28px;
+}
+
+.wk-here {
+  position: absolute;
+  left: 50%;
+  bottom: 11px;
+  padding: 5px 9px;
+  background: var(--paper);
+  color: var(--ink);
+  clip-path: $tag;
+  font: 900 0.875rem/1 var(--label);
+  text-transform: uppercase;
+  translate: -50% 0;
+}
+
+.wk-cross {
+  position: absolute;
+  inset: 4px;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  color: var(--red);
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.cal-under {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 16px 20px;
+}
+
+.cal-under h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  font: 800 0.9375rem/1.2 var(--label);
+
+  span {
+    padding: 6px 13px 6px 11px;
+    background: var(--ink);
+    color: var(--paper);
+    clip-path: $tag;
+  }
+
+  small {
+    font: 700 0.875rem/1.2 var(--label);
+    color: var(--ink-2);
+    text-align: right;
+  }
+}
+
+.cal-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid rgba(18, 17, 16, 0.22);
+  }
+}
+
+.cal-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 5px 6px 5px 4px;
+  border: 0;
+  text-align: left;
+
+  &,
+  &:hover:not(:disabled) {
+    background: transparent;
+    color: var(--ink);
+  }
+
+  &:hover b {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+
+  .cal-art {
+    width: 28px;
+    height: 28px;
+  }
+
+  b {
+    font: 700 1rem/1.2 var(--body);
+  }
+
+  span {
+    padding: 5px 9px;
+    clip-path: $tag;
+    font: 700 0.875rem/1 var(--label);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  &.mark i {
+    color: var(--gold);
+  }
+
+  &.alarm-1,
+  &.alarm-2,
+  &.alarm-3 {
+    i {
+      color: var(--red-text);
+    }
+  }
+
+  &.alarm-1 span {
+    color: var(--red-text);
+  }
+
+  &.alarm-2 span {
+    background: #f0c75e;
+  }
+
+  &.alarm-3 span {
+    background: var(--red);
+    color: #fff;
+  }
+}
+
+.cal-entry {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 13px;
+  padding: 9px 0 11px;
+
+  + .cal-entry {
+    border-top: 1px solid rgba(18, 17, 16, 0.22);
+  }
+
+  i .cal-art {
+    width: 46px;
+    height: 46px;
+  }
+
+  h4 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin: 0 0 3px;
+    font: 900 1.25rem/1.15 var(--display);
+  }
+
+  em {
+    font: 700 0.8125rem/1 var(--label);
+    color: #7a5a06;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  &.mark i {
+    color: var(--gold);
+  }
+
+  &.alarm-1,
+  &.alarm-2,
+  &.alarm-3 {
+    i {
+      color: var(--red);
+    }
+  }
+}
+
+.cal-cash {
+  color: var(--ink-2);
+
+  b {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.cal-none {
+  margin: 4px 0 12px;
+  font-style: italic;
+}
+
+.cal-go {
+  min-height: 44px;
+  margin-top: 9px;
+  padding: 0 16px;
+  border: 0;
+  clip-path: $tag;
+  font-size: 0.9375rem;
+
+  &,
+  &:hover:not(:disabled) {
+    background: var(--red);
+    color: #fff;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--red-text);
+  }
+}
+
+.cal-back {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+
+  &,
+  &:hover:not(:disabled) {
+    background: transparent;
+    color: var(--ink-2);
+  }
+}
+
+/* ── The whole life on one line ─────────────────────────── */
+
+.lifeline {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 4px double var(--ink);
+}
+
+.line-track {
+  display: flex;
+  margin-top: 26px;
+}
+
+.line-era {
+  position: relative;
+  flex: 1 1 0;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0 0 6px;
+  border: 2px solid var(--ink);
+  border-left-width: 0;
+  text-align: left;
+
+  &:first-child {
+    border-left-width: 2px;
+  }
+
+  &,
+  &:hover:not(:disabled) {
+    background: transparent;
+    color: var(--ink);
+  }
+
+  &.gone,
+  &.gone:hover:not(:disabled) {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  &.here,
+  &.here:hover:not(:disabled) {
+    background: #f0c75e;
+  }
+
+  // Nobody knows where it stops.
+  &.end {
+    border-right: 0;
+    border-image: linear-gradient(90deg, var(--ink) 45%, transparent) 1;
+  }
+
+  &.on span {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 4px;
+  }
+
+  &:active:not(:disabled) {
+    transform: none;
+  }
+
+  span {
+    font: 800 0.875rem/1 var(--label);
+    font-variant-numeric: tabular-nums;
+
+    &::before {
+      content: "’";
+    }
+  }
+
+  b {
+    display: none;
+    font: 700 0.8125rem/1.1 var(--label);
+  }
+}
+
+// The player: a red pin stuck in the line.
+.line-you {
+  position: absolute;
+  z-index: 1;
+  top: -24px;
+  height: 24px;
+  width: 4px;
+  margin-left: -2px;
+  background: var(--red);
+
+  &::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -3px;
+    width: 19px;
+    height: 19px;
+    background: radial-gradient(circle at 35% 32%, #ff9d8f 0 16%, var(--red) 24%);
+    border: 2.5px solid var(--ink);
+    border-radius: 50%;
+    translate: -50% 0;
+  }
+}
+
+.line-grave {
+  position: absolute;
+  top: -23px;
+  font: 700 1.125rem/1 var(--body);
+  color: var(--ink);
+  translate: -50% 0;
+}
+
+.line-name {
+  margin: 9px 0 0;
+
+  b {
+    font: 900 1.0625rem/1.2 var(--display);
+  }
+}
+
+/* ── Under the thumb ────────────────────────────────────── */
+
+.cal-foot {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  gap: 8px;
+  padding: 8px 12px calc(8px + var(--safe-bottom));
+  background: var(--ink);
+
+  button {
+    min-height: 48px;
+    padding: 0 6px;
+    border: 0;
+    font-size: 0.9375rem;
+
+    &,
+    &:hover:not(:disabled) {
+      background: #37322c;
+      color: var(--paper);
+    }
+
+    &:hover:not(:disabled) {
+      background: #4d463d;
+    }
+
+    &:disabled {
+      background: transparent;
+      color: #5e574c;
+    }
+  }
+
+  .cal-turn {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-transform: capitalize;
+    white-space: nowrap;
+  }
+
+  .cal-close,
+  .cal-close:hover:not(:disabled) {
+    background: var(--paper);
+    color: var(--ink);
+  }
+}
+
+// Room for the names on the line itself.
+@media (min-width: 760px) {
+  .line-era {
+    min-height: 56px;
+
+    b {
+      display: block;
+    }
+  }
+
+  .line-name {
+    display: none;
+  }
+}
+
+@media (min-width: 761px) and (min-height: 501px) {
+  .calsheet {
+    inset: 50% auto auto 50%;
+    width: min(880px, calc(100% - 40px));
+    max-height: calc(100% - 32px);
+    border: 3px solid var(--ink);
+    box-shadow: 9px 9px 0 var(--ink);
+    translate: -50% -50%;
+  }
+
+  .cal-strip {
+    --tall: 122px;
+  }
+
+  .wk-art .cal-art {
+    width: 50px;
+    height: 50px;
+  }
+
+  .cal-head {
+    height: 128px;
+    padding-left: 30px;
+  }
+
+  .cal-under {
+    padding: 0 30px 22px;
+  }
+
+  .cal-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 34px;
+
+    li + li {
+      border-top: 0;
+    }
+
+    li {
+      border-bottom: 1px solid rgba(18, 17, 16, 0.22);
+    }
+  }
+}
+
+// Held sideways: the month on the left, the reading on the right.
+@media (max-height: 500px) and (min-width: 600px) {
+  .cal-scroll {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .cal-under {
+    overflow: hidden auto;
+    width: 100%;
+    padding-top: 14px;
+  }
+
+  .cal-head {
+    height: 104px;
+    padding-top: 14px;
+
+    h2 span {
+      font-size: 2.6rem;
+    }
+
+    &.yearly h2 {
+      display: block;
+
+      span {
+        display: block;
+        font-size: 1.7rem;
+      }
+
+      small {
+        display: inline-block;
+        margin-top: 4px;
+      }
+    }
+  }
+
+  .wk-num {
+    font-size: 1.8rem;
+  }
+
+  .cal-foot {
+    padding-block: 5px;
+
+    button {
+      min-height: 44px;
+    }
+  }
+
+  .line-era {
+    min-height: 44px;
+
+    b {
+      display: none;
+    }
+  }
+
+  .line-name {
+    display: block;
+  }
+}
+
+/* ── The week turns ─────────────────────────────────────── */
+
+.weeks-by {
+  --tw: min(112px, calc(94vw / var(--shown)));
+
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  letter-spacing: 0;
+  text-transform: none;
+  animation: wkc-wash 160ms ease-out both, wkc-out 110ms ease-in calc(var(--life) - 110ms) forwards;
+
+  // It covers the screen: under a mouse it must not turn to ink like other buttons.
+  &,
+  &:hover:not(:disabled),
+  &:active:not(:disabled) {
+    background: rgba(18, 17, 16, 0.66);
+    color: var(--ink);
+    transform: none;
+  }
+}
+
+@keyframes wkc-wash {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes wkc-out {
+  to {
+    opacity: 0;
+  }
+}
+
+// A strip of paper thrown across the screen.
+.wkc-band {
+  position: absolute;
+  left: -16vw;
+  right: -16vw;
+  top: 54%;
+  height: min(126px, 27vh);
+  background: radial-gradient(circle, rgba(18, 17, 16, 0.13) 1.2px, transparent 1.8px) 0 0 / 8px 8px, var(--paper);
+  border-block: 6px solid var(--ink);
+  box-shadow: 0 12px 0 var(--red);
+  rotate: -8deg;
+  animation: wkc-slam var(--slam) cubic-bezier(0.16, 1.15, 0.4, 1) both;
+}
+
+@keyframes wkc-slam {
+  from {
+    transform: translateX(-112%) skewX(-24deg);
+  }
+}
+
+.wkc-row {
+  position: absolute;
+  inset-block: 0;
+  left: calc(50% - var(--tw) * var(--shown) / 2);
+  display: flex;
+  animation: wkc-slide var(--run) steps(var(--n)) var(--slam) both;
+}
+
+// Only what does not fit slides.
+@keyframes wkc-slide {
+  to {
+    transform: translateX(calc(var(--tw) * (var(--shown) - var(--total))));
+  }
+}
+
+.wkc-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--tw);
+  border-right: 2px solid rgba(18, 17, 16, 0.35);
+  font: 900 calc(var(--tw) * 0.46) / 1 var(--display);
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.05em;
+
+  &.ahead {
+    color: #8d8574;
+  }
+
+  &.past,
+  &.passed {
+    color: #756e60;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 16% 12%;
+      background: linear-gradient(to top right, transparent 46.5%, var(--ink) 47% 53%, transparent 53.5%),
+        linear-gradient(to bottom right, transparent 46.5%, var(--ink) 47% 53%, transparent 53.5%);
+    }
+  }
+
+  &.passed::after {
+    animation: wkc-wash 1ms linear var(--at) both;
+  }
+}
+
+.wkc-ring,
+.wkc-old {
+  position: absolute;
+  left: calc(var(--tw) * var(--from));
+  top: 50%;
+  width: var(--tw);
+  height: var(--tw);
+  margin-top: calc(var(--tw) / -2);
+  border: calc(var(--tw) * 0.075) solid var(--red);
+  // Drawn by hand, in a hurry.
+  border-radius: 47% 53% 44% 56% / 54% 45% 55% 46%;
+}
+
+.wkc-old {
+  opacity: 0.25;
+  rotate: 9deg;
+}
+
+.wkc-ring {
+  animation: wkc-run var(--run) steps(var(--n)) var(--slam) both;
+
+  // The ink that jumps when it lands.
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -34%;
+    background: radial-gradient(circle at 14% 22%, var(--red) 0 4%, transparent 4.6%),
+      radial-gradient(circle at 88% 12%, var(--red) 0 2.6%, transparent 3.2%),
+      radial-gradient(circle at 94% 64%, var(--red) 0 4.4%, transparent 5%),
+      radial-gradient(circle at 24% 92%, var(--red) 0 3%, transparent 3.6%),
+      radial-gradient(circle at 66% 97%, var(--red) 0 1.8%, transparent 2.4%),
+      radial-gradient(circle at 3% 60%, var(--red) 0 2%, transparent 2.6%);
+    animation: wkc-ink 170ms var(--ease-out) calc(var(--slam) + var(--run)) both;
+  }
+}
+
+@keyframes wkc-run {
+  to {
+    transform: translateX(calc(var(--tw) * var(--n)));
+  }
+}
+
+@keyframes wkc-ink {
+  from {
+    transform: scale(0.45);
+    opacity: 0;
+  }
+}
+
+// One week: it is stamped, not dragged.
+.weeks-by.one .wkc-ring {
+  left: calc(var(--tw) * (var(--from) + 1));
+  animation: wkc-stamp 190ms cubic-bezier(0.3, 0, 0.4, 1) var(--slam) both;
+
+  &::before {
+    animation-delay: calc(var(--slam) + 130ms);
+  }
+}
+
+@keyframes wkc-stamp {
+  0% {
+    transform: scale(2.7) rotate(-26deg);
+    opacity: 0;
+  }
+
+  68% {
+    transform: scale(0.88) rotate(-7deg);
+    opacity: 1;
+  }
+
+  100% {
+    transform: rotate(-7deg);
+  }
+}
+
+.wkc-big {
+  position: absolute;
+  inset: 0 0 58%;
+  display: grid;
+  place-items: end center;
+  perspective: 800px;
+}
+
+.wkc-face {
+  grid-area: 1 / 1;
+  display: grid;
+  justify-items: center;
+  color: var(--paper);
+  animation: wkc-wash 1ms linear var(--on) both, wkc-out 1ms linear var(--off) forwards;
+
+  &.last {
+    animation: wkc-wash 1ms linear var(--on) both;
+  }
+
+  small {
+    padding: 6px 14px;
+    background: var(--red);
+    color: #fff;
+    clip-path: $tag;
+    font: 800 1rem/1 var(--label);
+    text-transform: capitalize;
+    rotate: -8deg;
+    translate: -14% 40%;
+  }
+
+  b {
+    font: 900 clamp(5.5rem, min(38vw, 32vh), 13rem) / 0.95 var(--display);
+    font-variant-numeric: lining-nums;
+    letter-spacing: -0.06em;
+    text-shadow: 6px 6px 0 var(--red);
+    rotate: -8deg;
+  }
+
+  em {
+    display: flex;
+    gap: 16px;
+    padding: 7px 14px;
+    background: var(--ink);
+    font: 700 1.0625rem/1 var(--label);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// The old number falls back, the new one swings up in its place.
+.weeks-by.one {
+  .wkc-face {
+    animation: wkc-fall 120ms ease-in var(--off) forwards;
+
+    &.last {
+      animation: wkc-rise 220ms var(--snap) calc(var(--on) + 100ms) both;
+    }
+  }
+}
+
+@keyframes wkc-fall {
+  to {
+    transform: rotateX(-88deg);
+    opacity: 0;
+  }
+}
+
+@keyframes wkc-rise {
+  from {
+    transform: rotateX(88deg);
+    opacity: 0;
+  }
+}
+
+.wkc-today {
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 24px 12px 18px;
+  background: var(--red);
+  color: #fff;
+  border: 4px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+  text-align: left;
+  translate: -50% 0;
+  rotate: 4deg;
+  animation: wkc-pop 240ms var(--snap) calc(var(--slam) + var(--run) + 130ms) both;
+
+  .cal-art {
+    width: 54px;
+    height: 54px;
+  }
+
+  > span {
+    display: grid;
+    gap: 3px;
+  }
+
+  small {
+    font: 700 0.9375rem/1 var(--label);
+  }
+
+  b {
+    font: 900 1.75rem/1.05 var(--display);
+  }
+}
+
+@keyframes wkc-pop {
+  from {
+    transform: scale(0.2) rotate(-24deg);
+    opacity: 0;
+  }
+}
+
+@media (max-height: 500px) {
+  .wkc-today {
+    left: auto;
+    right: 14px;
+    bottom: 8px;
+    padding: 7px 16px 7px 12px;
+    translate: none;
+
+    .cal-art {
+      width: 38px;
+      height: 38px;
+    }
+
+    b {
+      font-size: 1.35rem;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calsheet,
+  .cal-wash,
+  .cal-month,
+  .weeks-by,
+  .weeks-by * {
+    animation: none !important;
+  }
+
+  .wk,
+  .day-num {
+    transition: none;
+  }
+}

@@ -30,7 +30,10 @@ mod world;
 pub use almost::{Almost, GoalKind};
 pub use board::{Board, Leaderboard, Rank};
 pub use book::{BookSet, Page, book_sets, page, pages};
-pub use calendar::{Era, GameDate, TICKS_PER_WEEK, date_at, era_at, real_day};
+pub use calendar::{
+    AHEAD, Agenda, Era, GameDate, Go, Lived, Sticker, Sure, TICKS_PER_WEEK, Upcoming, date_at,
+    era_at, moon_at, real_day,
+};
 pub use campaign::{
     AWAY_COOL, AWAY_HEAL, AWAY_TAKE, CHILDHOOD_WEEKS, COMING_OF_AGE, COOLDOWN_WEEKS, Child,
     FALLBACK_EARLY_ENDING, FALLBACK_ENDING, Fall, Forebear, HEIR_MIN_AGE, HURT_HEALTH, Headline,

@@ -3,9 +3,7 @@
 //!
 //! Phone first: every card is one column with large buttons, and nothing needs hover.
 
-use std::time::Duration;
-
-use engine::{Fall, Forebear, HeirKind, PORTRAITS, Player, Skip, Stage, Text, YearReport};
+use engine::{Fall, Forebear, HeirKind, PORTRAITS, Player, Stage, Text, YearReport};
 use leptos::prelude::*;
 
 use crate::PlayerView;
@@ -228,68 +226,6 @@ pub fn TimeBar(
                     </button>
                 </div>
             })
-        })
-    }
-}
-
-/// Weeks that just went by, and what to do once they have been shown.
-#[derive(Clone)]
-pub struct Passing {
-    pub skip: Skip,
-    /// The tick it all stopped on.
-    pub tick: u64,
-    pub then: Callback<()>,
-}
-
-/// How long one calendar page stays before it falls, in milliseconds, and the last one.
-fn page_time(weeks: usize) -> u64 {
-    (2_600 / weeks.max(1) as u64).clamp(100, 420)
-}
-const LAST_PAGE: u64 = 700;
-
-/// The pages of the calendar fall one by one, each with the running total. A tap or a key ends it.
-#[component]
-pub fn WeeksGoBy(passing: RwSignal<Option<Passing>>, lang: RwSignal<Lang>) -> impl IntoView {
-    let end = move || {
-        if let Some(p) = passing.try_update(Option::take).flatten() {
-            p.then.run(());
-        }
-    };
-    move || {
-        let p = passing.get()?;
-        let l = lang.get_untracked();
-        let n = p.skip.weeks.len();
-        let step = page_time(n);
-        let timer =
-            set_timeout_with_handle(end, Duration::from_millis(step * n as u64 + LAST_PAGE)).ok();
-        let keys = window_event_listener(leptos::ev::keydown, move |ev| {
-            ev.prevent_default();
-            end();
-        });
-        on_cleanup(move || {
-            if let Some(t) = timer {
-                t.clear();
-            }
-            keys.remove();
-        });
-        let pages = p.skip.weeks.iter().enumerate().map(|(i, w)| {
-            let left = (n - 1 - i) as u64;
-            let d = engine::date_at(p.tick.saturating_sub(left * engine::TICKS_PER_WEEK));
-            let falls = (left > 0).then(|| format!("animation-delay: {}ms", step * (i as u64 + 1)));
-            view! {
-                <div class="cal-page" class:falls={left > 0}
-                    style=format!("z-index: {left}; {}", falls.unwrap_or_default())>
-                    <span>{i18n::month_year(l, d.month, d.year)}</span>
-                    <b>{d.day}</b>
-                    <em>{i18n::gain(l, w.cash)}</em>
-                    <em>"▲ "{i18n::signed(w.heat)}</em>
-                </div>
-            }
-        });
-        Some(view! {
-            <button type="button" class="weeks-by" aria-label=l.of("Go on", "Continuer") on:click=move |_| end()>
-                <span class="cal" aria-hidden="true">{pages.collect_view()}</span>
-            </button>
         })
     }
 }
