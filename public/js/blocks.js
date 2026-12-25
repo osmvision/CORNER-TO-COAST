@@ -45,7 +45,7 @@ export function neon(ink, least = 0.5, rich = 0.8) {
   return lamp.setHSL(hsl.h, hsl.s < 0.12 ? hsl.s : Math.max(hsl.s, rich), THREE.MathUtils.clamp(hsl.l, least, 0.6));
 }
 /** Green and yellow light looks far stronger than red and blue: this evens them out. */
-const even = (c) => THREE.MathUtils.clamp((0.24 / (c.r * 0.21 + c.g * 0.72 + c.b * 0.07 + 0.01)) ** 0.62, 0.5, 1.25);
+const even = (c) => THREE.MathUtils.clamp((0.24 / (c.r * 0.21 + c.g * 0.72 + c.b * 0.07 + 0.01)) ** 0.85, 0.34, 1.2);
 
 /** The letter a gang goes by, without the little word in front of its name. */
 export const initial = (who) => [...who.replace(/^((the|les|le|la)\s+|l['’])/i, '')][0]?.toUpperCase() ?? '';
@@ -317,7 +317,7 @@ export function dressHome({ scene, keep, corners, block }) {
     const { x, z } = c.b.c;
     pads.setColorAt(i, tint.set(0x8d86ab).lerp(ink, lit ? 0.3 : 0).multiplyScalar(hot === c.id ? 1 : lit ? 0.72 : 0.6));
     stone.setColorAt(i, tint.set(0x6c6684).lerp(ink, lit ? 0.35 : 0));
-    halos.setColorAt(i, tint.copy(ink).multiplyScalar(power * 0.8));
+    halos.setColorAt(i, tint.copy(ink).multiplyScalar(power * 0.62));
     curtains.setColorAt(i, tint.copy(ink).multiplyScalar(Math.min(1.4, power * 0.42 * (rise > 1 ? 2 : 1))));
     curtains.setMatrixAt(i, spot.makeScale(1, 9 * rise, 1).setPosition(x, 2, z));
     fronts.setColorAt(i, tint.copy(ink).multiplyScalar(power * 0.3));
