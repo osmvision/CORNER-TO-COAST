@@ -794,6 +794,10 @@ mod tests {
     fn a_bust_a_knife_and_the_patrol_cost_what_they_say() {
         let mut w = world(7);
         own(&mut w, 2);
+        // No goal of the jobs board may pay out in the middle of the count.
+        let p = w.player_mut(ME).unwrap();
+        p.settle_jobs(1);
+        p.jobs.iter_mut().for_each(|j| j.target = 9_999);
         let cash = |w: &World| w.player(ME).unwrap().cash;
         let was = cash(&w);
         let dice = |rounds, bust, knife| Played {

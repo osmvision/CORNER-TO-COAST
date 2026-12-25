@@ -1365,7 +1365,7 @@ export function update(statesJson, citiesJson, movesJson, animate = true) {
 }
 
 /** The player's own badge: their face in a red ring, and how many they are. */
-function playerTexture(label, crew, face) {
+function playerTexture(label, crew, face, color) {
   const paint = (g, img) => {
     g.clearRect(0, 0, 220, 240);
     g.save();
@@ -1377,7 +1377,7 @@ function playerTexture(label, crew, face) {
     g.restore();
     g.fillStyle = '#0f0e0d';
     g.beginPath(); g.arc(110, 106, 89, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#e0261d';
+    g.fillStyle = color || '#e0261d';
     g.beginPath(); g.arc(110, 106, 83, 0, Math.PI * 2); g.fill();
     if (img) {
       g.save();
@@ -1412,9 +1412,9 @@ function playerTexture(label, crew, face) {
   return tex;
 }
 
-export function setPlayer(cityId, crew = 1, label = 'YOU', face = 'you') {
+export function setPlayer(cityId, crew = 1, label = 'YOU', face = 'you', color = '') {
   if (!m) return;
-  const key = `${cityId}|${crew}|${label}|${face}`;
+  const key = `${cityId}|${crew}|${label}|${face}|${color}`;
   if (m.player?.key === key) return;
   if (m.player) {
     m.scene.remove(m.player.group);
@@ -1425,17 +1425,19 @@ export function setPlayer(cityId, crew = 1, label = 'YOU', face = 'you') {
     m.player = null;
   }
   if (!cityId || !m.cities.has(cityId)) return;
+  // The gang's own colour; black would vanish on the map's shadows.
+  const ink = color && color !== '#23211e' ? new THREE.Color(color).getHex() : RED;
   const group = new THREE.Group();
-  const counter = new THREE.Sprite(new THREE.SpriteMaterial({ map: playerTexture(label, crew, face), depthTest: false, fog: false, toneMapped: false }));
+  const counter = new THREE.Sprite(new THREE.SpriteMaterial({ map: playerTexture(label, crew, face, color), depthTest: false, fog: false, toneMapped: false }));
   counter.scale.set(25, 27.3, 1);
   counter.position.set(-23, 25, 0);
   counter.renderOrder = 6;
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 22, 8), new THREE.MeshBasicMaterial({ color: RED }));
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 22, 8), new THREE.MeshBasicMaterial({ color: ink }));
   stem.position.set(-11, 8, 0);
   stem.rotation.z = 0.95;
-  const glow = makeGlow(RED, 26);
+  const glow = makeGlow(ink, 26);
   glow.position.y = 2;
-  const ring = makeRing(RED);
+  const ring = makeRing(ink);
   ring.position.y = 0.6;
   const mast = new THREE.Group();
   mast.add(stem, counter);

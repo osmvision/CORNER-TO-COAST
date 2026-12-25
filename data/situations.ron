@@ -1,120 +1,4 @@
 [
-    // ── The First Night ──────────────────────────────────────────────
-    (
-        id: "stash",
-        speaker: Some("pops"),
-        title: (en: "Dutch's stash", fr: "La planque de Dutch"),
-        body: (
-            en: "Dutch Mahler got picked up this morning. Pops says his stash is still in dryer #4 at the Suds-n-Duds: four hundred dollars, in a coffee can.",
-            fr: "Dutch Mahler s'est fait ramasser ce matin. Pops dit que sa planque est toujours dans le sèche-linge n°4 du Suds-n-Duds : quatre cents dollars dans une boîte à café.",
-        ),
-        choices: [
-            (
-                label: (en: "Keep it", fr: "La garder"),
-                hint: (en: "Cash now. Dutch's people will come asking.", fr: "De l'argent tout de suite. Dutch enverra du monde."),
-                result: (en: "You walk out with $400 in a coffee can. Pops watched you do it.", fr: "Tu repars avec 400 $ dans une boîte de café. Pops t'a regardé[|e] faire."),
-                effects: [Cash(400), Heat(5)],
-                flags: ["kept_stash"],
-                later: [(in_ticks: 36, effects: [Cash(-250), Respect(-5)], tone: Bad,
-                    note: (en: "Dutch's cousins came for the coffee can. You paid $250 and a black eye.", fr: "Les cousins de Dutch sont venus pour la boîte de café. Ça t'a coûté 250 $ et un œil au beurre noir."))],
-                next: Some("crew"),
-            ),
-            (
-                label: (en: "Hand it to Dutch's boss", fr: "La rendre au chef de Dutch"),
-                hint: (en: "A foothold with {power}.", fr: "Un pied chez {power}."),
-                result: (en: "You carry the can to {power}. They count it twice, then remember your face.", fr: "Tu portes la boîte à {power}. Ils comptent deux fois, puis retiennent ton visage."),
-                effects: [Respect(10)],
-                flags: ["paid_tribute"],
-                later: [(in_ticks: 30, effects: [Cash(150)], tone: Good,
-                    note: (en: "{boss}'s people remembered the coffee can. An envelope: $150 and a nod.", fr: "Les gens de {boss} se sont souvenus de la boîte de café. Une enveloppe : 150 $ et un signe de tête."))],
-                next: Some("crew"),
-            ),
-            (
-                label: (en: "Give it to Rosa", fr: "La donner à Rosa"),
-                hint: (en: "She raises his kid alone. The block remembers.", fr: "Elle élève leur enfant seule. Le quartier s'en souviendra."),
-                result: (en: "Rosa cries, then hugs you, then tells you to be careful. The whole block heard.", fr: "Rosa pleure, te serre dans ses bras, puis te dit de faire attention. Tout le quartier l'a su."),
-                effects: [Standing(10)],
-                flags: ["gave_rosa"],
-                later: [(in_ticks: 40, effects: [Heat(-15), Standing(5)], tone: Good,
-                    note: (en: "Rosa told the detectives she never saw you. Dutch sent word from County: he owes you.", fr: "Rosa a dit aux inspecteurs qu'elle ne te connaissait pas. Dutch fait passer un mot depuis la prison : il te doit ça."))],
-                next: Some("crew"),
-            ),
-        ],
-    ),
-    (
-        id: "crew",
-        speaker: Some("pops"),
-        title: (en: "Your first crew", fr: "Ta première équipe"),
-        body: (
-            en: "Three want in. You can feed two. Deacon: careful, smart. Lulu Reyes: drives like the devil, owes the wrong people. Tommy Vance: huge, loyal, terrible temper.",
-            fr: "Trois veulent en être. Tu peux en nourrir deux. Deacon : prudent, malin. Lulu Reyes : conduit comme le diable, doit de l'argent aux mauvaises personnes. Tommy Vance : immense, fidèle, sale caractère.",
-        ),
-        choices: [
-            (
-                label: (en: "Deacon and Lulu", fr: "Deacon et Lulu"),
-                hint: (en: "Brains and wheels.", fr: "La tête et le volant."),
-                result: (en: "Deacon and Lulu shake on it over cold coffee at Pops's counter.", fr: "Deacon et Lulu topent là autour d'un café froid au comptoir de Pops."),
-                effects: [Recruit("Deacon"), Recruit("Lulu"), Bond("deacon", 15), Bond("lulu", 15), Arc("deacons_ambition", 1), Arc("tommys_fuse", 1)],
-                faces: ["deacon", "lulu"],
-                flags: ["has_lulu", "has_deacon"],
-                next: Some("brody"),
-            ),
-            (
-                label: (en: "Deacon and Tommy", fr: "Deacon et Tommy"),
-                hint: (en: "Brains and muscle.", fr: "La tête et les muscles."),
-                result: (en: "Deacon does the thinking. Tommy does the standing in doorways.", fr: "Deacon réfléchit. Tommy se tient dans les embrasures de porte."),
-                effects: [Recruit("Deacon"), Recruit("Tommy"), Bond("deacon", 15), Bond("tommy", 15), Arc("deacons_ambition", 1), Arc("tommys_fuse", 1)],
-                faces: ["deacon", "tommy"],
-                flags: ["has_deacon", "has_tommy"],
-                next: Some("brody"),
-            ),
-            (
-                label: (en: "Lulu and Tommy", fr: "Lulu et Tommy"),
-                hint: (en: "Fast and loud.", fr: "Rapide et bruyant."),
-                result: (en: "Lulu revs the Cutlass; Tommy barely fits in the passenger seat. Nobody is thinking ahead.", fr: "Lulu fait rugir la Cutlass ; Tommy tient à peine sur le siège passager. Personne ne pense à la suite."),
-                effects: [Recruit("Lulu"), Recruit("Tommy"), Bond("lulu", 15), Bond("tommy", 15), Arc("deacons_ambition", 1), Arc("tommys_fuse", 1)],
-                faces: ["lulu", "tommy"],
-                flags: ["has_lulu", "has_tommy"],
-                next: Some("brody"),
-            ),
-        ],
-    ),
-    (
-        id: "brody",
-        speaker: Some("brody"),
-        title: (en: "Officer Hal Brody", fr: "L'agent Hal Brody"),
-        body: (
-            en: "Officer Brody stops at your corner and counts your new crew. Fifty dollars a week, he says, and he'll look at the other side of the street.",
-            fr: "L'agent Brody s'arrête à ton coin et compte ta nouvelle équipe. Pour cinquante dollars par semaine, dit-il, il regardera l'autre côté de la rue.",
-        ),
-        choices: [
-            (
-                label: (en: "Pay him", fr: "Le payer"),
-                hint: (en: "Less heat. Whose pocket is it, though?", fr: "Moins de pression. Mais qui tient l'autre ?"),
-                result: (en: "Brody pockets the fifty. \"See you next week, kid.\" The night is over. Now you hustle.", fr: "Brody empoche les cinquante. « À la semaine prochaine, [petit|petite]. » La nuit est finie. Maintenant, au boulot."),
-                effects: [Cash(-50), Heat(-10), Bond("brody", 10), Arc("brodys_envelope", 1)],
-                flags: ["paid_brody", "met_brody", "brody_envelope"],
-            ),
-            (
-                label: (en: "Refuse", fr: "Refuser"),
-                hint: (en: "The block's respect. The precinct's heat.", fr: "Le respect du quartier. La pression du commissariat."),
-                result: (en: "You tell Brody the corner isn't for sale. He smiles like a man writing your name down. The night is over. Now you hustle.", fr: "Tu dis à Brody que le coin n'est pas à vendre. Il sourit comme quelqu'un qui note ton nom. La nuit est finie. Maintenant, au boulot."),
-                effects: [Heat(15), Respect(5), Bond("brody", -20), Arc("brodys_envelope", 1)],
-                flags: ["refused_brody", "met_brody", "brody_enemy"],
-                later: [(in_ticks: 24, effects: [Heat(10)], tone: Bad,
-                    note: (en: "Brody stopped your crew three times this week. Just because he could.", fr: "Brody a contrôlé ton équipe trois fois cette semaine. Juste parce qu'il le pouvait."))],
-            ),
-            (
-                label: (en: "Photograph him taking an envelope", fr: "Le photographier, une enveloppe à la main"),
-                hint: (en: "Leverage that might get you killed.", fr: "De quoi le tenir. Ou de quoi mourir."),
-                result: (en: "From Pops's back window you catch Brody taking someone else's envelope. One clean shot. The night is over. Now you hustle.", fr: "Depuis la fenêtre de l'arrière-boutique de Pops, tu surprends Brody qui prend l'enveloppe d'un autre. Une photo nette. La nuit est finie. Maintenant, au boulot."),
-                effects: [Respect(3), Bond("brody", -10), Arc("brodys_envelope", 1)],
-                flags: ["brody_photo", "met_brody", "brody_curious"],
-                later: [(in_ticks: 60, effects: [Heat(-20)], tone: Good,
-                    note: (en: "Brody found the photo in his mailbox. He walks the other side of the street now.", fr: "Brody a trouvé la photo dans sa boîte aux lettres. Il marche de l'autre côté de la rue maintenant."))],
-            ),
-        ],
-    ),
 
     // ── Recurring ────────────────────────────────────────────────────
     (
@@ -228,7 +112,7 @@
         id: "book",
         speaker: Some("pops"),
         weight: 5,
-        requires: ["seen:brody"],
+        requires: ["seen:brody", "book:known"],
         title: (en: "Pops has a rumor", fr: "Pops a une rumeur"),
         body: (
             en: "Pops lowers his voice. Dutch once ran errands for the Notary's people, and he hid something under the laundromat floor. Something with handwriting on it.",
@@ -350,7 +234,7 @@
         id: "pawn_ticket",
         speaker: Some("deacon"),
         weight: 5,
-        requires: ["seen:book"],
+        requires: ["seen:book", "has_deacon"],
         title: (en: "A pawn ticket", fr: "Un ticket de prêteur sur gages"),
         body: (
             en: "Deacon found a pawn ticket sewn into Dutch's old jacket. Number 1147, Gold Star Loans, December 1979. Whatever Dutch pawned, the old man still has it.",
@@ -382,7 +266,7 @@
         id: "lulu_glovebox",
         speaker: Some("lulu"),
         weight: 4,
-        requires: ["has_lulu"],
+        requires: ["has_lulu", "book:known"],
         min_corners: 1,
         title: (en: "The Lincoln's glovebox", fr: "La boîte à gants de la Lincoln"),
         body: (

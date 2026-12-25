@@ -505,13 +505,50 @@ impl World {
     }
 
     pub fn choose(&mut self, id: &str, situation: &str, choice: usize) -> Result<Entry, GameError> {
-        let tick = self.tick;
+        self.answer(id, situation, choice, None)
+    }
+
+    fn answer(
+        &mut self,
+        id: &str,
+        card: &str,
+        choice: usize,
+        played: Option<&crate::Played>,
+    ) -> Result<Entry, GameError> {
+        let (tick, luck) = (self.tick, self.seed);
         let p = self.player_mut(id)?;
-        let entry = p.choose(tick, situation, choice)?;
+        let entry = p.choose(tick, luck, card, choice, played)?;
         p.mark_seen(tick);
         // A choice can end a life: the heir takes over, or the campaign ends.
         self.settle(id)?;
         Ok(entry)
+    }
+
+    /// Deals the game of a choice that is played by hand; `None` when it is only read.
+    pub fn scene_open(
+        &self,
+        id: &str,
+        card: &str,
+        choice: usize,
+    ) -> Result<Option<crate::Opening>, GameError> {
+        let p = self.player(id).ok_or(GameError::UnknownPlayer)?;
+        p.scene_open(self.seed, self.tick, card, choice)
+    }
+
+    /// Answers a card with the result of the game it was played with.
+    pub fn choose_played(
+        &mut self,
+        id: &str,
+        card: &str,
+        choice: usize,
+        played: &crate::Played,
+    ) -> Result<Entry, GameError> {
+        self.answer(id, card, choice, Some(played))
+    }
+
+    /// Names the player's gang and gives it a colour.
+    pub fn name_gang(&mut self, id: &str, name: &str, color: &str) -> Result<(), GameError> {
+        self.player_mut(id)?.name_gang(name, color)
     }
 
     /// The daily shift; `day` is the real calendar day, supplied by the server.

@@ -16,6 +16,7 @@ mod life;
 mod money;
 mod nemesis;
 mod night;
+mod opening;
 mod play;
 mod player;
 mod progress;
@@ -65,6 +66,7 @@ pub use nemesis::{
     Deed, FOE_WEAK, Feud, FoeEffect, FoeMove, FoeOption, Nemesis, RivalBeat, foe_boss, foe_cards,
 };
 pub use night::{NIGHT_EVERY, NIGHTS_MAX};
+pub use opening::{GANG_CARD, GANG_COLORS, Gang, Lost, Scene};
 pub use play::{Answers, Game, Mate, Opening, Outcome, Played, Someone};
 pub use player::{
     Act, CARRY_MAX, Choice, CrewMember, Entry, FIRST_NIGHT, GameError, HUSTLE_MAX, Player,
@@ -258,20 +260,18 @@ mod tests {
             w.act(ID, Act::Dice).unwrap_err(),
             GameError::FirstNightFirst
         );
-        w.choose(ID, "stash", 2).unwrap();
         assert_eq!(
             w.choose(ID, "stash", 0).unwrap_err(),
             GameError::NotYourSituation
         );
-        w.choose(ID, "crew", 1).unwrap();
-        w.choose(ID, "brody", 1).unwrap();
+        crate::opening::play_through(&mut w, ID);
         let p = w.player(ID).unwrap();
         assert_eq!(p.crew.len(), 2);
         assert!(p.situation.is_none());
-        assert_eq!(p.ledger.len(), 3);
+        assert!(p.ledger.len() >= FIRST_NIGHT.len());
         let cash = p.cash;
         w.act(ID, Act::Dice).unwrap();
-        assert!(w.player(ID).unwrap().cash != cash || w.player(ID).unwrap().respect != 5);
+        assert_ne!(w.player(ID).unwrap().cash, cash);
     }
 
     #[test]
@@ -283,9 +283,7 @@ mod tests {
         let p = w.player(ID).unwrap();
         assert_eq!((p.respect, p.heat), (6, 13));
         assert_eq!(p.identity.portrait, "p-katrin");
-        for (s, c) in [("stash", 0), ("crew", 0), ("brody", 0)] {
-            w.choose(ID, s, c).unwrap();
-        }
+        crate::opening::play_through(&mut w, ID);
         let heat = w.player(ID).unwrap().heat;
         w.act(ID, Act::LayLow).unwrap();
         let p = w.player(ID).unwrap();
@@ -303,9 +301,7 @@ mod tests {
     #[test]
     fn hustle_runs_out_and_refills_on_ticks() {
         let mut w = joined();
-        for (s, c) in [("stash", 0), ("crew", 0), ("brody", 0)] {
-            w.choose(ID, s, c).unwrap();
-        }
+        crate::opening::play_through(&mut w, ID);
         while w.player(ID).unwrap().hustle > 0 {
             w.act(ID, Act::LayLow).unwrap();
         }
@@ -317,10 +313,8 @@ mod tests {
     #[test]
     fn choices_come_back_later() {
         let mut w = joined();
-        w.choose(ID, "stash", 0).unwrap();
-        let after_choice = w.player(ID).unwrap().cash;
-        assert_eq!(after_choice, 440);
-        for _ in 0..36 {
+        crate::opening::play_through(&mut w, ID);
+        for _ in 0..crate::TICKS_PER_WEEK * 7 {
             w.tick();
         }
         let p = w.player(ID).unwrap();

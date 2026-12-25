@@ -1200,7 +1200,7 @@ mod tests {
             .position(|c| c.effects.contains(&PEffect::Foe(with)))
             .unwrap_or_else(|| panic!("{id} has no {with:?}"));
         p.cash += s.choices[i].cost;
-        p.choose(tick, &id, i).unwrap();
+        p.choose(tick, 0, &id, i, None).unwrap();
     }
 
     #[test]

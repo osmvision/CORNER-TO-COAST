@@ -1,7 +1,7 @@
 //! Playing the energy actions: the server deals a short game, js/play.js shows it, and what
 //! happened goes back to the engine. "Auto" skips the game, once or always.
 
-use engine::{Act, Approach, Game, Holder, Opening, Player};
+use engine::{Act, Approach, Game, Holder, Opening, Player, Scene, Situation};
 use leptos::prelude::*;
 use serde_json::{Value, json};
 
@@ -147,6 +147,35 @@ pub fn options(
     v.to_string()
 }
 
+/// The energy action whose game a card's choice borrows.
+pub fn borrowed(scene: Scene) -> (Act, Approach) {
+    match scene {
+        Scene::Round => (Act::Collect, Approach::Force),
+        Scene::Standoff => (Act::TakeCorner, Approach::Force),
+        Scene::Talk => (Act::TakeCorner, Approach::Talk),
+    }
+}
+
+/// The options of a card's game: the action's own, under the card's title and facing whoever
+/// brought the card.
+pub fn scene_options(
+    o: &Opening,
+    scene: Scene,
+    card: &Situation,
+    p: &Player,
+    w: Option<&WorldView>,
+    lang: Lang,
+    fill: impl Fn(&str) -> String,
+) -> String {
+    let all = options(o, borrowed(scene).0, p, w, lang, &fill);
+    let mut v: Value = serde_json::from_str(&all).unwrap_or_default();
+    v["title"] = json!(fill(lang.pick(&card.title)));
+    if let Some(who) = card.speaker.as_deref().and_then(cast::find) {
+        v["who"] = json!({ "name": who.name(lang), "face": who.src_in(p.life.year) });
+    }
+    v.to_string()
+}
+
 /// Where a corner's game is played, and who is there: the place, its gang, its keeper, the crew.
 fn at_place(
     v: &mut Value,
@@ -288,6 +317,31 @@ mod tests {
         assert_eq!(corner["crew"][0]["trait"], "Muscle");
         assert_eq!(corner["crew"][0]["face"], "/cast/tommy.webp");
         assert!(corner["odds"].is_u64() && corner.get("holder").is_some());
+    }
+
+    #[test]
+    fn friday_night_is_played_against_marcus() {
+        let mut w = world();
+        w.players[0].situation = Some("op_friday".into());
+        let card = engine::situation("op_friday").unwrap();
+        let mut played = 0;
+        for (i, c) in card.choices.iter().enumerate() {
+            let Some(scene) = c.play else { continue };
+            played += 1;
+            let o = w.scene_open(ID, "op_friday", i).unwrap().unwrap();
+            let o: Opening = serde_json::from_str(&serde_json::to_string(&o).unwrap()).unwrap();
+            let view = crate::view_of(&w);
+            let (p, all) = (&w.players[0], str::to_owned);
+            let all = scene_options(&o, scene, card, p, Some(&view), Lang::Fr, all);
+            let v: Value = serde_json::from_str(&all).unwrap();
+            assert_eq!(v["who"]["face"], "/cast/marcus.webp");
+            assert_eq!(
+                (&v["title"], &v["cost"]),
+                (&json!("Vendredi soir"), &json!(0))
+            );
+            assert!(v["seed"].is_u64() && v["crew"].is_array());
+        }
+        assert_eq!(played, 2);
     }
 
     #[test]

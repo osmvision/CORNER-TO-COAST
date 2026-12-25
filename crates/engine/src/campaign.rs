@@ -134,6 +134,8 @@ pub struct Life {
     pub answered: BTreeMap<String, u64>,
     /// The life story's next card waits until this tick.
     pub story_next: u64,
+    /// When the player last met somebody new.
+    pub last_stranger: u64,
     /// Choices that have yet to come back, and the ones that did (see `echo`).
     pub echoes: Vec<Owed>,
     pub echoed: Vec<String>,
@@ -174,6 +176,7 @@ impl Default for Life {
             skip: None,
             answered: BTreeMap::new(),
             story_next: 0,
+            last_stranger: 0,
             echoes: Vec::new(),
             echoed: Vec::new(),
             echo_at: 0,
@@ -414,8 +417,8 @@ pub fn stage_name(stage: Stage) -> Text {
 pub fn stage_goal(stage: Stage) -> Text {
     match stage {
         Stage::Childhood => tx(
-            "Own Dutch's stoop and get your first crew member.",
-            "Prends le perron de Dutch et trouve ton premier équipier.",
+            "Hold three corners, and make your gang's name known on Laundry Row.",
+            "Tiens trois coins, et fais connaître le nom de ton gang rue des Laveries.",
         ),
         Stage::CornerKid => tx(
             "Hold three corners of Laundry Row, keep your family afloat, turn 18 free.",
@@ -562,7 +565,7 @@ impl Player {
     /// A flag the player has, or a fact about them written as one:
     /// `trait:Careful`, `generation:3`, `family_name:2` (or `family_name:-2` for at most -2),
     /// `arc:pops_debt:3` (counter at least 3), `bond:robin:50` (or `bond:brody:-30` for at
-    /// most -30), `districts:2`, `corners:3`, `children:1`, `child_age:16`, `pages:9`, `age:18`.
+    /// most -30), `holds:kim` (that corner), `book:known`, `districts:2`, `corners:3`, `children:1`, `child_age:16`, `pages:9`, `age:18`.
     pub fn has_flag(&self, f: &str) -> bool {
         if self.flags.iter().any(|x| x == f) {
             return true;
@@ -576,6 +579,8 @@ impl Player {
         let at_least_or_most = |v: i64, n: i64| if n < 0 { v <= n } else { v >= n };
         match (kind, b) {
             ("trait", None) => self.has_trait(a),
+            ("book", None) => self.knows_the_book(),
+            ("holds", None) => self.holder(a) == Holder::You,
             ("arc", Some(n)) => num(n).is_some_and(|n| self.arc(a) as i64 >= n),
             ("bond", Some(n)) => num(n).is_some_and(|n| at_least_or_most(self.bond(a) as i64, n)),
             (_, None) => {
@@ -698,7 +703,12 @@ impl Player {
             let last = self.life.answered.get(id);
             last.is_none_or(|t| tick >= t + COOLDOWN_WEEKS * TICKS_PER_WEEK)
         };
-        let open = |s: &&Situation| s.weight > 0 && rested(&s.id) && self.storylet_open(s, tick);
+        let open = |s: &&Situation| {
+            s.weight > 0
+                && rested(&s.id)
+                && self.storylet_open(s, tick)
+                && !self.too_many_faces(s, tick)
+        };
         // Between two beats of the life story, only what the street throws up by itself.
         let paced = tick < self.life.story_next;
         let quiet = tick >= self.last_situation + QUIET_WEEKS * TICKS_PER_WEEK;
@@ -1885,6 +1895,8 @@ mod tests {
             result: tx("Done.", "Fait."),
             effects,
             later: Vec::<Later>::new(),
+            play: None,
+            lost: None,
             flags: Vec::new(),
             next: None,
             faces: Vec::new(),
@@ -2111,18 +2123,21 @@ mod tests {
         kind.flags = vec!["family_name+1".into(), "kept_promise".into()];
         s.choices = vec![locked, kind, fatal];
         let pl = pm(&mut w);
-        assert_eq!(pl.resolve(t, &s, 0), Err(GameError::ChoiceClosed));
-        assert_eq!(pl.resolve(t, &s, 9), Err(GameError::NoSuchChoice));
-        pl.resolve(t, &s, 1).unwrap();
+        assert_eq!(pl.resolve(t, &s, 0, true), Err(GameError::ChoiceClosed));
+        assert_eq!(pl.resolve(t, &s, 9, true), Err(GameError::NoSuchChoice));
+        pl.resolve(t, &s, 1, true).unwrap();
         assert_eq!((pl.arc("robin"), pl.life.family_name), (1, 1));
         assert!(pl.has_flag("kept_promise") && !pl.has_flag("family_name+1"));
         assert!(!pl.storylet_open(&s, t), "seen once, never again");
-        pl.resolve(t, &s, 2).unwrap();
+        pl.resolve(t, &s, 2, true).unwrap();
         assert_eq!(pl.situation, None, "a life that ended has no next scene");
         w.settle(ID).unwrap();
         assert_eq!(p(&w).life.generation, 2);
         pm(&mut w).life.ending = Some("x".into());
-        assert_eq!(pm(&mut w).resolve(t, &s, 1), Err(GameError::CampaignOver));
+        assert_eq!(
+            pm(&mut w).resolve(t, &s, 1, true),
+            Err(GameError::CampaignOver)
+        );
     }
 
     #[test]
@@ -3182,11 +3197,11 @@ mod tests {
                 }
             }
             assert_eq!(seen[0], "s16_morning", "seed {seed}");
-            for beat in ["s16_rent", "s16_sneakers", "s16_window", "s16_bell"] {
+            for beat in ["brody", "pg_tin", "s16_sneakers", "s16_window", "s16_bell"] {
                 assert!(seen.iter().any(|s| s == beat), "seed {seed}: no {beat}");
             }
             assert!(
-                seen.iter().filter(|s| s.starts_with("s16_")).count() >= 7,
+                seen.iter().filter(|s| s.starts_with("s16_")).count() >= 6,
                 "seed {seed}: {seen:?}"
             );
         }

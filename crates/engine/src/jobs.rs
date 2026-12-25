@@ -264,10 +264,12 @@ mod tests {
         let mut w = crate::starting_world(9).unwrap();
         let id = "player-test-0001";
         w.join(id, "Kid", "", "philly").unwrap();
-        w.choose(id, "stash", 0).unwrap();
-        w.choose(id, "crew", 0).unwrap();
+        let (last, before) = crate::FIRST_NIGHT.split_last().unwrap();
+        for card in before {
+            w.choose(id, card, 0).unwrap();
+        }
         assert!(w.player(id).unwrap().jobs.is_empty());
-        w.choose(id, "brody", 0).unwrap();
+        w.choose(id, last, 0).unwrap();
         let jobs = &w.player(id).unwrap().jobs;
         assert_eq!(jobs.len(), JOB_SLOTS);
         for (i, j) in jobs.iter().enumerate() {

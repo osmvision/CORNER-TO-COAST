@@ -1,5 +1,22 @@
 // The picture behind a story card: public/scenes/<scene>.webp. Cards with no picture that fits are left out.
 [
+    // opening.ron
+    (card: "op_key", scene: "street"),
+    (card: "op_rent", scene: "kitchen"),
+    (card: "op_round", scene: "backstreet"),
+    (card: "op_marcus", scene: "street"),
+    (card: "stash", scene: "laundromat"),
+    (card: "op_friday", scene: "street"),
+    (card: "gang_name", scene: "alley"),
+    (card: "op_page", scene: "room"),
+    (card: "op_call", scene: "corridor"),
+    // life_page.ron
+    (card: "pg_tin", scene: "kitchen"),
+    (card: "pg_lark", scene: "car"),
+    (card: "pg_ticket", scene: "room"),
+    (card: "pg_waitress", scene: "lobby"),
+    (card: "pg_poured", scene: "kitchen"),
+    (card: "pg_chair", scene: "office"),
     // situations.ron
     (card: "crew", scene: "street"),
     (card: "brody", scene: "street"),

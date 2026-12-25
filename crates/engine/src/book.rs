@@ -58,6 +58,11 @@ impl Player {
             .all(|p| self.pages.contains(&p.number))
     }
 
+    /// A page found by chance, once the player has heard of the Book.
+    pub(crate) fn chance_page(&mut self, tick: u64, permille: u32) -> bool {
+        self.knows_the_book() && self.roll_page(tick, permille)
+    }
+
     /// A roll for a missing page. Every miss makes the next roll a little likelier.
     pub(crate) fn roll_page(&mut self, tick: u64, permille: u32) -> bool {
         let missing: Vec<u8> = pages()
@@ -221,7 +226,7 @@ mod tests {
     fn the_laundromat_floor_holds_a_page() {
         let mut p = street_player();
         p.situation = Some("book".into());
-        p.choose(0, "book", 0).unwrap();
+        p.choose(0, 0, "book", 0, None).unwrap();
         for t in 1..=12 {
             p.tick(t, &mut crate::rng::Rng::for_tick(1, t));
         }

@@ -1,0 +1,186 @@
+// The gang's name and colour, the first time somebody speaks, and the first rent.
+
+/* ── Naming the gang: letters going up on a wall ─────────── */
+
+.stage.naming .stage-card {
+  display: grid;
+  gap: 12px;
+  width: min(520px, calc(100% - 2 * var(--gap)));
+  max-height: calc(100% - 2 * var(--gap));
+
+  h2 {
+    justify-self: start;
+  }
+
+  .primary {
+    min-height: 52px;
+  }
+}
+
+.naming-body {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+
+.wall {
+  display: grid;
+  place-items: center;
+  min-height: 104px;
+  padding: 12px;
+  overflow: hidden;
+  // Whitewashed brick: every colour of paint reads on it.
+  background:
+    linear-gradient(rgba(60, 45, 35, 0.22) 2px, transparent 2px) 0 0 / 100% 18px,
+    linear-gradient(90deg, rgba(60, 45, 35, 0.22) 2px, transparent 2px) 0 0 / 44px 36px,
+    linear-gradient(90deg, rgba(60, 45, 35, 0.22) 2px, transparent 2px) 22px 18px / 44px 36px,
+    #e9e1cc;
+  border: 3px solid var(--ink);
+
+  b {
+    // Long names get smaller letters, so a name always fits on one line.
+    font: italic 900 min(3.4rem, calc(min(440px, 82vw) / var(--letters) * 1.55)) / 1.05 var(--display);
+    color: var(--ink-of-gang);
+    white-space: nowrap;
+    transform: rotate(-3deg);
+    filter: drop-shadow(0 3px 0 rgba(18, 17, 16, 0.18));
+    transition: color 160ms var(--ease-out);
+  }
+}
+
+.naming-name {
+  display: grid;
+  gap: 4px;
+
+  span {
+    font: 800 0.8125rem/1.2 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  input {
+    width: 100%;
+    min-height: 48px;
+    padding: 8px 12px;
+    font: 700 1.125rem/1.2 var(--body);
+    color: var(--ink);
+    background: #fff;
+    border: 2px solid var(--ink);
+    border-radius: 0;
+  }
+}
+
+.ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  button {
+    min-height: 44px;
+    padding: 6px 12px;
+    font: 700 0.875rem/1.2 var(--label);
+  }
+}
+
+.paints {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(44px, 1fr));
+  gap: 8px;
+
+  button,
+  button:hover:not(:disabled) {
+    min-height: 44px;
+    padding: 0;
+    background: var(--paint);
+    border: 3px solid var(--paper);
+    outline: 2px solid transparent;
+  }
+
+  button[aria-checked="true"],
+  button[aria-checked="true"]:hover:not(:disabled) {
+    outline: 4px solid var(--ink);
+  }
+}
+
+/* ── The gang in the player's file ───────────────────────── */
+
+p.gang-tag {
+  display: inline-block;
+  margin: 3px 0 2px;
+  padding: 3px 9px 4px;
+  font: italic 900 1rem/1.1 var(--display);
+  color: #fff;
+  background: var(--gang);
+  transform: rotate(-1.5deg);
+}
+
+button.gang-tag {
+  min-height: 44px;
+  margin: 3px 0;
+  padding: 4px 10px;
+  font: 800 0.8125rem/1.1 var(--label);
+}
+
+.file .question {
+  margin: 4px 0;
+  padding: 6px 8px;
+  border-left: 3px solid var(--ink);
+  font: italic 600 0.9375rem/1.3 var(--body);
+
+  span {
+    display: block;
+    font: 900 0.8125rem/1.4 var(--label);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+}
+
+/* ── Somebody new ────────────────────────────────────────── */
+
+.stage-name.first {
+  span {
+    max-width: 24ch;
+    font: 700 0.9375rem/1.25 var(--body);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--paper);
+  }
+
+  .new-face {
+    justify-self: start;
+    margin: 0 0 6px;
+    padding: 3px 8px;
+    font: normal 900 0.8125rem/1.1 var(--label);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--paper);
+    background: var(--red);
+  }
+}
+
+/* ── The first rent ──────────────────────────────────────── */
+
+.rent-jar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font: 800 0.8125rem/1.2 var(--label);
+
+  i {
+    height: 12px;
+    border: 2px solid var(--ink);
+    background: linear-gradient(90deg, var(--red) var(--full), transparent var(--full));
+  }
+
+  &.full i {
+    background: #2f7a4a;
+  }
+}
+
+.extra-paper .primary {
+  min-height: 52px;
+  margin-top: 14px;
+  padding: 10px 26px;
+}

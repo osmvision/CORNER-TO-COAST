@@ -176,6 +176,11 @@ pub struct Choice {
     /// Portraits shown on the choice, from the cast.
     #[serde(default)]
     pub faces: Vec<String>,
+    /// Played by hand: `result`, `effects` and `flags` are for a win, `lost` for the rest.
+    #[serde(default)]
+    pub play: Option<crate::opening::Scene>,
+    #[serde(default)]
+    pub lost: Option<crate::opening::Lost>,
     /// Cash the choice needs on hand; it cannot be picked without it.
     #[serde(default)]
     pub cost: i64,
@@ -343,6 +348,9 @@ pub struct Player {
     /// The load on the road, the rumours and the last sale. See runs.rs.
     #[serde(default)]
     pub runs: crate::runs::Runs,
+    /// The name and colour of the player's gang, once it has them.
+    #[serde(default)]
+    pub gang: Option<crate::opening::Gang>,
     /// Out of town: only while the weeks of `World::fast_forward` play, never saved.
     #[serde(skip)]
     pub(crate) gone: Option<crate::campaign::Gone>,
@@ -360,8 +368,7 @@ pub enum ThreatKind {
 /// The scenes a due threat turns into: the player answers them, nothing lands while they are away.
 pub const RAID_DOOR: &str = "raid_door";
 pub const RIVALS_DOOR: &str = "rivals_door";
-/// The opening, played before the first week.
-pub const FIRST_NIGHT: [&str; 3] = ["stash", "crew", "brody"];
+pub use crate::opening::FIRST_NIGHT;
 
 /// A loss announced ahead. On `due`, if the danger still stands, it waits as a scene to answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -465,8 +472,12 @@ pub(crate) fn tx(en: impl Into<String>, fr: impl Into<String>) -> Text {
 pub fn situations() -> &'static [Situation] {
     static CATALOG: OnceLock<Vec<Situation>> = OnceLock::new();
     CATALOG.get_or_init(|| {
-        ron::from_str(include_str!("../../../data/situations.ron"))
-            .expect("data/situations.ron is valid")
+        let mut all: Vec<Situation> = ron::from_str(include_str!("../../../data/opening.ron"))
+            .expect("data/opening.ron is valid");
+        let rest: Vec<Situation> = ron::from_str(include_str!("../../../data/situations.ron"))
+            .expect("data/situations.ron is valid");
+        all.extend(rest);
+        all
     })
 }
 
@@ -514,7 +525,7 @@ impl Player {
             name,
             nickname,
             city,
-            cash: 40,
+            cash: 10,
             heat: 5,
             respect: 0,
             standing: 0,
@@ -524,7 +535,7 @@ impl Player {
             flags: Vec::new(),
             ledger: Vec::new(),
             scheduled: Vec::new(),
-            situation: Some("stash".into()),
+            situation: Some(FIRST_NIGHT[0].into()),
             joined: tick,
             last_situation: tick,
             nights: crate::night::first_bank(),
@@ -672,22 +683,32 @@ impl Player {
     pub fn choose(
         &mut self,
         tick: u64,
+        luck: u64,
         situation_id: &str,
         index: usize,
+        played: Option<&crate::Played>,
     ) -> Result<Entry, GameError> {
         if self.situation.as_deref() != Some(situation_id) {
             return Err(GameError::NotYourSituation);
         }
         let s = situation(situation_id).ok_or(GameError::NotYourSituation)?;
-        self.resolve(tick, s, index)
+        let Some(scene) = s.choices.get(index).and_then(|c| c.play) else {
+            return self.resolve(tick, s, index, true);
+        };
+        let (won, bags) = self.scene_ends(luck, tick, scene, played)?;
+        let entry = self.resolve(tick, s, index, won)?;
+        self.cash += bags;
+        Ok(entry)
     }
 
-    /// Plays out a choice of a storylet the player is facing.
+    /// Plays out a choice of a storylet the player is facing. `won` is how its game went, if it
+    /// has one.
     pub(crate) fn resolve(
         &mut self,
         tick: u64,
         s: &Situation,
         index: usize,
+        won: bool,
     ) -> Result<Entry, GameError> {
         if self.campaign_over() {
             return Err(GameError::CampaignOver);
@@ -702,9 +723,14 @@ impl Player {
         if self.threat_at_door() {
             self.threat = None;
         }
+        let (result, effects, flags) = match &c.lost {
+            Some(l) if !won => (&l.result, &l.effects, &l.flags),
+            _ => (&c.result, &c.effects, &c.flags),
+        };
         // Name the corner now: the choice may settle the fight and forget which corner it was.
-        let result = self.name_corner(c.result.clone());
-        self.apply(tick, &c.effects);
+        let result = self.name_corner(result.clone());
+        self.meet_speaker(tick, s);
+        self.apply(tick, effects);
         for l in &c.later {
             self.scheduled.push(Due {
                 due: tick + l.in_ticks,
@@ -715,14 +741,16 @@ impl Player {
             });
         }
         // Two flags move the bloodline's name instead of being kept.
-        for f in &c.flags {
+        for f in flags {
             match f.as_str() {
                 "family_name+1" => self.life.family_name = (self.life.family_name + 1).min(3),
                 "family_name-1" => self.life.family_name = (self.life.family_name - 1).max(-3),
                 _ => self.flags.push(f.clone()),
             }
         }
-        self.owe_echoes(tick, s, index);
+        if won {
+            self.owe_echoes(tick, s, index);
+        }
         if s.repeatable {
             self.life.answered.insert(s.id.clone(), tick);
         }
@@ -1144,7 +1172,7 @@ mod tests {
         assert_eq!(p.situation.as_deref(), Some(RAID_DOOR));
         assert_eq!(p.corners, corners, "nothing lands while the player is away");
         assert!(p.cash >= 1000);
-        assert_eq!(p.choose(21, RAID_DOOR, 0).map(|_| ()), Ok(()));
+        assert_eq!(p.choose(21, 0, RAID_DOOR, 0, None).map(|_| ()), Ok(()));
         assert!(p.threat.is_none());
         assert!(p.cash < 1000);
     }
@@ -1158,8 +1186,11 @@ mod tests {
             due: 0,
         });
         p.situation = Some(RAID_DOOR.into());
-        assert_eq!(p.choose(1, RAID_DOOR, 0), Err(GameError::CannotAfford));
-        assert!(p.choose(1, RAID_DOOR, 1).is_ok());
+        assert_eq!(
+            p.choose(1, 0, RAID_DOOR, 0, None),
+            Err(GameError::CannotAfford)
+        );
+        assert!(p.choose(1, 0, RAID_DOOR, 1, None).is_ok());
     }
 
     #[test]
@@ -1203,7 +1234,7 @@ mod tests {
             .expect("a threat is waiting at the door");
         assert!(door == RAID_DOOR || door == RIVALS_DOOR, "{door}");
         let ride_it_out = if door == RAID_DOOR { 2 } else { 0 };
-        p.choose(1000, &door, ride_it_out).unwrap();
+        p.choose(1000, 0, &door, ride_it_out, None).unwrap();
         assert_eq!(p.corners, 5);
     }
 }

@@ -45,6 +45,12 @@ pub fn Stage(
     /// The year, for a face that ages with the story.
     #[prop(default = engine::START_YEAR)]
     year: i32,
+    /// The first time this person speaks: they are introduced.
+    #[prop(optional)]
+    new_face: bool,
+    /// Cash on hand while the first rent is still missing.
+    #[prop(optional_no_strip)]
+    rent: Option<i64>,
 ) -> impl IntoView {
     let member = speaker.and_then(cast::find);
     let face = member.and_then(|m| m.src_in(year));
@@ -125,9 +131,15 @@ pub fn Stage(
     });
     on_cleanup(move || keys.remove());
 
+    let met = member
+        .and_then(|m| cast::introduction(m.id))
+        .filter(|_| new_face);
     let role = move || {
         member.map(|m| {
-            let r = m.role(lang.get()).to_string();
+            let l = lang.get();
+            let r = met
+                .map_or_else(|| m.role(l), |(en, fr)| l.of(en, fr))
+                .to_string();
             fill.map_or(r.clone(), |f| f.run(r))
         })
     };
@@ -140,12 +152,14 @@ pub fn Stage(
             {scene.is_none().then(|| view! { <div class="stage-band"></div><div class="stage-burst"></div> })}
             {face.map(|src| view! { <img class="stage-face" src=src alt=""/> })}
             {member.map(|m| view! {
-                <div class="stage-name">
+                <div class="stage-name" class:first=met.is_some()>
+                    {met.map(|_| view! { <i class="new-face">{move || lang.get().of("New face", "Nouvelle tête")}</i> })}
                     <b>{move || m.name(lang.get())}</b>
                     <span>{role}</span>
                 </div>
             })}
             <section class="stage-card" on:click=move |_| skip()>
+                {rent.map(|cash| view! { <RentJar cash lang/> })}
                 <h2 id="stage-title">{title}</h2>
                 <p class="sr-only">{body}</p>
                 <p class="typed" aria-hidden="true">
@@ -174,6 +188,22 @@ pub fn Stage(
     }
 }
 
+/// What the first rent lacks.
+const RENT: i64 = 80;
+
+/// The first goal of the game, in dollars: what is in the jar on Friday.
+#[component]
+fn RentJar(cash: i64, lang: RwSignal<Lang>) -> impl IntoView {
+    let full = (cash.clamp(0, RENT) * 100 / RENT).to_string();
+    view! {
+        <p class="rent-jar" class:full={cash >= RENT}>
+            <span>{move || lang.get().of("Rent, due Friday", "Loyer, pour vendredi")}</span>
+            <i aria-hidden="true" style=format!("--full: {full}%")></i>
+            <b>{move || lang.get().of("${n} of $80", "{n} $ sur 80 $").replace("{n}", &cash.to_string())}</b>
+        </p>
+    }
+}
+
 #[component]
 pub fn SituationStage(
     s: Situation,
@@ -182,6 +212,8 @@ pub fn SituationStage(
     /// One per choice; choices from another life stay out of sight.
     doors: Vec<Door>,
     year: i32,
+    /// Whether whoever speaks has never spoken to the player before.
+    new_face: bool,
     fill: Callback<String, String>,
     lang: RwSignal<Lang>,
     on_choose: Callback<(String, usize)>,
@@ -224,43 +256,31 @@ pub fn SituationStage(
         .filter(|i| doors.get(*i) != Some(&Door::Hidden))
         .collect();
     let id = s.id.clone();
+    let rent = (engine::FIRST_NIGHT.iter())
+        .position(|c| *c == s.id)
+        .filter(|i| (1..=5).contains(i))
+        .map(|_| cash);
     view! {
         <Stage speaker title=text(s.title.clone()) body=text(s.body.clone()) choices lang fill
-            scene=engine::scene(&s.id) year
+            scene=engine::scene(&s.id) year new_face rent
             on_pick=Callback::new(move |i: usize| if let Some(n) = real.get(i) { on_choose.run((id.clone(), *n)) })/>
     }
 }
 
-/// The front page spins in, then Pops makes his pitch.
+/// The front page spins in: who died, and why it matters on the player's street.
 #[component]
 pub fn Intro(lang: RwSignal<Lang>, on_done: Callback<()>) -> impl IntoView {
-    let pops = RwSignal::new(false);
-    Effect::new(move |_| {
-        let wait = if reduced_motion() { 900 } else { 2600 };
-        set_timeout(move || pops.set(true), Duration::from_millis(wait));
-    });
-    let tx = move |k: Key| Signal::derive(move || t(lang.get(), k).to_string());
-    move || {
-        if pops.get() {
-            view! {
-                <Stage speaker=Some("pops") title=tx(Key::JoinTitle) body=tx(Key::IntroPops) lang
-                    choices=vec![StageChoice { label: tx(Key::IntroGo), hint: tx(Key::JoinBody), faces: vec![], locked: None }]
-                    on_pick=Callback::new(move |_| on_done.run(()))/>
-            }
-            .into_any()
-        } else {
-            view! {
-                <div class="extra" on:click=move |_| pops.set(true)>
-                    <div class="extra-paper">
-                        <span class="extra-kicker">{tx(Key::Extra)}</span>
-                        <div class="extra-mast">"The Daily Ledger"</div>
-                        <h1>{tx(Key::Headline)}</h1>
-                        <p>{tx(Key::Deck)}</p>
-                    </div>
-                </div>
-            }
-            .into_any()
-        }
+    let tx = move |k: Key| move || t(lang.get(), k);
+    view! {
+        <div class="extra" on:click=move |_| on_done.run(())>
+            <div class="extra-paper">
+                <span class="extra-kicker">{tx(Key::Extra)}</span>
+                <div class="extra-mast">"The Daily Ledger"</div>
+                <h1>{tx(Key::Headline)}</h1>
+                <p>{tx(Key::Deck)}</p>
+                <button type="button" class="primary">{tx(Key::IntroGo)}</button>
+            </div>
+        </div>
     }
 }
 

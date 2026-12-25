@@ -609,7 +609,13 @@ impl Player {
     /// cost no time; after that every corner takes longer to hold than the one before.
     fn settle_weeks(&self) -> u8 {
         let past = (self.corners as i64 - FREE_CORNERS + 1).max(0);
-        (past * (past + 1) / 2 * SETTLE_STEP * self.difficulty.settling() / 100).min(250) as u8
+        // The first two waits are short: the player is still learning what a corner is for.
+        let weeks = match past {
+            1 => 2,
+            2 => 8,
+            _ => past * (past + 1) / 2 * SETTLE_STEP,
+        };
+        ((weeks * self.difficulty.settling() + 50) / 100).min(250) as u8
     }
 
     /// Gains the first open corner, for story effects that hand the player one.
@@ -659,7 +665,7 @@ impl Player {
 
     /// Fills `{corner}` with the corner at stake: the contested one, else the weakest one held.
     pub fn name_corner(&self, text: Text) -> Text {
-        let text = self.name_foe(text);
+        let text = self.name_gang_in(self.name_foe(text));
         if !text.en.contains("{corner}") && !text.fr.contains("{corner}") {
             return text;
         }
@@ -761,7 +767,7 @@ mod tests {
         let title = p.name_corner(s.title.clone());
         assert!(title.en.contains("Loading dock 9"), "{}", title.en);
         p.situation = Some(PUSHBACK.into());
-        let entry = p.choose(5, PUSHBACK, 2).unwrap();
+        let entry = p.choose(5, 0, PUSHBACK, 2, None).unwrap();
         assert!(
             entry.text.en.contains("Loading dock 9"),
             "{}",
@@ -822,7 +828,7 @@ mod tests {
             }
             p.settling = 0;
         }
-        assert_eq!(waits[..3], [0, 0, 5]);
+        assert_eq!(waits[..5], [0, 0, 2, 8, 30]);
         assert!(waits[2..].windows(2).all(|w| w[0] < w[1]), "{waits:?}");
         // Losing a corner does not shorten the wait.
         p.settling = 20;

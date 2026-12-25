@@ -44,6 +44,9 @@ pub fn life_events() -> &'static [Situation] {
         let back: Vec<Situation> = ron::from_str(include_str!("../../../data/life_back.ron"))
             .expect("data/life_back.ron is valid");
         all.extend(late);
+        let page: Vec<Situation> = ron::from_str(include_str!("../../../data/life_page.ron"))
+            .expect("data/life_page.ron is valid");
+        all.extend(page);
         let quiet: Vec<Situation> = ron::from_str(include_str!("../../../data/life_quiet.ron"))
             .expect("data/life_quiet.ron is valid");
         all.extend(back);
@@ -137,6 +140,8 @@ mod tests {
             ("life_late", include_str!("../../../data/life_late.ron")),
             ("endings", include_str!("../../../data/endings.ron")),
             ("situations", include_str!("../../../data/situations.ron")),
+            ("opening", include_str!("../../../data/opening.ron")),
+            ("life_page", include_str!("../../../data/life_page.ron")),
         ] {
             let bad: Vec<_> = (text.lines().enumerate())
                 .filter(|(_, l)| !l.trim_start().starts_with("//") && l.contains('*'))

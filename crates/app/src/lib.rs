@@ -8,6 +8,7 @@ mod crew;
 mod cutin;
 mod empire;
 mod game;
+mod gang;
 mod heist;
 mod hood;
 pub mod i18n;
@@ -294,6 +295,7 @@ fn named(p: &Player, s: &Situation) -> Situation {
         c.later.clear();
         c.flags.clear();
         c.next = None;
+        c.lost = None;
     }
     s
 }
@@ -508,15 +510,54 @@ pub async fn hustle(id: String, act: String) -> Result<PlayerView, ServerFnError
     .await
 }
 
+/// Answers a card. `result` is how it went when the choice was played by hand (`engine::Played`);
+/// without it, the odds decide.
 #[server]
 pub async fn decide(
     id: String,
     situation: String,
     choice: usize,
+    result: Option<String>,
+) -> Result<PlayerView, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    let played: Option<engine::Played> = result
+        .map(|r| serde_json::from_str(&r).map_err(|_| ServerFnError::new("bad result")))
+        .transpose()?;
+    play(&id, |w| {
+        match &played {
+            Some(played) => w.choose_played(&id, &situation, choice, played)?,
+            None => w.choose(&id, &situation, choice)?,
+        };
+        view_for(w, &id)
+    })
+    .await
+}
+
+/// Deals the game of a choice that is played by hand; nothing when it is only read.
+#[server]
+pub async fn open_scene(
+    id: String,
+    situation: String,
+    choice: usize,
+) -> Result<Option<engine::Opening>, ServerFnError> {
+    let id = auth::ssr::player_id(id).await?;
+    play(&id, |w| w.scene_open(&id, &situation, choice)).await
+}
+
+/// Gives the gang its name and its colour. `card` answers the opening's card in the same move.
+#[server]
+pub async fn name_gang(
+    id: String,
+    name: String,
+    color: String,
+    card: bool,
 ) -> Result<PlayerView, ServerFnError> {
     let id = auth::ssr::player_id(id).await?;
     play(&id, |w| {
-        w.choose(&id, &situation, choice)?;
+        w.name_gang(&id, &name, &color)?;
+        if card {
+            w.choose(&id, engine::GANG_CARD, 0)?;
+        }
         view_for(w, &id)
     })
     .await

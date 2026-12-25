@@ -14,6 +14,7 @@ use crate::cast;
 use crate::crew;
 use crate::cutin::{Callout, Intro, LangPick, SituationStage};
 use crate::empire::{self, CityList, EmpireBar};
+use crate::gang::Naming;
 use crate::hood::CornerSheet;
 use crate::i18n::{self, Key, Lang, t};
 use crate::inspect::PlaceInspector;
@@ -33,7 +34,7 @@ use crate::street::{self, DiveBar, SpotScene};
 use crate::{
     JoinForm, Lives, Logo, PlayerView, WorldView, answer_case, decide, empire_order, end_week,
     fast_forward, get_me, get_world, hustle, join_game, list_lives, meet_heir, move_on_rival,
-    play_act, play_open, promotion, recap, retire, spend_money, take_corner,
+    name_gang, open_scene, play_act, play_open, promotion, recap, retire, spend_money, take_corner,
 };
 
 /// Fills {city}, {power}, {boss} and {rival} from the player's city.
@@ -466,11 +467,12 @@ pub fn GameScreen() -> impl IntoView {
                     p.city.clone(),
                     p.crew.len() as u32 + 1,
                     p.identity.portrait.clone(),
+                    p.gang.as_ref().map_or(String::new(), |g| g.color.clone()),
                 )
             })
         }) {
-            Some((city, crew, face)) => {
-                fx::set_player(&city, crew, label, &face);
+            Some((city, crew, face, color)) => {
+                fx::set_player(&city, crew, label, &face, &color);
                 if !flown.get_value() {
                     flown.set_value(true);
                     fx::fly_to_city(&city);
@@ -1059,11 +1061,75 @@ pub fn GameScreen() -> impl IntoView {
             .and_then(|s| cast::find(&s))
             .map_or("pops", |m| m.id);
         voice.set_value(who);
+        // Some choices are played by hand, unless the player leaves the games to Auto.
+        let scene = me.with_untracked(|m| {
+            (m.as_ref()?.situation.as_ref()?.choices.get(choice)?.play)
+                .filter(|_| !auto.get_untracked())
+        });
         spawn_local(async move {
-            let answer = decide(id, situation, choice).await;
+            let mut result = None;
+            if let Some(scene) = scene {
+                let (act, how) = play::borrowed(scene);
+                play::warm(act, "", how);
+                let dealt = match open_scene(id.clone(), situation.clone(), choice).await {
+                    Ok(o) => o,
+                    Err(e) => {
+                        answering.set_value(false);
+                        return fail(e);
+                    }
+                };
+                let l = lang.get_untracked();
+                let options = me.with_untracked(|m| {
+                    let (m, o) = (m.as_ref()?, dealt.as_ref()?);
+                    let card = m.situation.as_ref()?;
+                    world_now.with_value(|w| {
+                        let names = |s: &str| fill(s, l, w.as_ref(), &m.player.city);
+                        Some(play::scene_options(
+                            o,
+                            scene,
+                            card,
+                            &m.player,
+                            w.as_ref(),
+                            l,
+                            names,
+                        ))
+                    })
+                });
+                if let Some(options) = options {
+                    match play::open(options).await {
+                        // Back to the card, to choose again.
+                        play::End::Closed => return answering.set_value(false),
+                        play::End::Auto => {}
+                        play::End::Played(r) => result = Some(r),
+                    }
+                }
+            }
+            let answer = decide(id, situation, choice, result).await;
             answering.set_value(false);
             match answer {
                 Ok(v) => apply(v),
+                Err(e) => fail(e),
+            }
+        });
+    });
+
+    // The gang's name: the opening asks for it with a card, an older life from its file.
+    let naming = RwSignal::new(false);
+    let on_gang = Callback::new(move |(name, color): (String, String)| {
+        let Some(id) = pid.get_untracked() else {
+            return;
+        };
+        let card = me.with_untracked(|m| {
+            (m.as_ref().and_then(|m| m.situation.as_ref()))
+                .is_some_and(|s| s.id == engine::GANG_CARD)
+        });
+        voice.set_value("pops");
+        spawn_local(async move {
+            match name_gang(id, name, color, card).await {
+                Ok(v) => {
+                    naming.set(false);
+                    apply(v);
+                }
                 Err(e) => fail(e),
             }
         });
@@ -1151,7 +1217,7 @@ pub fn GameScreen() -> impl IntoView {
             {move || ready.get().then(|| if joined.get() {
                 view! {
                     <div class="dossier" class:open=move || dossier.get()>
-                        <FilePanel me world lang fill=fill_here busy on_move dossier sheet inspect auto/>
+                        <FilePanel me world lang fill=fill_here busy on_move dossier sheet inspect auto naming/>
                         <div class="rightcol">
                             <WantedPoster me lang fill=fill_here busy sheet on_move=on_rival/>
                             <CityList me world lang inspect dossier/>
@@ -1181,13 +1247,27 @@ pub fn GameScreen() -> impl IntoView {
                             aria-label=move || lang.get().of("Go on", "Continuer")></button>
                     })}
                     {move || situation.get().filter(|_| !celebrating.get() && !speaking.get() && !printed.get()).map(|s| {
-                        let (cash, doors, year) = me.with_untracked(|m| {
-                            m.as_ref().map_or((0, Vec::new(), 0), |m| {
-                                (m.player.cash, m.doors.clone(), m.player.life.year)
+                        if s.id == engine::GANG_CARD {
+                            let (title, body) = (s.title, s.body);
+                            return view! {
+                                <Naming lang on_done=on_gang
+                                    title=Signal::derive(move || lang.get().pick(&title).to_string())
+                                    body=Signal::derive(move || lang.get().pick(&body).to_string())/>
+                            }.into_any();
+                        }
+                        let (cash, doors, year, new_face) = me.with_untracked(|m| {
+                            m.as_ref().map_or((0, Vec::new(), 0, false), |m| {
+                                let new = s.speaker.as_deref().is_some_and(|who| !m.player.knows(who));
+                                (m.player.cash, m.doors.clone(), m.player.life.year, new)
                             })
                         });
-                        view! { <SituationStage s cash doors year fill=fill_here lang on_choose/> }
+                        view! { <SituationStage s cash doors year new_face fill=fill_here lang on_choose/> }.into_any()
                     })}
+                    <Show when=move || naming.get()>
+                        <Naming lang on_done=on_gang on_close=Callback::new(move |()| naming.set(false))
+                            title=Signal::derive(move || lang.get().of("Name your gang", "Nomme ton gang").to_string())
+                            body=Signal::derive(move || lang.get().of("The street already knows your face. Give it a name.", "La rue connaît déjà ton visage. Donne-lui un nom.").to_string())/>
+                    </Show>
                 }.into_any()
             } else if unread.get() {
                 view! {
@@ -1561,6 +1641,7 @@ fn FilePanel(
     sheet: RwSignal<Option<String>>,
     inspect: RwSignal<Option<(String, String)>>,
     auto: RwSignal<bool>,
+    naming: RwSignal<bool>,
 ) -> impl IntoView {
     let tx = move |k: Key| move || t(lang.get(), k);
     let get = move |f: fn(&PlayerView) -> i64| {
@@ -1581,6 +1662,15 @@ fn FilePanel(
             Some(format!("{city} · {}", i18n::rung(lang.get(), m.rung)))
         })
     };
+    // The gang under its own colour; a life older than gang names is offered one.
+    let gang = Memo::new(move |_| {
+        me.with(|m| {
+            m.as_ref()
+                .filter(|m| !m.first_night)
+                .map(|m| m.player.gang.clone())
+        })
+    });
+    let question = move || me.with(|m| m.as_ref()?.player.question());
     let crew = Memo::new(move |_| {
         me.with(|m| {
             m.as_ref()
@@ -1601,6 +1691,14 @@ fn FilePanel(
                         {move || name().map(|(n, _)| n)}
                         {move || name().filter(|(_, k)| !k.is_empty()).map(|(_, k)| view! { <span class="nick">{format!(" \u{201c}{k}\u{201d}")}</span> })}
                     </h2>
+                    {move || gang.get().map(|g| match g {
+                        Some(g) => view! { <p class="gang-tag" style=format!("--gang: {}", g.color)>{g.name}</p> }.into_any(),
+                        None => view! {
+                            <button type="button" class="gang-tag none" on:click=move |_| { dossier.set(false); naming.set(true); }>
+                                {move || lang.get().of("Name your gang", "Nommer ton gang")}
+                            </button>
+                        }.into_any(),
+                    })}
                     <p class="where">{place}</p>
                 </div>
                 <button type="button" class="file-toggle" aria-expanded=move || dossier.get().to_string()
@@ -1655,6 +1753,10 @@ fn FilePanel(
                     None => view! { <p class="goal"><span>{next}</span>{text}</p> }.into_any(),
                 })
             }}
+            // The one thing the player still doesn't know.
+            {move || question().map(|q| view! {
+                <p class="question"><span>{move || lang.get().of("The question", "La question")}</span>{move || lang.get().pick(&q).to_string()}</p>
+            })}
             {move || {
                 let (threat, city) = me.with(|m| m.as_ref().map(|m| (m.player.threat, m.player.city.clone())))?;
                 let threat = threat?;

@@ -169,9 +169,18 @@ pub const CAST: &[Member] = &[
         true,
     ),
     m(
+        "lark",
+        ("Augustine Lark", "Augustine Lark"),
+        (
+            "Bought the Notary's house",
+            "A racheté la maison du Notaire",
+        ),
+        false,
+    ),
+    m(
         "you",
         ("You", "Toi"),
-        ("Sixteen, forty dollars", "Seize ans, quarante dollars"),
+        ("Sixteen, ten dollars", "Seize ans, dix dollars"),
         true,
     ),
 ];
@@ -197,6 +206,89 @@ pub fn find(id: &str) -> Option<&'static Member> {
         return foe(id);
     }
     CAST.iter().find(|c| c.id == id)
+}
+
+/// Who somebody is, said once, the first time they speak: what a newcomer needs and no more.
+pub fn introduction(id: &str) -> Option<(&'static str, &'static str)> {
+    Some(match id {
+        "pops" => (
+            "Owns the corner store. Has seen every boss come and go.",
+            "Tient l'épicerie du coin. A vu passer tous les chefs.",
+        ),
+        "dutch" => (
+            "He runs this corner. You run his errands.",
+            "Il tient ce coin. Tu fais ses courses.",
+        ),
+        "mom" => (
+            "Raised you on her own. Never talks about before.",
+            "T'a élevé[|e] seule. Ne parle jamais d'avant.",
+        ),
+        "robin" => (
+            "Eleven years old. Your family. Shares your room.",
+            "Onze ans. Ta famille. Dort dans ta chambre.",
+        ),
+        "marcus" => (
+            "Runs the rail yards. Wants your street next.",
+            "Tient les voies ferrées. Ta rue est la prochaine sur sa liste.",
+        ),
+        "junie" => (
+            "Marcus Odell's kid, and heir to the yards.",
+            "L'enfant de Marcus Odell, à qui les voies reviendront.",
+        ),
+        "brody" => (
+            "The cop on your street. He can be paid.",
+            "Le flic de ta rue. Il s'achète.",
+        ),
+        "hale" => (
+            "A federal prosecutor. She can't be paid.",
+            "Procureure fédérale. Elle ne s'achète pas.",
+        ),
+        "kim" => (
+            "Runs the grocery on your street.",
+            "Tient l'épicerie de ta rue.",
+        ),
+        "grace" => (
+            "Mr. Kim's daughter. She counts everything.",
+            "La fille de M. Kim. Elle compte tout.",
+        ),
+        "sol" => (
+            "Fixes engines at the cab stand. Owes nobody.",
+            "Répare des moteurs à la station de taxis. Ne doit rien à personne.",
+        ),
+        "deacon" => (
+            "One of yours. He thinks before he talks.",
+            "Il est des tiens. Il réfléchit avant de parler.",
+        ),
+        "lulu" => (
+            "One of yours. She drives, fast.",
+            "Elle est des tiens. Elle conduit, et vite.",
+        ),
+        "tommy" => (
+            "One of yours. Big, loyal, quick to hit.",
+            "Il est des tiens. Grand, loyal, prompt à cogner.",
+        ),
+        "earl" => (
+            "Works the line at the plant. Speaks for the others.",
+            "Travaille à l'usine. Parle pour les autres.",
+        ),
+        "reporter" => (
+            "Writes for The Daily Ledger. She prints names.",
+            "Écrit pour The Daily Ledger. Elle publie des noms.",
+        ),
+        "shaw" => (
+            "Kept the books for America's biggest gangs.",
+            "A tenu les comptes des plus grands gangs du pays.",
+        ),
+        "marsh" => (
+            "A politician. Every favour has a price.",
+            "Un politicien. Chaque service a son prix.",
+        ),
+        "lark" => (
+            "Rich, polite, and he knew your name before you said it.",
+            "Riche, poli, et il connaissait ton nom avant que tu le dises.",
+        ),
+        _ => return None,
+    })
 }
 
 /// The rival, whose id spells out the gang they run and the face they wear: `foe:harbor:p-larin`.

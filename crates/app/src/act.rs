@@ -209,7 +209,10 @@ mod tests {
                 w.act(ID, act).ok()?;
                 let after = player(&w);
                 let o = outcome(act, &before, &after, Lang::En)?;
-                let line = after.ledger.last().unwrap().text.en.clone();
+                // The action's own line: a finished job adds one beside it.
+                let line = (after.ledger[before.ledger.len()..].iter())
+                    .map(|e| e.text.en.clone())
+                    .find(|t| !t.contains(": done."))?;
                 Some((o, line, after.cash - before.cash))
             })
             .collect()

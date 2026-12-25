@@ -292,8 +292,8 @@ impl Player {
             self.count_job(act.into());
         }
         match act {
-            Act::Dice => self.roll_page(tick, 20),
-            Act::TakeCorner if won => self.roll_page(tick, 80),
+            Act::Dice => self.chance_page(tick, 20),
+            Act::TakeCorner if won => self.chance_page(tick, 80),
             _ => false,
         };
         self.settle_jobs(tick);
@@ -303,7 +303,7 @@ impl Player {
         self.gain_rep(tick, 10);
         if on_the_street {
             self.count_job(JobKind::Decide);
-            self.roll_page(tick, 40);
+            self.chance_page(tick, 40);
         }
         self.settle_jobs(tick);
     }
@@ -372,7 +372,7 @@ impl Player {
         );
         self.gain_rep(tick, s.rep);
         if s.page_chance {
-            self.roll_page(tick, 350);
+            self.chance_page(tick, 350);
         }
         self.settle_jobs(tick);
         Ok(s)
@@ -576,9 +576,7 @@ mod tests {
         let mut w = crate::starting_world(9).unwrap();
         let id = "player-test-0001";
         w.join(id, "Kid", "", "philly").unwrap();
-        for (s, c) in [("stash", 2), ("crew", 1), ("brody", 0)] {
-            w.choose(id, s, c).unwrap();
-        }
+        crate::opening::play_through(&mut w, id);
         let p = w.players.iter_mut().find(|p| p.id == id).unwrap();
         p.corners = 2;
         p.heat = 0;

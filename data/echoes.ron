@@ -12,12 +12,12 @@
         fr: "Robin a l'âge d'y aller sans personne, et ralentit encore au coin où tu t'arrêtais. « L'habitude », dit Robin.",
     )),
     (on: "mom_suspects", by: "mom", wait: 45, effects: [Bond("mom",-3)], text: (
-        en: "Under the sugar jar you find two twenties, the same two. Your mother never spent them. She was waiting to see if you'd ask.",
-        fr: "Sous le pot de sucre, tu retrouves deux billets de vingt. Les mêmes. Ta mère ne les a jamais dépensés. Elle attendait que tu demandes.",
+        en: "In the sugar jar you find eighty dollars, folded small. Your mother has been saving it up to give back. She still wants to know who to.",
+        fr: "Dans le pot de sucre, tu trouves quatre-vingts dollars, pliés en petit. Ta mère les a mis de côté pour les rendre. Elle veut toujours savoir à qui.",
     )),
     (on: "rent_slid", by: "mom", wait: 48, tone: Bad, effects: [Bond("mom",-3)], text: (
-        en: "First cold day of the year. Your mother goes out in two sweaters. The coat went to Mr. Feld, the week you let the rent slide.",
-        fr: "Premier froid de l'année. Ta mère sort avec deux pulls. Le manteau est parti chez M. Feld, la semaine où tu as laissé filer le loyer.",
+        en: "First cold day of the year. Your mother goes out in two sweaters. The coat went to the landlord, the week you let the rent slide.",
+        fr: "Premier froid de l'année. Ta mère sort avec deux pulls. Le manteau est parti chez le propriétaire, la semaine où tu as laissé filer le loyer.",
     )),
     (on: "odell_noticed", by: "marcus", wait: 55, effects: [Respect(2)], text: (
         en: "Marcus Odell knows your name before you say it. \"The sneakers,\" he explains. \"You came alone, for a pair of sneakers. I wrote that down.\"",
@@ -1358,5 +1358,107 @@
     (on: "he_candle/6", wait: 45, effects: [Heart(-1)], text: (
         en: "The power goes out all along the Row, and there's one light left in it, in the laundromat window. You find your way home by it. Going past, you put your palm to the glass.",
         fr: "Une panne éteint toute la rue. Il ne reste qu'une lumière, dans la vitre de la laverie. C'est elle qui te ramène chez toi. En passant, tu poses la main sur le verre.",
+    )),
+
+    // The opening and the page
+    (on: "lied_for_dutch", by: "dutch", wait: 50, tone: Good, effects: [Respect(2)], text: (
+        en: "A postcard from the county jail, no signature. \"Never seen him before. Ha.\" Dutch hasn't forgotten who lied for him.",
+        fr: "Une carte postale de la prison du comté, sans signature. « Jamais vu. Ha. » Dutch n'a pas oublié qui a menti pour lui.",
+    )),
+    (on: "ran_that_night", by: "dutch", wait: 50, text: (
+        en: "Word comes from the county jail. Dutch isn't angry that you ran. He just wants you to know he watched you do it.",
+        fr: "Un mot arrive de la prison du comté. Dutch ne t'en veut pas d'avoir couru. Il veut juste que tu saches qu'il t'a vu faire.",
+    )),
+    (on: "swore_rent", by: "mom", wait: 40, tone: Good, effects: [Bond("mom",3)], text: (
+        en: "On rent day your mother puts the envelope down in front of you, already full. \"You said you'd find it, once,\" she says. \"I never forgot that.\"",
+        fr: "Le jour du loyer, ta mère pose l'enveloppe devant toi, déjà pleine. « Un jour, tu as dit que tu les trouverais, dit-elle. Je n'ai pas oublié. »",
+    )),
+    (on: "left_quietly", by: "mom", wait: 40, text: (
+        en: "You come in at two in the morning and the kitchen light is on. It's always on now. It started the night you took your jacket and said nothing.",
+        fr: "Tu rentres à deux heures du matin, la lumière de la cuisine est allumée. Elle l'est toujours, depuis la nuit où tu as pris ta veste sans rien dire.",
+    )),
+    (on: "did_the_round", wait: 30, tone: Good, effects: [Standing(2)], text: (
+        en: "The shoe repairman still tells it to customers. \"Dutch was in a cell, and the kid did his round as if nothing had happened. The nerve.\"",
+        fr: "Le cordonnier le raconte encore aux clients. « Dutch était en cellule, et [le petit|la petite] a fait sa tournée comme si de rien n'était. Un culot ! »",
+    )),
+    (on: "skipped_the_round", wait: 30, text: (
+        en: "You learn who did Dutch's round that day: a boy called Petey, for a cousin. He kept two dollars of it. You kept your hands clean.",
+        fr: "Tu apprends qui a fait la tournée de Dutch ce jour-là : un gamin, Petey, pour un cousin. Il a gardé deux dollars. Toi, tu as gardé les mains propres.",
+    )),
+    (on: "dared_odell", by: "marcus", wait: 35, effects: [Respect(3)], text: (
+        en: "\"Make me,\" says a kid to a truck driver outside Kim's, in your voice, with your chin. It has become the thing to say on this street.",
+        fr: "« Essaie donc », lance un gamin à un chauffeur devant chez Kim, avec ta voix et ton menton. C'est devenu la phrase de la rue.",
+    )),
+    (on: "gang_named", wait: 25, tone: Good, effects: [Respect(3)], text: (
+        en: "The city sent a man to paint over the laundromat wall. By the next morning your name is back, bigger. Nobody in your crew did it.",
+        fr: "La ville a envoyé quelqu'un repeindre le mur de la laverie. Le lendemain matin, votre nom est revenu, en plus grand. Personne de chez toi ne l'a fait.",
+    )),
+    (on: "walked_friday", by: "marcus", wait: 40, effects: [Nerve(2)], text: (
+        en: "You hear that laugh again, outside the Rialto. This time it stops when he sees who is standing there.",
+        fr: "Tu entends de nouveau ce rire, devant le Rialto. Cette fois, il s'arrête quand l'homme voit qui se tient là.",
+    )),
+    (on: "asked_mom", by: "mom", wait: 45, effects: [Heart(2)], text: (
+        en: "Your mother leaves a box of matches next to your bed. Nothing else, no note. She still wants that page burned.",
+        fr: "Ta mère laisse une boîte d'allumettes à côté de ton lit. Rien d'autre, pas un mot. Elle veut toujours que cette page brûle.",
+    )),
+    (on: "hid_page", by: "mom", wait: 45, text: (
+        en: "Someone has turned your mattress and made the bed again, very neatly. The page is still there. She only wanted you to know she knows.",
+        fr: "Quelqu'un a retourné ton matelas et refait le lit, très soigneusement. La page est toujours là. Elle voulait juste que tu saches qu'elle sait.",
+    )),
+    (on: "asked_caller", wait: 35, text: (
+        en: "The hall phone rings at two in the morning, once. When you pick up, there is only breathing, then: \"Still in the room, kid.\"",
+        fr: "Le téléphone du couloir sonne à deux heures du matin, une fois. Tu décroches. Une respiration, puis : « Toujours dans la pièce, [petit|petite]. »",
+    )),
+    (on: "hung_up", wait: 35, text: (
+        en: "A card in the mailbox, no stamp, no name. \"You hung up on me. Your mother did that too, once.\"",
+        fr: "Une carte dans la boîte aux lettres, sans timbre et sans nom. « Tu m'as raccroché au nez. Ta mère aussi, une fois. »",
+    )),
+    (on: "pg_tin/0", by: "mom", wait: 40, effects: [Bond("mom",2)], text: (
+        en: "Your mother watches you eat, the way she did when you were six. \"Good teeth,\" she says, and goes back to the dishes.",
+        fr: "Ta mère te regarde manger, comme quand tu avais six ans. « De bonnes dents », dit-elle, et elle retourne à sa vaisselle.",
+    )),
+    (on: "lark_paid", wait: 60, effects: [Nerve(-2)], text: (
+        en: "An envelope from New York, fifty dollars in it, and one line in a calm hand. \"Any news?\" You know that kind of envelope.",
+        fr: "Une enveloppe de New York, cinquante dollars dedans, et une ligne d'une écriture calme. « Du nouveau ? » Tu connais ce genre d'enveloppe.",
+    )),
+    (on: "lark_refused", wait: 60, effects: [Nerve(-2)], text: (
+        en: "The black car is parked across from your mother's building again. It leaves when you walk toward it. It always leaves.",
+        fr: "La voiture noire est encore garée en face de chez ta mère. Elle s'en va quand tu approches. Elle s'en va toujours.",
+    )),
+    (on: "ticket_burned", by: "mom", wait: 60, effects: [Bond("mom",4)], text: (
+        en: "\"Did you give those coats away?\" your mother asks, a year later. You say yes. \"All of them?\" You say yes. She sleeps that night.",
+        fr: "« Tu as bien donné ces manteaux ? » demande ta mère, un an plus tard. Tu dis oui. « Tous ? » Tu dis oui. Cette nuit-là, elle dort.",
+    )),
+    (on: "ticket_kept", wait: 60, text: (
+        en: "The lock on your drawer has been scratched. The ticket is still there. Somebody wanted to see it, and wanted you to notice.",
+        fr: "La serrure de ton tiroir est rayée. Le ticket est toujours là. Quelqu'un voulait le voir, et voulait que tu le remarques.",
+    )),
+    (on: "bought_silence", wait: 60, tone: Bad, text: (
+        en: "The drunk from table nine is found in his hotel bath. The paper says heart. You paid him for one memory. Someone else paid for the rest.",
+        fr: "On retrouve l'ivrogne de la table neuf dans la baignoire de son hôtel. Le journal parle du cœur. Tu avais payé pour un souvenir. Quelqu'un d'autre a payé pour le reste.",
+    )),
+    (on: "held_mom", by: "mom", wait: 45, tone: Good, effects: [Heart(4)], text: (
+        en: "Your mother has started singing in the kitchen again. You hadn't noticed that she'd stopped, all those years ago.",
+        fr: "Ta mère s'est remise à chanter dans la cuisine. Tu n'avais pas remarqué qu'elle avait arrêté, il y a toutes ces années.",
+    )),
+    (on: "blamed_mom", by: "mom", wait: 45, tone: Bad, effects: [Heart(-3)], text: (
+        en: "She still sets a place for you on Sundays. She just doesn't look up any more when the door opens.",
+        fr: "Elle met toujours ton couvert le dimanche. Simplement, elle ne lève plus la tête quand la porte s'ouvre.",
+    )),
+    (on: "mom_secret", by: "mom", wait: 45, effects: [Bond("mom",4)], text: (
+        en: "Every New Year's Eve, at eight minutes to midnight, your mother looks at you across the room. Neither of you says a word.",
+        fr: "Chaque 31 décembre, à minuit moins huit, ta mère te regarde depuis l'autre bout de la pièce. Aucun de vous deux ne dit un mot.",
+    )),
+    (on: "page_war", by: "mom", wait: 60, tone: Good, effects: [Heart(4)], text: (
+        en: "\"That man never calls any more,\" your mother says one evening, not looking up. A minute later, she puts her hand on yours.",
+        fr: "« Cet homme n'appelle plus jamais », dit ta mère un soir, sans lever les yeux. Une minute après, elle pose sa main sur la tienne.",
+    )),
+    (on: "page_lie", wait: 60, effects: [Nerve(-3)], text: (
+        en: "Augustine Lark sends flowers for the dead man you named. The card is addressed to you. \"To a good story.\"",
+        fr: "Augustine Lark fait envoyer des fleurs pour le mort que tu as nommé. La carte est à ton nom. « À une bonne histoire. »",
+    )),
+    (on: "page_sold", wait: 50, tone: Bad, effects: [Heart(-6), Nerve(-4)], text: (
+        en: "The chair is comfortable. On Mondays, you hear a coat being buttoned in the hall. There is nobody in the hall.",
+        fr: "La chaise est confortable. Le lundi, tu entends quelqu'un boutonner un manteau dans le couloir. Il n'y a personne dans le couloir.",
     )),
 ]
