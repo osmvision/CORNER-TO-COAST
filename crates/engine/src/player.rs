@@ -351,6 +351,9 @@ pub struct Player {
     /// The name and colour of the player's gang, once it has them.
     #[serde(default)]
     pub gang: Option<crate::opening::Gang>,
+    /// What stands in the gang's back room, in the order it came. See backroom.rs.
+    #[serde(default)]
+    pub room: Vec<String>,
     /// Out of town: only while the weeks of `World::fast_forward` play, never saved.
     #[serde(skip)]
     pub(crate) gone: Option<crate::campaign::Gone>,
@@ -940,7 +943,7 @@ impl Player {
         self.bank_night(tick);
         // Three points a week (24 ticks): what you did last month still counts.
         if tick.is_multiple_of(8) {
-            let cool = 1 + self.perks(Perk::CoolHead) as u8;
+            let cool = 1 + self.perks(Perk::CoolHead) as u8 + u8::from(self.owns("radio"));
             // It never cools below your profile: the more corners you hold, the more they look.
             let profile = self.profile();
             if self.heat > profile {
@@ -1005,7 +1008,7 @@ impl Player {
         // They used everything they had.
         self.law_drop(tick, usize::MAX);
         if self.has_safehouse() {
-            let seized = self.cash * self.difficulty.raid_takes().0 / 100;
+            let seized = self.seized(self.difficulty.raid_takes().0);
             self.cash -= seized;
             self.heat = 35;
             self.losses += 1;
@@ -1019,7 +1022,7 @@ impl Player {
             );
             return;
         }
-        let seized = self.cash * self.difficulty.raid_takes().1 / 100;
+        let seized = self.seized(self.difficulty.raid_takes().1);
         self.cash -= seized;
         let lost = self.lose_corner(Some(Holder::Open));
         self.heat = 35;

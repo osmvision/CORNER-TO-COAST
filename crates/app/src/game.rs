@@ -9,6 +9,7 @@ use leptos::{prelude::*, task::spawn_local};
 use crate::act;
 use crate::almost::AlmostBar;
 use crate::auth::{Account, SignIn, SignOut, auth_status};
+use crate::backroom::{BackRoom, RoomRow};
 use crate::calendar::{CalendarSheet, DateBlock, Passing, WeekChange};
 use crate::cast;
 use crate::crew;
@@ -304,6 +305,7 @@ pub fn GameScreen() -> impl IntoView {
     // On a phone the player's file is a strip that opens into the full dossier. On a wide
     // screen the file is always open, and this opens the second column.
     let dossier = RwSignal::new(false);
+    let room = RwSignal::new(false);
 
     let my_city = move || me.with_untracked(|m| m.as_ref().map(|m| m.player.city.clone()));
     let fill_here = Callback::new(move |text: String| {
@@ -676,7 +678,9 @@ pub fn GameScreen() -> impl IntoView {
         if e.key() != "Escape" {
             return;
         }
-        if menu.get_untracked() {
+        if room.get_untracked() {
+            room.set(false);
+        } else if menu.get_untracked() {
             menu.set(false);
         } else if wall.close() {
             // It hangs over everything else.
@@ -1227,7 +1231,7 @@ pub fn GameScreen() -> impl IntoView {
             {move || ready.get().then(|| if joined.get() {
                 view! {
                     <div class="dossier" class:open=move || dossier.get()>
-                        <FilePanel me world lang fill=fill_here busy on_move dossier sheet inspect auto naming/>
+                        <FilePanel me world lang fill=fill_here busy on_move dossier sheet inspect auto naming room/>
                         <div class="rightcol">
                             <WantedPoster me lang fill=fill_here busy sheet on_move=on_rival/>
                             <CityList me world lang inspect dossier/>
@@ -1241,7 +1245,7 @@ pub fn GameScreen() -> impl IntoView {
                         <RunLine me world lang/>
                         <EmpireBar line=empire_line inspect/>
                         <Show when=move || empire_line.with(Option::is_none)>
-                            <AlmostBar me lang fill=fill_here sheet dossier/>
+                            <AlmostBar me lang fill=fill_here sheet dossier room/>
                         </Show>
                         <div class="deck-row">
                             <MapModes mode me dive world on_pick lang before has_before/>
@@ -1273,6 +1277,7 @@ pub fn GameScreen() -> impl IntoView {
                         });
                         view! { <SituationStage s cash doors year new_face fill=fill_here lang on_choose/> }.into_any()
                     })}
+                    <BackRoom me lang open=room/>
                     <Show when=move || naming.get()>
                         <Naming lang on_done=on_gang on_close=Callback::new(move |()| naming.set(false))
                             title=Signal::derive(move || lang.get().of("Name your gang", "Nomme ton gang").to_string())
@@ -1655,6 +1660,7 @@ fn FilePanel(
     inspect: RwSignal<Option<(String, String)>>,
     auto: RwSignal<bool>,
     naming: RwSignal<bool>,
+    room: RwSignal<bool>,
 ) -> impl IntoView {
     let tx = move |k: Key| move || t(lang.get(), k);
     let get = move |f: fn(&PlayerView) -> i64| {
@@ -1763,9 +1769,15 @@ fn FilePanel(
                             <span>{next}</span>{text}
                         </button>
                     }.into_any(),
+                    None if me.with(|m| m.as_ref().is_some_and(|m| m.player.room_is_goal())) => view! {
+                        <button type="button" class="goal" on:click=move |_| room.set(true)>
+                            <span>{next}</span>{text}
+                        </button>
+                    }.into_any(),
                     None => view! { <p class="goal"><span>{next}</span>{text}</p> }.into_any(),
                 })
             }}
+            <RoomRow me lang open=room/>
             // The one thing the player still doesn't know.
             {move || question().map(|q| view! {
                 <p class="question"><span>{move || lang.get().of("The question", "La question")}</span>{move || lang.get().pick(&q).to_string()}</p>

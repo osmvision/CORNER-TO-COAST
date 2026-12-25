@@ -580,6 +580,7 @@ impl Player {
         match (kind, b) {
             ("trait", None) => self.has_trait(a),
             ("book", None) => self.knows_the_book(),
+            ("room", None) => self.owns(a),
             ("holds", None) => self.holder(a) == Holder::You,
             ("arc", Some(n)) => num(n).is_some_and(|n| self.arc(a) as i64 >= n),
             ("bond", Some(n)) => num(n).is_some_and(|n| at_least_or_most(self.bond(a) as i64, n)),
@@ -2535,6 +2536,8 @@ mod tests {
         law: BTreeMap<&'static str, i64>,
         /// Times out of town.
         trips: u32,
+        /// The back room: the week each step was bought.
+        room: BTreeMap<u8, u64>,
     }
 
     /// Walks into the gang's places: takes the next one when the fight is on, robs one otherwise.
@@ -2849,6 +2852,15 @@ mod tests {
                 }
                 let _ = w.foe_move(ID, crate::FoeMove::HitMoney);
             }
+            // Whoever plays the block at all furnishes the room, with a little left over.
+            let next = p(&w).room_next();
+            let price = next.first().map(|n| n.price(mode));
+            if seed % STYLES != 3 && price.is_some_and(|c| p(&w).cash >= c + c / 4) {
+                let pick = &next[seed as usize / 4 % next.len()];
+                if w.buy_thing(ID, &pick.id).is_ok() {
+                    t.room.insert(pick.step, w.tick / TICKS_PER_WEEK);
+                }
+            }
             let before = mine(&w);
             let (cities, was) = (p(&w).empire.holds.len(), w.tick);
             t.empire_take
@@ -3084,6 +3096,13 @@ mod tests {
                 mid(mine().map(|t| t.peak).collect()),
                 mine().map(|t| t.quiet).max()
             );
+            let bought = (1..=13).map(|step| {
+                let weeks: Vec<i64> = (mine().filter_map(|t| t.room.get(&step)))
+                    .map(|w| *w as i64)
+                    .collect();
+                format!("{step}: {} lives, week {}", weeks.len(), mid(weeks.clone()))
+            });
+            println!("back room, {}", bought.collect::<Vec<_>>().join("; "));
         }
         for style in 0..STYLES as usize {
             let mine = || lives.iter().skip(style).step_by(STYLES as usize);

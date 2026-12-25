@@ -5184,4 +5184,5 @@ body:has(.celebrate) .callout {
 @include meta.load-css("calendar");
 @include meta.load-css("gang");
 @include meta.load-css("wall");
+@include meta.load-css("backroom");
 @include meta.load-css("hud");

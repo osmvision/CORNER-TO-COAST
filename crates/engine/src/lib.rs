@@ -1,4 +1,5 @@
 mod almost;
+mod backroom;
 mod board;
 mod book;
 pub mod calendar;
@@ -30,6 +31,7 @@ mod week;
 mod world;
 
 pub use almost::{Almost, GoalKind};
+pub use backroom::{Souvenir, Thing, things};
 pub use board::{Board, Leaderboard, Rank};
 pub use book::{BookSet, Page, book_sets, page, pages};
 pub use calendar::{

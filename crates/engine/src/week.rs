@@ -85,6 +85,7 @@ impl Player {
         let take = self.till(full, self.crew_cut());
         let cut = take * self.crew_cut() / 100;
         self.cash += take - cut;
+        let room = self.room_week(tick);
         let walked = self.walks_off();
         self.cash -= walked;
         self.settling = self.settling.saturating_sub(1);
@@ -147,6 +148,10 @@ impl Player {
             text.en.push_str(&format!(" The crew's cut: ${cut}."));
             text.fr
                 .push_str(&format!(" La part de l'équipe : {cut} $."));
+        }
+        if room > 0 {
+            text.en.push_str(&format!(" The back room: ${room}."));
+            text.fr.push_str(&format!(" L'arrière-salle : {room} $."));
         }
         if walked > 0 {
             let room = self.stash_limit();
@@ -247,6 +252,9 @@ impl Player {
         }
         if self.settling > 0 {
             let n = self.settling;
+            if let Some(goal) = self.room_goal(n) {
+                return goal;
+            }
             return tx(
                 format!("Your crew is settling in. Weeks to go: {n}. Collect, or cool off."),
                 format!(

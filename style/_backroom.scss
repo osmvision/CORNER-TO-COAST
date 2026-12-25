@@ -1,0 +1,588 @@
+// The Back Room: the drawing that fills up, and what to buy next.
+
+/* ── The way in, in the player's file ────────────────────── */
+
+.file .room-row,
+.file .room-row:hover:not(:disabled) {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 6px 0;
+  padding: 6px 34px 7px 10px;
+  text-align: left;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--paper);
+  background: var(--ink);
+  border: 2px solid var(--ink);
+
+  &::after {
+    content: "\203a";
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    font: 900 1.6rem/1 var(--label);
+    translate: 0 -54%;
+  }
+
+  span {
+    display: block;
+    font: 900 0.8125rem/1.35 var(--label);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #ffd27a;
+  }
+
+  b {
+    display: block;
+    font: 700 0.9375rem/1.3 var(--body);
+  }
+
+  .ready {
+    text-decoration: underline 2px var(--red);
+    text-underline-offset: 3px;
+  }
+}
+
+/* ── The sheet ───────────────────────────────────────────── */
+
+.room-wash {
+  position: absolute;
+  inset: 0;
+  z-index: 33;
+  background: rgba(18, 17, 16, 0.72);
+  animation: fade 200ms var(--ease-out);
+}
+
+.backroom {
+  position: absolute;
+  inset: 0;
+  z-index: 34;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding-top: var(--safe-top);
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--paper);
+  animation: room-up 300ms var(--ease-out);
+
+  > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 8px 6px 14px;
+    border-bottom: 3px solid var(--ink);
+  }
+
+  h2 {
+    margin: 0;
+    font: italic 900 1.75rem/1.05 var(--display);
+  }
+
+  button {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+.room-close,
+.room-close:hover:not(:disabled) {
+  min-height: 44px;
+  padding: 6px 14px;
+  font: 800 0.9375rem/1 var(--label);
+  color: var(--ink);
+  background: transparent;
+  border: 2px solid var(--ink);
+}
+
+.room-body {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+
+.room-pic {
+  overflow: hidden;
+  background: #2a2721;
+  border-bottom: 3px solid var(--ink);
+}
+
+.room-frame {
+  position: relative;
+}
+
+.room-art {
+  // The room is there before its drawing is.
+  aspect-ratio: 1000 / 860;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  path,
+  rect,
+  circle,
+  ellipse {
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  text {
+    text-anchor: middle;
+  }
+}
+
+.room-paint,
+.room-neon text {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 900;
+}
+
+.room-paint {
+  // Paint sinks into brick.
+  opacity: 0.94;
+}
+
+.room-neon {
+  .br-tube {
+    stroke: var(--glow);
+    stroke-width: 6;
+    filter: drop-shadow(0 0 9px var(--glow));
+  }
+
+  text {
+    fill: #fffaf0;
+    stroke: var(--glow);
+    stroke-width: 3.5;
+    paint-order: stroke;
+    filter: drop-shadow(0 0 5px var(--glow)) drop-shadow(0 0 20px var(--glow));
+  }
+
+  animation: room-hum 7s steps(1) infinite;
+}
+
+.room-ghost {
+  path {
+    fill: none;
+    stroke: var(--paper);
+    stroke-width: 4;
+    stroke-dasharray: 13 11;
+  }
+
+  .under {
+    stroke: var(--ink);
+    stroke-width: 8;
+    opacity: 0.45;
+    stroke-dasharray: none;
+  }
+
+  rect {
+    fill: var(--ink);
+    stroke: var(--paper);
+    stroke-width: 2.5;
+  }
+
+  text {
+    fill: var(--paper);
+    font: 800 36px var(--label);
+  }
+
+  &.later {
+    opacity: 0.62;
+  }
+
+  &.next {
+    path:not(.under) {
+      stroke: #ff5145;
+      stroke-width: 6;
+      animation: room-march 1.6s linear infinite;
+    }
+
+    .under {
+      fill: rgba(246, 241, 227, 0.14);
+      stroke-width: 11;
+    }
+
+    rect {
+      fill: var(--red);
+      stroke-width: 4;
+    }
+  }
+}
+
+.room-spot,
+.room-spot:hover:not(:disabled) {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.room-thing.lit {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: room-nudge 420ms var(--snap);
+}
+
+.room-thing.fresh {
+  animation: room-drop 420ms cubic-bezier(0.5, 0, 0.9, 0.6) both;
+}
+
+.room-pic.thud .room-art {
+  animation: room-thud 340ms 250ms ease-out;
+}
+
+// What lives in the finished room.
+.br-swing {
+  transform-origin: 650px 60px;
+  animation: room-swing 4.5s ease-in-out infinite alternate;
+}
+
+.br-live {
+  animation: room-blink 1.8s steps(1) infinite;
+}
+
+.br-tile {
+  animation: room-blink 1.6s steps(1) infinite;
+
+  &.t1 {
+    animation-delay: -0.4s;
+  }
+
+  &.t2 {
+    animation-delay: -0.8s;
+  }
+
+  &.t3 {
+    animation-delay: -1.2s;
+  }
+}
+
+.br-beam {
+  animation: room-beam 2.6s ease-in-out infinite alternate;
+
+  &.b2 {
+    animation-delay: -0.9s;
+  }
+
+  &.b3 {
+    animation-delay: -1.7s;
+  }
+}
+
+.room-caption {
+  min-height: 2.7em;
+  margin: 0;
+  padding: 9px 14px;
+  font: italic 600 0.9375rem/1.35 var(--body);
+  background: var(--paper-shade);
+  border-bottom: 1.5px solid var(--ink);
+
+  // What was just carried in has the floor.
+  &.quiet {
+    display: none;
+  }
+}
+
+/* ── What to buy next ────────────────────────────────────── */
+
+.room-shop {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 12px 14px 0;
+
+  h3 {
+    margin: 0;
+    font: 900 1.25rem/1.15 var(--display);
+  }
+
+  p {
+    margin: 0;
+    font: 400 1rem/1.4 var(--body);
+  }
+
+  .primary {
+    width: 100%;
+    min-height: 50px;
+    font-size: 1.0625rem;
+  }
+
+  .room-choice {
+    font: 800 0.9375rem/1.35 var(--label);
+  }
+
+  .room-wrong {
+    padding: 8px 10px;
+    color: var(--paper);
+    background: var(--red-text);
+  }
+}
+
+.room-offer {
+  display: grid;
+  gap: 7px;
+  padding: 11px 12px 12px;
+  background: #fffdf6;
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.room-saving {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+
+  b {
+    font: 800 0.9375rem/1.2 var(--label);
+  }
+}
+
+.room-bar {
+  height: 12px;
+  background: var(--paper-shade);
+  border: 2px solid var(--ink);
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--red);
+  }
+}
+
+.room-new {
+  position: relative;
+  display: grid;
+  gap: 9px;
+  animation: room-tell 320ms 380ms var(--ease-out) both;
+
+  h3 {
+    padding-right: 110px;
+    font-size: 1.5rem;
+  }
+
+  blockquote {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 11px;
+    align-items: center;
+    margin: 0;
+  }
+
+  img {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    object-position: 50% 12%;
+    border: 2px solid var(--ink);
+  }
+
+  cite {
+    display: block;
+    font: 800 0.8125rem/1.5 var(--label);
+  }
+}
+
+.room-stamp {
+  position: absolute;
+  top: -4px;
+  right: 2px;
+  padding: 3px 10px 4px;
+  font: 900 1.125rem/1.1 var(--label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--red);
+  border: 3.5px solid var(--red);
+  rotate: 7deg;
+  animation: room-stamp 260ms 560ms cubic-bezier(0.3, 0, 0.7, 1) both;
+}
+
+/* ── With room: the drawing on the left, the shop beside it ─ */
+
+@media (min-width: 900px) {
+  .backroom {
+    inset: 50% auto auto 50%;
+    width: min(1120px, calc(100% - 48px));
+    height: min(690px, calc(100% - 40px));
+    translate: -50% -50%;
+    border: 3px solid var(--ink);
+    box-shadow: 10px 10px 0 #000;
+  }
+
+  .room-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr);
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .room-side {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+    border-right: 3px solid var(--ink);
+  }
+
+  .room-pic {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    container-type: size;
+  }
+
+  .room-frame {
+    width: min(100cqw, 100cqh * 1.1628);
+  }
+
+  .room-caption {
+    border-bottom: 0;
+
+    // Kept in place, or the drawing would change size.
+    &.quiet {
+      display: block;
+      visibility: hidden;
+    }
+  }
+
+  .room-shop {
+    padding: 18px 18px 20px;
+    overflow-y: auto;
+  }
+}
+
+/* A phone on its side. */
+@media (max-height: 500px) and (min-width: 600px) and (max-width: 899px) {
+  .room-body {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    align-items: start;
+  }
+}
+
+@keyframes room-up {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+@keyframes room-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-150px);
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  62% {
+    transform: none;
+  }
+
+  78% {
+    transform: translateY(-9px);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes room-thud {
+  0% {
+    transform: none;
+  }
+
+  25% {
+    transform: translateY(6px);
+  }
+
+  55% {
+    transform: translateY(-3px);
+  }
+
+  80% {
+    transform: translateY(1px);
+  }
+}
+
+@keyframes room-nudge {
+  40% {
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes room-tell {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes room-stamp {
+  from {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes room-march {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+@keyframes room-swing {
+  from {
+    transform: rotate(-1.6deg);
+  }
+
+  to {
+    transform: rotate(1.8deg);
+  }
+}
+
+@keyframes room-blink {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes room-beam {
+  to {
+    opacity: 0.2;
+  }
+}
+
+@keyframes room-hum {
+  0%,
+  42%,
+  44%,
+  46%,
+  100% {
+    opacity: 1;
+  }
+
+  43%,
+  45% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-wash,
+  .backroom,
+  .backroom * {
+    animation: none !important;
+  }
+}

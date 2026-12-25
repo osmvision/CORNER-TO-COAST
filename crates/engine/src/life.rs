@@ -51,6 +51,7 @@ pub fn life_events() -> &'static [Situation] {
             .expect("data/life_quiet.ron is valid");
         all.extend(back);
         all.extend(quiet);
+        all.extend_from_slice(crate::backroom::cards());
         all
     })
 }

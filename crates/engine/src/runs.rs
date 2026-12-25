@@ -293,7 +293,7 @@ impl Player {
         let week = self.weekly_net() + self.empire.take;
         // Big money does not all fit in one truck.
         let size = ROOM - (week / 300).clamp(0, 12) + ROOM_DEPOT * self.depots(from).min(3);
-        (week * size / 100).max(ROOM_LEAST)
+        self.false_floor((week * size / 100).max(ROOM_LEAST))
     }
 
     /// A stop on the road waits for the player's word, unless they cannot give it.

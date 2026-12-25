@@ -29,6 +29,7 @@ pub enum GoalKind {
     Title,
     Stage,
     Foe,
+    Room,
 }
 
 /// Something almost done.
@@ -77,6 +78,7 @@ impl Player {
             self.almost_title(),
             self.almost_stage(tick),
             self.almost_foe(),
+            self.almost_room(),
         ]
         .into_iter()
         .flatten()
@@ -313,6 +315,34 @@ impl Player {
             have: (need - left).min(need - 1),
             need,
             corner: self.foe_holds().first().map(|c| c.id.clone()),
+        })
+    }
+
+    /// The next thing for the back room. Its bar never quite fills: paying is the last step.
+    fn almost_room(&self) -> Option<Almost> {
+        let next = self.room_next();
+        let price = next.first()?.price(self.difficulty);
+        let both = |f: fn(&Text) -> &str, or: &str| {
+            let names: Vec<_> = next.iter().map(|t| f(&t.name)).collect();
+            names.join(or)
+        };
+        Some(Almost {
+            kind: GoalKind::Room,
+            name: tx(both(|t| &t.en, " / "), both(|t| &t.fr, " / ")),
+            todo: if self.cash >= price {
+                tx(
+                    "You have the money. Buy it for your room.",
+                    "Tu as l'argent. Achète-le pour ta salle.",
+                )
+            } else {
+                tx(
+                    "Something for your own room.",
+                    "Quelque chose pour ta propre salle.",
+                )
+            },
+            have: self.cash.clamp(0, price - 1),
+            need: price,
+            corner: None,
         })
     }
 
