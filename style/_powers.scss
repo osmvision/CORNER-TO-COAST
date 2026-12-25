@@ -1,0 +1,256 @@
+// Levels and street names: the card with two powers, the badges in the file, the "only you" tag.
+
+.p-muscle {
+  --theme: #a3170f;
+}
+
+.p-mouth {
+  --theme: #1f4e79;
+}
+
+.p-money {
+  --theme: #2c5e2e;
+}
+
+/* ── The card of a new level ─────────────────────────────── */
+
+.celebrate.level .cel-card {
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.celebrate.level.choosing {
+  cursor: default;
+
+  .cel-card {
+    width: min(620px, calc(100vw - 24px));
+    padding: 20px 18px 10px;
+  }
+
+  .cel-title {
+    font-size: clamp(2rem, 6vw, 3.4rem);
+  }
+
+  .cel-card > p {
+    margin: 6px 0 10px;
+  }
+}
+
+.cel-card .power-ask {
+  font: 800 0.9375rem/1.3 var(--label);
+}
+
+.powers {
+  display: grid;
+  gap: 12px;
+}
+
+.power,
+.power:hover:not(:disabled) {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 92px;
+  padding: 12px 14px 12px 20px;
+  text-align: left;
+  color: var(--ink);
+  background: #fffaf0;
+  border: 3px solid var(--ink);
+  border-left: 10px solid var(--theme);
+  border-radius: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  transition: transform 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+
+  i {
+    font: 900 0.8125rem/1.1 var(--label);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--theme);
+  }
+
+  b {
+    font: italic 900 1.5rem/1.05 var(--display);
+  }
+
+  span {
+    font: 500 1rem/1.35 var(--body);
+  }
+}
+
+.power:hover:not(:disabled),
+.power:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 6px 6px 0 var(--theme);
+}
+
+.power:disabled {
+  opacity: 0.6;
+}
+
+.power-later,
+.power-later:hover:not(:disabled) {
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 6px 16px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  font: 700 0.9375rem/1.2 var(--label);
+  letter-spacing: 0;
+  text-transform: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.power-later:hover:not(:disabled) {
+  color: var(--red);
+}
+
+@media (min-width: 700px) {
+  .powers {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .power,
+  .power:hover:not(:disabled) {
+    min-height: 150px;
+  }
+}
+
+/* ── In the player's file ────────────────────────────────── */
+
+.file .street-file {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.file .street-called {
+  margin: 0;
+  font: 600 0.9375rem/1.3 var(--body);
+
+  b {
+    font: italic 900 1.25rem/1.1 var(--display);
+  }
+}
+
+.file .power-wait,
+.file .power-wait:hover:not(:disabled) {
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--paper);
+  background: var(--red);
+  border: 2px solid var(--ink);
+  font: 800 0.875rem/1.2 var(--label);
+}
+
+.file .power-wait:hover:not(:disabled) {
+  background: #a3170f;
+}
+
+.file .badges {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 4px 8px;
+    border-left: 5px solid var(--theme);
+    background: rgba(18, 17, 16, 0.05);
+    line-height: 1.25;
+  }
+
+  b {
+    display: block;
+    font: 800 0.8125rem/1.3 var(--label);
+    color: var(--theme);
+  }
+
+  span {
+    font: 500 0.8125rem/1.3 var(--body);
+  }
+}
+
+.lifebox .chapter-line {
+  margin: 0 0 6px;
+  font: italic 500 0.875rem/1.35 var(--body);
+}
+
+/* ── "Only you" on a choice ──────────────────────────────── */
+
+.stage .txt .only {
+  justify-self: start;
+  margin-bottom: 2px;
+  font: 700 0.875rem/1.35 var(--body);
+  letter-spacing: 0;
+  text-transform: none;
+  color: #f3e3a8;
+
+  i {
+    display: inline-block;
+    margin-right: 2px;
+    padding: 1px 6px;
+    font: 900 0.8125rem/1.3 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink);
+    background: #f2c230;
+  }
+}
+
+.stage .choices button:hover:not(:disabled) .only,
+.stage .choices button:focus-visible .only {
+  color: #fff;
+}
+
+// The tag takes a line: the rest of the card closes up by that much on a phone, so four answers fit
+// and the speaker's name stays in view.
+@media (max-width: 760px) {
+  .stage .stage-card:has(.only) {
+    h2 {
+      font-size: 1.3rem;
+    }
+
+    .choices {
+      gap: 6px;
+    }
+
+    .choices button {
+      min-height: 46px;
+      padding: 5px 10px 5px 8px;
+    }
+
+    .txt {
+      gap: 0;
+    }
+
+    .txt small {
+      line-height: 1.2;
+    }
+  }
+}
+
+// The name plate moves up out of the way of the fourth answer.
+@media (max-width: 760px) and (min-height: 741px) {
+  .stage:has(.only) .stage-name {
+    translate: 0 -44px;
+  }
+}
+
+@media (max-width: 760px) and (max-height: 740px) {
+  .stage:has(.only) .stage-name {
+    top: 40px;
+  }
+}
+
+// Without motion there is no fade-in to make the answers appear.
+@media (prefers-reduced-motion: reduce) {
+  .stage .choices.ready button {
+    opacity: 1;
+  }
+}

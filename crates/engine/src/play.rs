@@ -14,6 +14,7 @@ use crate::law::Cause;
 use crate::player::{
     Act, CrewMember, Due, Entry, GameError, Later, PEffect, Player, Tone, Trait, tx,
 };
+use crate::powers::{COOL, LOYALTY};
 use crate::progress::Perk;
 use crate::rng::Rng;
 use crate::world::Text;
@@ -288,14 +289,15 @@ impl Player {
         self.crew.iter().any(|m| m.trait_ == t && m.away == 0)
     }
 
-    fn dice_pays(&self) -> [i64; 6] {
+    pub(crate) fn dice_pays(&self) -> [i64; 6] {
         let smart = self.has_trait_in_crew(Trait::Smart);
         let stake = STAKE + if smart { STAKE_SMART } else { 0 };
-        POT.map(|p| stake * p / 100)
+        POT.map(|p| self.sway("dice", stake * p / 100))
     }
 
-    fn round_take(&self) -> i64 {
-        self.corners as i64 * 15 * (4 + self.perks(Perk::CollectBonus) as i64) / 4
+    pub(crate) fn round_take(&self) -> i64 {
+        let take = self.corners as i64 * 15 * (4 + self.perks(Perk::CollectBonus) as i64) / 4;
+        self.sway("bags", take)
     }
 
     /// The three people of this game, secrets included: only the engine sees this list.
@@ -589,9 +591,10 @@ impl Player {
         };
         let cost = self.recruit_cost();
         self.cash -= cost;
+        let loyalty = h.loyalty + self.edge("welcome", LOYALTY) as u8;
         self.crew.push(CrewMember {
             face: who.face.clone(),
-            ..CrewMember::new(who.name.clone(), h.trait_, h.loyalty)
+            ..CrewMember::new(who.name.clone(), h.trait_, loyalty)
         });
         let met = format!("met:{}", h.id);
         if !self.flags.contains(&met) {
@@ -635,7 +638,7 @@ impl Player {
             HIDE[seen] * 3 / 2
         } else {
             HIDE[seen]
-        };
+        } - self.edge("ghost", COOL.into()) as i16;
         self.apply(tick, &[PEffect::Heat(cool), PEffect::Standing(1)]);
         self.life.health = (self.life.health + 3).min(100);
         let mut text = match seen {

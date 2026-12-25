@@ -209,10 +209,10 @@ mod tests {
                 w.act(ID, act).ok()?;
                 let after = player(&w);
                 let o = outcome(act, &before, &after, Lang::En)?;
-                // The action's own line: a finished job adds one beside it.
+                // The action's own line: a finished job or a new level adds one beside it.
                 let line = (after.ledger[before.ledger.len()..].iter())
                     .map(|e| e.text.en.clone())
-                    .find(|t| !t.contains(": done."))?;
+                    .find(|t| !t.contains(": done.") && !t.starts_with("Level "))?;
                 Some((o, line, after.cash - before.cash))
             })
             .collect()

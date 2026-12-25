@@ -402,43 +402,51 @@ fn fallback_endings() -> &'static [Ending] {
     })
 }
 
+/// The stages are the chapters of the story. What the street calls the player is their level
+/// (data/titles.ron), so no chapter is named after a rank.
 pub fn stage_name(stage: Stage) -> Text {
     match stage {
-        Stage::Childhood => tx("Childhood is over", "L'enfance est finie"),
-        Stage::CornerKid => tx("Corner kid", "Gamin[|e] du coin"),
-        Stage::Crew => tx("Crew", "L'équipe"),
-        Stage::Boss => tx("Boss", "[Le patron|La patronne]"),
-        Stage::Kingpin => tx("Kingpin", "[Le parrain|La marraine]"),
-        Stage::LastChapter => tx("The last chapter", "Le dernier chapitre"),
+        Stage::Childhood => tx("Chapter 1: Sixteen", "Chapitre 1 : Seize ans"),
+        Stage::CornerKid => tx("Chapter 2: Your Street", "Chapitre 2 : Ta rue"),
+        Stage::Crew => tx("Chapter 3: The Crew", "Chapitre 3 : L'équipe"),
+        Stage::Boss => tx("Chapter 4: The City", "Chapitre 4 : La ville"),
+        Stage::Kingpin => tx(
+            "Chapter 5: Coast to Coast",
+            "Chapitre 5 : D'un océan à l'autre",
+        ),
+        Stage::LastChapter => tx(
+            "Chapter 6: What They'll Say",
+            "Chapitre 6 : Ce qu'on dira de toi",
+        ),
     }
 }
 
-/// What a stage is aiming for (docs/life-campaign.md §7).
+/// What a chapter is about and what ends it, in a line (docs/life-campaign.md §7).
 pub fn stage_goal(stage: Stage) -> Text {
     match stage {
         Stage::Childhood => tx(
-            "Hold three corners, and make your gang's name known on Laundry Row.",
-            "Tiens trois coins, et fais connaître le nom de ton gang rue des Laveries.",
+            "Keep a roof over your family and learn the street. It ends after ten weeks.",
+            "Garde un toit à ta famille et apprends la rue. Il se termine après dix semaines.",
         ),
         Stage::CornerKid => tx(
-            "Hold three corners of Laundry Row, keep your family afloat, turn 18 free.",
-            "Tiens trois coins de la rue des Laveries, garde ta famille à flot, arrive à 18 ans en liberté.",
+            "Make Laundry Row yours. It ends when you are 18, with three corners and 40 respect.",
+            "Fais de la rue des Laveries ta rue. Il se termine à tes 18 ans, avec trois coins et 40 de respect.",
         ),
         Stage::Crew => tx(
-            "Win two districts, choose a partner, deal with Dutch and Odell.",
-            "Gagne deux quartiers, choisis qui partage ta vie, règle Dutch et Odell.",
+            "Grow past your own street. It ends when you hold two districts, with 60 respect.",
+            "Sors de ta rue et vois plus grand. Il se termine quand tu tiens deux quartiers, avec 60 de respect.",
         ),
         Stage::Boss => tx(
-            "Take the city from the gang that runs it, stay ahead of Hale, keep your people loyal.",
-            "Prends la ville au gang qui la tient, garde une longueur d'avance sur Hale, garde les tiens fidèles.",
+            "One gang runs this city. It ends the day you take it from them.",
+            "Un seul gang tient cette ville. Il se termine le jour où tu la lui prends.",
         ),
         Stage::Kingpin => tx(
-            "Choose what America becomes: rule it, share it, clean it, or expose it.",
-            "Choisis ce que devient l'Amérique : la régner, la partager, la blanchir ou la dévoiler.",
+            "City after city, decide what the country becomes. It ends in 2005, when you are old.",
+            "Ville après ville, décide de ce que devient le pays. Il se termine en 2005, quand la vieillesse arrive.",
         ),
         Stage::LastChapter => tx(
-            "Decide what they will say about you, and who carries the name.",
-            "Décide de ce qu'on dira de toi, et de qui portera le nom.",
+            "Decide what they will say about you, and who carries the name. It ends with you.",
+            "Décide de ce qu'on dira de toi, et de qui portera le nom. Il se termine avec toi.",
         ),
     }
 }
@@ -579,6 +587,7 @@ impl Player {
         let at_least_or_most = |v: i64, n: i64| if n < 0 { v <= n } else { v >= n };
         match (kind, b) {
             ("trait", None) => self.has_trait(a),
+            ("temper" | "from" | "street" | "power", None) => self.is_known_as(kind, a),
             ("book", None) => self.knows_the_book(),
             ("room", None) => self.owns(a),
             ("holds", None) => self.holder(a) == Holder::You,
@@ -886,7 +895,7 @@ impl Player {
 
     fn change_health(&mut self, tick: u64, n: i16) {
         let n = if n < 0 {
-            (n as i64 * self.difficulty.harm() / 100).min(-1) as i16
+            (self.sway("skin", n.into()) * self.difficulty.harm() / 100).min(-1) as i16
         } else {
             n
         };
@@ -1270,8 +1279,8 @@ impl Player {
         self.life.story_next = tick;
         let name = stage_name(stage);
         let text = tx(
-            format!("You step up: {}.", name.en),
-            format!("Tu montes d'un cran : {}.", name.fr),
+            format!("You turn the page. {}.", name.en),
+            format!("Tu tournes la page. {}.", name.fr),
         );
         self.headline(5, text.clone());
         self.note(tick, text, Tone::Good);
@@ -1295,15 +1304,15 @@ impl Player {
     // ── Succession and the end of a life ──
 
     fn summary(&self) -> Text {
-        let stage = stage_name(self.life.stage);
+        let level = &self.title().name;
         tx(
             format!(
                 "{}: {} corners, ${}, Respect {}.",
-                stage.en, self.corners, self.cash, self.respect
+                level.en, self.corners, self.cash, self.respect
             ),
             format!(
                 "{} : {} coins, {} $, respect {}.",
-                stage.fr, self.corners, self.cash, self.respect
+                level.fr, self.corners, self.cash, self.respect
             ),
         )
     }
@@ -1524,6 +1533,7 @@ impl Player {
         self.flags.push("heir".into());
         self.drop_echoes();
         self.foe_inherits(tick, &forebear.name);
+        self.path_inherits(tick);
         if inside {
             self.flags.push("forebear_inside".into());
         }
@@ -2538,6 +2548,8 @@ mod tests {
         trips: u32,
         /// The back room: the week each step was bought.
         room: BTreeMap<u8, u64>,
+        /// The week each level was reached in the first life, from level 1 on.
+        levels: Vec<u64>,
     }
 
     /// Walks into the gang's places: takes the next one when the fight is on, robs one otherwise.
@@ -2826,6 +2838,14 @@ mod tests {
             }
             if p(&w).campaign_over() {
                 break;
+            }
+            let weeks = (w.tick - p(&w).joined) / TICKS_PER_WEEK;
+            if p(&w).life.generation == 1 {
+                t.levels.resize(p(&w).level(), weeks);
+            }
+            if let Some((level, two)) = p(&w).power_offer(w.tick) {
+                let id = &two[(seed as usize + level) % 2].id;
+                w.pick_power(ID, id).unwrap();
             }
             if p(&w).life.promotion.is_some() {
                 if rng.range(1, 4) == 1 {
@@ -3123,6 +3143,19 @@ mod tests {
                 mid(mine().flat_map(|t| &t.feuds).map(|f| f.1 as i64).collect()),
                 mine().map(|t| t.foe_wait).max().unwrap_or_default(),
                 mine().map(|t| t.goals).sum::<usize>() as f64 / mine().count().max(1) as f64
+            );
+        }
+        for style in 0..STYLES as usize {
+            let mine = || lives.iter().skip(style).step_by(STYLES as usize);
+            let at = |l: usize| {
+                let mut v: Vec<u64> = mine().filter_map(|t| t.levels.get(l).copied()).collect();
+                v.sort_unstable();
+                v.get(v.len() / 2)
+                    .map_or("never".into(), |w| format!("{w} ({})", v.len()))
+            };
+            println!(
+                "week of each level, play style {style}: {:?}",
+                (0..11).map(at).collect::<Vec<String>>()
             );
         }
         for style in [1, 2] {

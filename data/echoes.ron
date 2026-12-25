@@ -1461,4 +1461,110 @@
         en: "The chair is comfortable. On Mondays, you hear a coat being buttoned in the hall. There is nobody in the hall.",
         fr: "La chaise est confortable. Le lundi, tu entends quelqu'un boutonner un manteau dans le couloir. Il n'y a personne dans le couloir.",
     )),
+
+    // Only for one kind of player (temperament, background or street name)
+    (on: "safe_doors", wait: 40, tone: Good, effects: [Cash(20)], text: (
+        en: "The baker on the corner calls you to his back door with a bag of rolls. \"You came round the back that week,\" he says. \"The police were out front. I noticed.\"",
+        fr: "Le boulanger du coin t'appelle à sa porte de derrière, avec un sac de petits pains. « Cette semaine-là, tu es passé[|e] par-derrière, dit-il. La police était devant. J'ai remarqué. »",
+    )),
+    (on: "born_here", by: "marcus", wait: 52, effects: [Respect(2)], text: (
+        en: "Marcus Odell stops his car at the end of your street and doesn't come in. \"Too many windows,\" he says when you walk over. He still remembers them opening.",
+        fr: "Marcus Odell arrête sa voiture au bout de ta rue et n'entre pas. « Trop de fenêtres », dit-il quand tu t'approches. Il se souvient encore de les avoir vues s'ouvrir.",
+    )),
+    (on: "juvie_voice", by: "marcus", wait: 48, effects: [Respect(2)], text: (
+        en: "One of Marcus Odell's men asks you, very politely, about cell block C. His son goes in on Monday. \"Marcus said to ask you,\" he says. You tell him everything that helps.",
+        fr: "Un homme de Marcus Odell te pose des questions, très poliment, sur le bâtiment C. Son fils y entre lundi. « Marcus m'a dit de te demander. » Tu lui dis tout ce qui peut aider.",
+    )),
+    (on: "nobody_knows", by: "marcus", wait: 50, effects: [Respect(2)], text: (
+        en: "Marcus Odell has asked about you in four cities. \"Nothing,\" he says, annoyed. \"Nobody comes from nothing.\" You tell him he should try a fifth.",
+        fr: "Marcus Odell s'est renseigné sur toi dans quatre villes. « Rien, dit-il, agacé. Personne ne vient de nulle part. » Tu lui conseilles d'essayer une cinquième.",
+    )),
+    (on: "talked_landlord", by: "mom", wait: 46, tone: Good, effects: [Bond("mom", 4)], text: (
+        en: "The landlord is back in the hall, without a locksmith. He takes his hat off to your mother. When he's gone she laughs. \"What did you say to that man?\"",
+        fr: "Le propriétaire est de retour dans le couloir, sans serrurier. Il enlève son chapeau devant ta mère. Quand il est parti, elle rit. « Mais qu'est-ce que tu lui as dit ? »",
+    )),
+    (on: "swung_first", by: "marcus", wait: 54, effects: [Respect(3)], text: (
+        en: "Marcus Odell talks to you with one hand on his jaw. He doesn't know he does it. His two men stand between you now, a little closer than they need to.",
+        fr: "Marcus Odell te parle avec une main sur la mâchoire. Il ne s'en rend pas compte. Ses deux hommes se tiennent entre vous, maintenant, un peu plus près qu'il ne faudrait.",
+    )),
+    (on: "let_him_talk", wait: 44, effects: [Nerve(3)], text: (
+        en: "Two in the morning, the phone rings again. You pick it up and say nothing. Neither does he. You count to sixty. It's the old man who hangs up first.",
+        fr: "Deux heures du matin, le téléphone sonne encore. Tu décroches et tu ne dis rien. Lui non plus. Tu comptes jusqu'à soixante. C'est le vieil homme qui raccroche le premier.",
+    )),
+    (on: "told_stories", wait: 58, tone: Good, effects: [Standing(3)], text: (
+        en: "\"Tell the one about the horse,\" says a small girl on Dutch's steps. She wasn't born when it happened. You tell it, and everybody says the last line with you.",
+        fr: "« Raconte celle du cheval », dit une petite fille sur les marches de Dutch. Elle n'était pas née à l'époque. Tu la racontes, et tout le monde dit la dernière phrase avec toi.",
+    )),
+    (on: "brody_rules", by: "brody", wait: 52, effects: [Respect(2)], text: (
+        en: "Brody slows down beside you, window open. \"Which rule am I breaking today?\" You tell him. He laughs, and for once he moves the car.",
+        fr: "Brody ralentit à côté de toi, vitre baissée. « Quelle règle je viole aujourd'hui ? » Tu lui dis. Il rit, et pour une fois il déplace sa voiture.",
+    )),
+    (on: "station_porter", wait: 90, tone: Good, effects: [Respect(3)], text: (
+        en: "A woman in a good coat stops you on the Avenue. \"You carried my bag at the station,\" she says. \"You told me which room had heat.\" She owns the building now.",
+        fr: "Une femme au beau manteau t'arrête sur l'Avenue. « Tu as porté mon sac à la gare, dit-elle. Tu m'as dit quelle chambre était chauffée. » L'immeuble est à elle, maintenant.",
+    )),
+    (on: "petey_talked", wait: 64, tone: Good, effects: [Heart(2)], text: (
+        en: "Petey Saul sits down next to you at the No. 9 shelter and says nothing. Two buses go by. \"Thanks,\" he says at last, and gets on the third.",
+        fr: "Petey Saul s'assoit à côté de toi à l'arrêt du 9 et ne dit rien. Deux bus passent. « Merci », dit-il enfin, et il monte dans le troisième.",
+    )),
+    (on: "walked_route", by: "pops", wait: 62, tone: Good, effects: [Bond("pops", 3)], text: (
+        en: "Pops gives a new kid the paper bag. \"Walk it empty first,\" he says. Then he looks over at you. \"I only had one who did it without being told.\"",
+        fr: "Pops confie le sac en papier à un nouveau. « D'abord, tu le fais les mains vides », dit-il. Puis il te regarde. « Une seule personne l'a fait sans que je le dise. »",
+    )),
+    (on: "got_up_three", by: "marcus", wait: 50, effects: [Respect(3)], text: (
+        en: "\"My boys still talk about Ninth Street,\" says Marcus Odell. \"Three times, they told me. So I said: then stop hitting that one.\"",
+        fr: "« Mes gars parlent encore de la 9e rue, dit Marcus Odell. Trois fois, qu'ils m'ont dit. Alors j'ai répondu : arrêtez de taper là-dessus. »",
+    )),
+    (on: "wrote_inside", by: "dutch", wait: 40, tone: Good, effects: [Bond("dutch", 4)], text: (
+        en: "A postcard comes from upstate, in capitals: \"YOU WERE RIGHT ABOUT FOUR O'CLOCK.\" Dutch has drawn a small sun next to it. You didn't know he could draw.",
+        fr: "Une carte arrive de la prison, en majuscules : « TU AVAIS RAISON POUR SEIZE HEURES. » Dutch a dessiné un petit soleil à côté. Tu ne savais pas qu'il dessinait.",
+    )),
+    (on: "bus_line", by: "brody", wait: 48, effects: [Nerve(2)], text: (
+        en: "Brody walks along the whole line for the No. 9, looking at every face. He does it each Thursday now. You watch him from Pops's window with a cup of coffee.",
+        fr: "Brody remonte toute la file du bus 9 en regardant chaque visage. Il fait ça tous les jeudis, maintenant. Tu l'observes depuis la fenêtre de Pops, une tasse de café à la main.",
+    )),
+    (on: "took_mic", wait: 56, tone: Good, effects: [Standing(3)], text: (
+        en: "A boy on the Avenue is doing your whole block party routine, with the pauses. He calls himself Little {street}. Then he sees you, and forgets the last line. You give it to him.",
+        fr: "Un garçon refait ton numéro de la fête sur l'Avenue, avec les silences. Il dit qu'il imite {street}. Puis il te voit, et oublie la dernière phrase. Tu la lui souffles.",
+    )),
+    (on: "sold_shutters", by: "kim", wait: 60, tone: Good, effects: [Cash(60)], text: (
+        en: "Six shops on the Row have the same steel shutter now, and all six are paying it off to you. \"I told them it was a fair price,\" says Mr. Kim.",
+        fr: "Six boutiques de la rue ont le même rideau de fer, maintenant, et toutes les six te le remboursent. « Je leur ai dit que c'était un prix correct », dit M. Kim.",
+    )),
+    (on: "asked_neighbours", by: "mom", wait: 50, tone: Good, effects: [Bond("mom", 3)], text: (
+        en: "First cold night. Nobody calls the landlord. Mr. Duarte goes down to the boiler with his tools, and nine people follow him with flashlights. Your mother carries the coffee.",
+        fr: "Première nuit froide. Personne n'appelle le propriétaire. M. Duarte descend à la chaudière avec ses outils, et neuf personnes le suivent avec des lampes. Ta mère porte le café.",
+    )),
+    (on: "moved_line", by: "marcus", wait: 70, effects: [Respect(3)], text: (
+        en: "Lunch with Marcus Odell. He moves the ketchup to his side of the table and keeps a hand on it. \"Last time,\" he says, \"that cost me two streets.\"",
+        fr: "Déjeuner avec Marcus Odell. Il met le ketchup de son côté de la table et garde la main dessus. « La dernière fois, dit-il, ça m'a coûté deux rues. »",
+    )),
+    (on: "coached_tommy", by: "tommy", wait: 60, effects: [Bond("tommy", 3), Heart(-2)], text: (
+        en: "Gus Pappas crosses the street with a cane. Tommy stops, puts both hands flat on the wall, and breathes ten times, the way you taught him. He never taught Gus anything.",
+        fr: "Gus Pappas traverse la rue avec une canne. Tommy s'arrête, pose les deux mains à plat sur le mur et respire dix fois, comme tu lui as appris. Gus, lui, ne te doit rien de bon.",
+    )),
+    (on: "stood_for_kim", by: "kim", wait: 42, tone: Good, effects: [Standing(2)], text: (
+        en: "Somebody tried Mr. Kim's register on Tuesday. \"I said {street} was coming,\" Mr. Kim tells you. \"Only that. He put the money back and bought gum.\"",
+        fr: "Mardi, quelqu'un a voulu vider la caisse de M. Kim. « J'ai dit : {street} arrive, te raconte M. Kim. Rien d'autre. Il a remis l'argent et il a acheté un chewing-gum. »",
+    )),
+    (on: "bought_lulu_debt", by: "lulu", wait: 50, tone: Good, effects: [Cash(150)], text: (
+        en: "Lulu puts an envelope on the dashboard: a hundred and fifty dollars, in fives. \"Now give me the paper,\" says Lulu. You do. Lulu eats it.",
+        fr: "Lulu pose une enveloppe sur le tableau de bord : cent cinquante dollars, en billets de cinq. « Maintenant, rends-moi le papier », dit Lulu. Tu le rends. Lulu le mange.",
+    )),
+    (on: "ate_free", wait: 80, effects: [Respect(4)], text: (
+        en: "A waiter from the hill serves you in a diner downtown. \"That night we were all listening behind the kitchen door,\" he whispers. \"We'd never seen him hold somebody's coat.\"",
+        fr: "Un serveur de la colline te sert dans un diner du centre. « Ce soir-là, on écoutait tous derrière la porte de la cuisine, souffle-t-il. On ne l'avait jamais vu tenir le manteau de quelqu'un. »",
+    )),
+    (on: "said_no_sunday", wait: 100, tone: Good, effects: [Heart(3)], text: (
+        en: "The new bus driver won't take your fare. \"I was on my mother's shoulders that Sunday,\" he says. \"I didn't understand a word. I remember that nobody coughed.\"",
+        fr: "Le nouveau chauffeur de bus refuse ton argent. « J'étais sur les épaules de ma mère, ce dimanche-là, dit-il. Je n'ai rien compris. Je me souviens que personne ne toussait. »",
+    )),
+    (on: "bought_motel", wait: 96, tone: Good, effects: [Cash(2000)], text: (
+        en: "The motel by the airport loses money every month but one. That month three old men take three rooms, ask for iced tea, and pay in cash.",
+        fr: "Le motel de l'aéroport perd de l'argent tous les mois, sauf un. Ce mois-là, trois vieux messieurs prennent trois chambres, demandent du thé glacé, et paient en liquide.",
+    )),
+    (on: "shouted_senate", wait: 44, tone: Good, effects: [Respect(3)], text: (
+        en: "A girl on the Avenue has your four minutes in the Senate on a cassette. She knows them by heart, even the hammer. She does the hammer best.",
+        fr: "Une fille de l'Avenue a tes quatre minutes au Sénat sur une cassette. Elle les connaît par cœur, même le marteau. C'est le marteau qu'elle fait le mieux.",
+    )),
 ]

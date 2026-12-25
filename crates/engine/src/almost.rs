@@ -226,7 +226,10 @@ impl Player {
         let left = next.rep - self.rep;
         Some(Almost {
             kind: GoalKind::Title,
-            name: self.says(&next.name),
+            name: self.says(&tx(
+                format!("Level {}: {}", self.level() + 2, next.name.en),
+                format!("Niveau {} : {}", self.level() + 2, next.name.fr),
+            )),
             todo: tx(
                 format!("{left} rep to go. Every action counts."),
                 format!("Encore {left} de réputation. Chaque action compte."),
@@ -277,10 +280,7 @@ impl Player {
         let name = self.says(&crate::stage_name(next));
         Some(Almost {
             kind: GoalKind::Stage,
-            name: tx(
-                format!("Next step: {}", name.en),
-                format!("Prochaine étape : {}", name.fr),
-            ),
+            name,
             todo,
             have,
             need,

@@ -359,11 +359,12 @@ impl Player {
         let odds = self.difficulty.odds();
         match answer {
             Answer::Pay => {
-                w.cash = self.price(match e.kind {
+                let asked = self.price(match e.kind {
                     Clue::Witness | Clue::Talker => 60,
                     Clue::Plate | Clue::Cash => 70,
                     Clue::Photo | Clue::Ledger => 90,
                 });
+                w.cash = self.sway("badge", asked);
                 let back = match e.kind {
                     Clue::Witness => 35,
                     Clue::Photo => 20,
@@ -381,6 +382,7 @@ impl Player {
                 let c = 40
                     + if self.case_talker(e).is_some() { 25 } else { 0 }
                     + if temper == Temperament::Smooth { 10 } else { 0 }
+                    + self.edge("tongue", crate::powers::ODDS)
                     + close
                     - heat / 4
                     + odds;

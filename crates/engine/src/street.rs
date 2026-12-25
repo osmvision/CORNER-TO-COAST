@@ -17,6 +17,7 @@ use crate::identity::Temperament;
 use crate::law::Cause;
 use crate::play::{Game, Mate, Opening, Outcome, Played};
 use crate::player::{CrewMember, Due, Entry, GameError, PEffect, Player, Stage, Tone, tx};
+use crate::powers::ODDS;
 use crate::rng::{Rng, fnv};
 use crate::world::{Personality, Power, Text, World};
 
@@ -322,6 +323,7 @@ impl Table<'_> {
             Approach::Force => (
                 44 + part
                     + bonus(temper == Temperament::Hothead, 6)
+                    + p.edge("stare", ODDS)
                     + 2 * p.trade(Trade::Gym).min(4)
                     + p.room_force(approach)
                     - i64::from(p.heat) / 4
@@ -331,12 +333,17 @@ impl Table<'_> {
             ),
             Approach::Pay => (
                 88 - i64::from(p.heat) / 5 - guard / 2,
-                (c.income * 3 / 4).max(400) * p.difficulty.prices() / 100 / 10 * 10,
+                p.sway(
+                    "haggle",
+                    (c.income * 3 / 4).max(400) * p.difficulty.prices() / 100,
+                ) / 10
+                    * 10,
                 2,
             ),
             Approach::Talk => (
                 34 + part
                     + bonus(temper == Temperament::Smooth, 10)
+                    + p.edge("tongue", ODDS)
                     + i64::from(p.respect).clamp(0, 100) / 4
                     - guard,
                 0,
@@ -370,6 +377,7 @@ impl Table<'_> {
         let chance = (chance + p.difficulty.odds()).clamp(8, 92) as u8;
         let loot = spots(city).get(slot as usize).map_or((0, 0), |s| {
             let base = c.income * s.0.loot() / 100 * (100 + 20 * p.trade(Trade::Pawn).min(5)) / 100;
+            let base = p.sway("door", base);
             (base * 4 / 5 / 10 * 10, base * 13 / 10 / 10 * 10)
         });
         let block = self.street_block(p, id, city, slot, &door, approach, crew);

@@ -139,11 +139,17 @@ pub fn LivesMenu(
                 };
                 let place = match &s.ending {
                     Some(title) => l.of("Finished: ", "Terminée : ").to_string() + l.pick(title),
-                    None => i18n::rung(l, s.rung).to_string(),
+                    None => l.pick(&s.title).to_string(),
+                };
+                // A life saved before levels had names has no title yet.
+                let place = if place.is_empty() {
+                    place
+                } else {
+                    format!(" · {place}")
                 };
                 let where_ = match s.age {
-                    0 => format!("{} · {place}", s.city),
-                    n => format!("{} · {n} {} · {place}", s.city, l.of("y/o", "ans")),
+                    0 => format!("{}{place}", s.city),
+                    n => format!("{} · {n} {}{place}", s.city, l.of("y/o", "ans")),
                 };
                 let when = format!(
                     "{} · {} · {} · {} {}",

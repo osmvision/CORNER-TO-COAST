@@ -489,6 +489,7 @@ pub fn summary_of(w: &World, owner: &str, slot: u8) -> Option<SaveSummary> {
         year: date.year,
         month: date.month,
         rung: p.rung(),
+        title: p.says(&p.title().name),
         corners: p.corners,
         cash: p.cash,
         respect: p.respect,
@@ -669,6 +670,19 @@ mod tests {
 
     fn endings_of(w: &Wall) -> Vec<&str> {
         w.pages.iter().map(|p| p.ending.as_str()).collect()
+    }
+
+    /// The database holds summaries as they were written. One that no longer reads hides every life
+    /// its player has.
+    #[test]
+    fn the_menu_reads_a_summary_from_before_levels_and_an_older_server_reads_a_new_one() {
+        let old = r#"{"slot":2,"name":"Rosa","nickname":"","portrait":"","city":"Albuquerque",
+            "week":9,"year":1980,"month":3,"rung":"Block","corners":2,"cash":310,"respect":12,
+            "saved_at":1766000000}"#;
+        let s: SaveSummary = serde_json::from_str(old).unwrap();
+        assert_eq!((s.slot, s.corners, s.title.en.as_str()), (2, 2, ""));
+        let new = serde_json::to_value(&s).unwrap();
+        assert_eq!(new["rung"], "Block");
     }
 
     #[tokio::test]

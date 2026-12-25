@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::identity::Temperament;
 use crate::play::{Outcome, Played};
 use crate::player::{Entry, GameError, Player, Tone, Trait, tx};
+use crate::powers::{FEAR, ODDS};
 use crate::rng::Rng;
 use crate::world::Text;
 
@@ -239,7 +240,12 @@ impl Player {
                     0
                 };
                 let muscle = if has(Trait::Muscle) { 10 } else { 0 };
-                let c = 35 + 8 * crew + bold + muscle + self.respect as i64 / 5
+                let c = 35
+                    + 8 * crew
+                    + bold
+                    + muscle
+                    + self.edge("stare", ODDS)
+                    + self.respect as i64 / 5
                     - self.heat as i64 / 3
                     - guard;
                 (c.clamp(10, 90), 0, 8)
@@ -250,12 +256,21 @@ impl Player {
                 } else {
                     70 - self.heat as i64 / 4
                 };
-                (c.clamp(20, 95), self.price(80 + guard * 6), 2)
+                (
+                    c.clamp(20, 95),
+                    self.sway("haggle", self.price(80 + guard * 6)),
+                    2,
+                )
             }
             Approach::Talk => {
                 let smooth = if temper == Temperament::Smooth { 10 } else { 0 };
                 let smart = if has(Trait::Smart) { 15 } else { 0 };
-                let c = 25 + smooth + smart + self.respect as i64 / 3 + self.standing as i64 * 2
+                let c = 25
+                    + smooth
+                    + smart
+                    + self.edge("tongue", ODDS)
+                    + self.respect as i64 / 3
+                    + self.standing as i64 * 2
                     - guard;
                 (c.clamp(5, 85), 0, 1)
             }
@@ -357,7 +372,12 @@ impl Player {
             }
             // Even a fight you win leaves marks.
             let (respect, heat, standing, health) = match approach {
-                Approach::Force => (6, 8, -1, if edge >= 2 { 0 } else { -5 }),
+                Approach::Force => (
+                    6 + self.edge("fear", FEAR) as i32,
+                    self.sway("quiet", 8) as i16,
+                    -1,
+                    if edge >= 2 { 0 } else { -5 },
+                ),
                 Approach::Pay => (2, 2, 0, 0),
                 Approach::Talk => (4, 1, 2, 0),
             };
@@ -454,7 +474,7 @@ impl Player {
                     let there: Vec<usize> = (0..self.crew.len())
                         .filter(|i| self.crew[*i].up())
                         .collect();
-                    if !there.is_empty() && rng.range(1, 100) <= 25 {
+                    if !there.is_empty() && rng.range(1, 100) <= self.sway("walk", 25) {
                         let i = there[rng.range(0, there.len() as i64 - 1) as usize];
                         let m = &mut self.crew[i];
                         m.loyalty = m.loyalty.saturating_sub(20);
@@ -666,7 +686,7 @@ impl Player {
 
     /// Fills `{corner}` with the corner at stake: the contested one, else the weakest one held.
     pub fn name_corner(&self, text: Text) -> Text {
-        let text = self.name_gang_in(self.name_foe(text));
+        let text = self.name_street_in(self.name_gang_in(self.name_foe(text)));
         if !text.en.contains("{corner}") && !text.fr.contains("{corner}") {
             return text;
         }

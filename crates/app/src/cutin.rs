@@ -14,6 +14,8 @@ pub struct StageChoice {
     pub faces: Vec<String>,
     /// Shown greyed out with the reason in place of the hint, and cannot be picked.
     pub locked: Option<Signal<String>>,
+    /// Why nobody else would get this choice: "you're a hothead".
+    pub only: Option<engine::Text>,
 }
 
 pub fn reduced_motion() -> bool {
@@ -178,7 +180,7 @@ pub fn Stage(
                                     {c.faces.iter().filter_map(|f| cast::find(f)?.src()).map(|src| view! { <img src=src alt=""/> }).collect_view()}
                                 </span>
                             })}
-                            <span class="txt"><b>{c.label}</b><small>{move || c.locked.map_or_else(|| c.hint.get(), |w| w.get())}</small></span>
+                            <span class="txt">{c.only.map(|w| move || crate::powers::only_tag(lang.get(), &w))}<b>{c.label}</b><small>{move || c.locked.map_or_else(|| c.hint.get(), |w| w.get())}</small></span>
                         </button>
                     }).collect_view()}
                 </div>
@@ -211,6 +213,8 @@ pub fn SituationStage(
     cash: i64,
     /// One per choice; choices from another life stay out of sight.
     doors: Vec<Door>,
+    /// One per choice: why it is only for this player, if it is.
+    only: Vec<Option<engine::Text>>,
     year: i32,
     /// Whether whoever speaks has never spoken to the player before.
     new_face: bool,
@@ -225,14 +229,15 @@ pub fn SituationStage(
         .choices
         .iter()
         .enumerate()
-        .map(|(i, c)| (doors.get(i).copied().unwrap_or(Door::Open), c))
-        .filter(|(door, _)| *door != Door::Hidden)
-        .map(|(door, c)| {
+        .map(|(i, c)| (i, doors.get(i).copied().unwrap_or(Door::Open), c))
+        .filter(|(_, door, _)| *door != Door::Hidden)
+        .map(|(i, door, c)| {
             let cost = c.cost;
             StageChoice {
                 label: text(c.label.clone()),
                 hint: text(c.hint.clone()),
                 faces: c.faces.clone(),
+                only: only.get(i).cloned().flatten(),
                 locked: (cash < cost || door == Door::Nerves).then(|| {
                     Signal::derive(move || {
                         let l = lang.get();

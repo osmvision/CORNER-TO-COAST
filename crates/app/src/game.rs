@@ -27,6 +27,7 @@ use crate::nemesis::WantedPoster;
 use crate::paper::Paper;
 use crate::place::PlaceScene;
 use crate::play;
+use crate::powers;
 use crate::resbar::ResourceBar;
 use crate::rise::{Celebration, JobsPanel, RecapCard};
 use crate::runs::{self, Desk, RunLine, RunOrder, Runs};
@@ -35,7 +36,8 @@ use crate::street::{self, DiveBar, SpotScene};
 use crate::{
     JoinForm, Lives, Logo, PlayerView, WorldView, answer_case, decide, empire_order, end_week,
     fast_forward, get_me, get_world, hustle, join_game, list_lives, meet_heir, move_on_rival,
-    name_gang, open_scene, play_act, play_open, promotion, recap, retire, spend_money, take_corner,
+    name_gang, open_scene, pick_power, play_act, play_open, promotion, recap, retire, spend_money,
+    take_corner,
 };
 
 /// Fills {city}, {power}, {boss} and {rival} from the player's city.
@@ -291,6 +293,8 @@ pub fn GameScreen() -> impl IntoView {
     let toasts = StoredValue::new(0u64);
     let voice = StoredValue::new("pops");
     let last_seq = StoredValue::new(None::<u64>);
+    let asked = StoredValue::new(powers::Asked::None);
+    let picking = RwSignal::new(false);
     let celebrations = RwSignal::new(VecDeque::<Event>::new());
     // An old choice coming back, a job done: each has its moment before the next scene.
     let celebrating = Memo::new(move |_| celebrations.with(|q| !q.is_empty()));
@@ -379,6 +383,12 @@ pub fn GameScreen() -> impl IntoView {
             spare -= usize::from(skip);
             !skip
         });
+        // A power that waits is offered after the player's next move, never as the page opens.
+        if last_seq.with_value(Option::is_some) {
+            let mut seen = asked.get_value();
+            fresh.extend(powers::come_due(&v, &fresh, &mut seen));
+            asked.set_value(seen);
+        }
         if !fresh.is_empty() {
             celebrations.update(|q| q.extend(fresh));
         }
@@ -1148,6 +1158,29 @@ pub fn GameScreen() -> impl IntoView {
         });
     });
 
+    let on_power = Callback::new(move |power: String| {
+        let Some(id) = pid.get_untracked() else {
+            return;
+        };
+        picking.set(true);
+        spawn_local(async move {
+            match pick_power(id, power).await {
+                Ok(v) => {
+                    apply(v);
+                    // The card itself says what was picked.
+                    toast.set(None);
+                }
+                Err(e) => fail(e),
+            }
+            picking.set(false);
+        });
+    });
+    let on_waiting = Callback::new(move |()| {
+        let card = me.with_untracked(|m| m.as_ref().and_then(powers::waiting_card));
+        dossier.set(false);
+        celebrations.update(|q| q.extend(card));
+    });
+
     // The presses run: whatever changed hands since the last look, replayed one headline at a time.
     Effect::new(move |_| {
         let Some(w) = world.get() else { return };
@@ -1231,7 +1264,7 @@ pub fn GameScreen() -> impl IntoView {
             {move || ready.get().then(|| if joined.get() {
                 view! {
                     <div class="dossier" class:open=move || dossier.get()>
-                        <FilePanel me world lang fill=fill_here busy on_move dossier sheet inspect auto naming room/>
+                        <FilePanel me world lang fill=fill_here busy on_move dossier sheet inspect auto naming room on_waiting/>
                         <div class="rightcol">
                             <WantedPoster me lang fill=fill_here busy sheet on_move=on_rival/>
                             <CityList me world lang inspect dossier/>
@@ -1269,13 +1302,14 @@ pub fn GameScreen() -> impl IntoView {
                                     body=Signal::derive(move || lang.get().pick(&body).to_string())/>
                             }.into_any();
                         }
-                        let (cash, doors, year, new_face) = me.with_untracked(|m| {
-                            m.as_ref().map_or((0, Vec::new(), 0, false), |m| {
+                        let (cash, doors, only, year, new_face) = me.with_untracked(|m| {
+                            m.as_ref().map_or((0, Vec::new(), Vec::new(), 0, false), |m| {
                                 let new = s.speaker.as_deref().is_some_and(|who| !m.player.knows(who));
-                                (m.player.cash, m.doors.clone(), m.player.life.year, new)
+                                let only = s.choices.iter().map(|c| m.player.only_you(c)).collect();
+                                (m.player.cash, m.doors.clone(), only, m.player.life.year, new)
                             })
                         });
-                        view! { <SituationStage s cash doors year new_face fill=fill_here lang on_choose/> }.into_any()
+                        view! { <SituationStage s cash doors only year new_face fill=fill_here lang on_choose/> }.into_any()
                     })}
                     <BackRoom me lang open=room/>
                     <Show when=move || naming.get()>
@@ -1309,7 +1343,7 @@ pub fn GameScreen() -> impl IntoView {
             {move || (ready.get() && joined.get()).then(|| view! { <LifeCards me lang fill=fill_here year show_end show_lives busy on_move/> })}
             <WeekChange passing lang/>
             <CalendarSheet me lang fill=fill_here open=calendar on_go/>
-            <Celebration queue=celebrations lang fill=fill_here/>
+            <Celebration queue=celebrations lang fill=fill_here me picking on_power/>
             <HoverCard hover world me lang/>
             <DiveBar dive place world me lang/>
             <PlaceScene place city=dive world me lang on_act on_spend on_case/>
@@ -1661,6 +1695,8 @@ fn FilePanel(
     auto: RwSignal<bool>,
     naming: RwSignal<bool>,
     room: RwSignal<bool>,
+    /// Opens the choice of a power that waits.
+    on_waiting: Callback<()>,
 ) -> impl IntoView {
     let tx = move |k: Key| move || t(lang.get(), k);
     let get = move |f: fn(&PlayerView) -> i64| {
@@ -1678,7 +1714,7 @@ fn FilePanel(
         me.with(|m| {
             let m = m.as_ref()?;
             let city = world.with(|w| w.as_ref()?.city(&m.player.city).map(|c| c.name.clone()))?;
-            Some(format!("{city} · {}", i18n::rung(lang.get(), m.rung)))
+            Some(format!("{city} · {}", powers::rank(lang.get(), m)))
         })
     };
     // The gang under its own colour; a life older than gang names is offered one.
@@ -1738,6 +1774,7 @@ fn FilePanel(
                 </button>
             </header>
             <LifePanel me lang fill/>
+            <powers::StreetFile me lang on_open=on_waiting/>
             <dl class="esteem">
                 <dt>{tx(Key::Standing)}</dt><dd>{standing}</dd>
             </dl>
