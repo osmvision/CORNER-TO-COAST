@@ -84,7 +84,8 @@ async fn main() {
     let auth: Auth = AuthConfig::from_env().map(Arc::new);
     if auth.is_none() {
         println!(
-            "Accounts are off: set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SESSION_SECRET to turn them on."
+            "Accounts are off. Missing settings: {}",
+            AuthConfig::missing().join(", ")
         );
     }
 

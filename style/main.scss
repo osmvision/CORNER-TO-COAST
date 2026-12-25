@@ -135,7 +135,7 @@ select {
     transition: opacity 0.7s ease-out;
   }
 
-  &.up ~ .map-status {
+  &.up ~ .map-status:not(.failed) {
     display: none;
   }
 
@@ -4598,7 +4598,16 @@ button.goal {
 }
 
 .map-status.failed {
+  z-index: 5;
+  width: min(20rem, calc(100% - 32px));
+  padding: 14px 16px 16px;
+  background: var(--ink);
+  border: 2px solid var(--paper);
   color: var(--paper);
+
+  p {
+    margin: 0 0 12px;
+  }
 }
 
 .mode-legend ul {

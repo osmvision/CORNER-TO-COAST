@@ -822,9 +822,13 @@ pub fn Map3D(
         {
             use wasm_bindgen::{JsCast, closure::Closure};
             if !mounted.get_untracked() && !failed.get_untracked() {
-                let pick = Closure::<dyn FnMut(String, String)>::new(move |kind, id| {
-                    on_pick.run((kind, id))
-                });
+                let pick =
+                    Closure::<dyn FnMut(String, String)>::new(move |kind: String, id: String| {
+                        match kind.as_str() {
+                            "lost" => failed.set(!id.is_empty()),
+                            _ => on_pick.run((kind, id)),
+                        }
+                    });
                 let over = Closure::<dyn FnMut(String, String, f64, f64)>::new(
                     move |kind: String, id, x, y| {
                         hover.set((!kind.is_empty()).then_some(Hover { kind, id, x, y }));
@@ -871,7 +875,14 @@ pub fn Map3D(
             <div class="map3d-canvas" node_ref=node></div>
             // The style hides it when the script opens the curtain (`.up` on the canvas).
             {move || (!failed.get()).then(|| view! { <p class="map-status">{move || t(lang.get(), Key::Loading)}</p> })}
-            {move || failed.get().then(|| view! { <p class="map-status failed">{move || t(lang.get(), Key::MapFailed)}</p> })}
+            {move || failed.get().then(|| view! {
+                <div class="map-status failed" role="alert">
+                    <p>{move || t(lang.get(), Key::MapFailed)}</p>
+                    <button type="button" class="primary" on:click=move |_| crate::lives::reload()>
+                        {move || t(lang.get(), Key::MapAgain)}
+                    </button>
+                </div>
+            })}
         </div>
     }
 }

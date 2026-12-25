@@ -208,10 +208,29 @@ pub mod ssr {
             .map_or(0, |d| d.as_secs())
     }
 
+    /// A setting, without the stray spaces a copy and paste can bring.
+    fn var(k: &str) -> Option<String> {
+        let v = std::env::var(k).ok()?.trim().to_owned();
+        (!v.is_empty()).then_some(v)
+    }
+
     impl AuthConfig {
+        /// The settings that keep accounts off, by name only: their values are never printed.
+        pub fn missing() -> Vec<&'static str> {
+            let mut out: Vec<_> = ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY"]
+                .into_iter()
+                .filter(|k| var(k).is_none())
+                .collect();
+            match var("SESSION_SECRET") {
+                None => out.push("SESSION_SECRET"),
+                Some(s) if s.len() < 32 => out.push("SESSION_SECRET (32 characters or more)"),
+                Some(_) => {}
+            }
+            out
+        }
+
         /// Accounts are on only when Supabase and a session secret of 32+ characters are configured.
         pub fn from_env() -> Option<Self> {
-            let var = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
             let supabase = var("SUPABASE_URL")?.trim_end_matches('/').to_owned();
             let key = var("SUPABASE_PUBLISHABLE_KEY")?;
             let secret = var("SESSION_SECRET").filter(|s| s.len() >= 32)?;

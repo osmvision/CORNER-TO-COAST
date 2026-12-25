@@ -101,6 +101,7 @@ pub enum Key {
     WholeCountry,
     Loading,
     MapFailed,
+    MapAgain,
     JoinTitle,
     JoinBody,
     JoinCity,
@@ -256,9 +257,10 @@ pub fn t(lang: Lang, key: Key) -> &'static str {
         WholeCountry => l.of("Whole country", "Tout le pays"),
         Loading => l.of("The presses are running…", "Les rotatives tournent…"),
         MapFailed => l.of(
-            "The 3D map needs WebGL, and this browser refused it. Try another browser or turn on hardware acceleration.",
-            "La carte 3D a besoin de WebGL, et ce navigateur l'a refusé. Essayez un autre navigateur ou activez l'accélération matérielle.",
+            "This device dropped the map. Your life is safe.",
+            "Cet appareil a lâché la carte. Ta vie est bien gardée.",
         ),
+        MapAgain => l.of("Bring the map back", "Remettre la carte"),
         JoinTitle => l.of("January 1980. Pick your corner.", "Janvier 1980. Choisis ton coin."),
         JoinBody => l.of(
             "You're sixteen, with forty dollars and a borrowed jacket. Pick the city where it starts.",

@@ -789,6 +789,19 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     const v = new THREE.Vector3();
     const spot = new THREE.Vector3();
     const mat = new THREE.Matrix4();
+    // A graphics card short of memory drops the map. The browser gives it back within a moment and
+    // three.js loads it all again; when it never does, the player gets a button instead of a hole.
+    let gone = 0;
+    renderer.domElement.addEventListener('webglcontextlost', () => {
+      clearTimeout(gone);
+      gone = setTimeout(() => m?.onPick('lost', 'yes'), 4000);
+    });
+    renderer.domElement.addEventListener('webglcontextrestored', () => {
+      clearTimeout(gone);
+      m.shadows = true;
+      wake(3000);
+      m.onPick('lost', '');
+    });
     // A GPU that cannot keep up gets fewer pixels rather than a stuttering map.
     const pace = { frames: 0, spent: 0, low: false };
     renderer.setAnimationLoop(() => {
