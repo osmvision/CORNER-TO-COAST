@@ -1005,8 +1005,7 @@ pub fn GameScreen() -> impl IntoView {
         me,
         world,
         lang,
-        mounted,
-        ready,
+        Signal::derive(move || mounted.get().then(|| ready.get())),
         calm,
         Callback::new(move |(text, tone, who)| show(text, tone, who)),
     );

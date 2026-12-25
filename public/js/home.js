@@ -39,7 +39,8 @@ export function makeHome(m, api) {
 
   const stir = (ms = CALM) => { h.awake = Math.max(h.awake, performance.now() + ms); };
   const report = () => {
-    const now = h.on ? h.level : m.globe?.out ? 'world' : h.outLevel ?? 'country';
+    // 'astray': as close as the streets, but looking elsewhere, so the way back is offered.
+    const now = h.on ? (h.astray && h.level === 'streets' ? 'astray' : h.level) : m.globe?.out ? 'world' : h.outLevel ?? 'country';
     if (now !== h.told) { h.told = now; api.page('view', now); }
   };
 
@@ -102,11 +103,13 @@ export function makeHome(m, api) {
   controls.maxPolarAngle = 1.15;
   controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
   controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
-  controls.addEventListener('start', () => { const done = h.trip?.done; h.trip = null; h.moved = true; h.look = null; stir(); done?.(); });
+  controls.addEventListener('start', () => { const done = h.trip?.done; h.trip = null; h.grab = true; h.look = null; stir(); done?.(); });
   controls.addEventListener('change', () => {
     if (!h.on || h.trip) return;
     stir();
     h.held = performance.now();
+    // A tap takes hold of the map too: only a real move counts.
+    if (h.grab) h.moved = true;
     const t = controls.target;
     const [x, z] = [THREE.MathUtils.clamp(t.x, -200, 230), THREE.MathUtils.clamp(t.z, -200, 230)];
     if (x === t.x && z === t.z) return;
@@ -209,6 +212,7 @@ export function makeHome(m, api) {
   /** Goes there, or is there at once. Resolves on arrival. */
   function go(to, ms) {
     stir();
+    h.grab = false;
     if (!ms || api.still()) {
       h.trip = null;
       h.camera.position.copy(to.pos);
@@ -468,7 +472,7 @@ export function makeHome(m, api) {
     h.tag.w = 0;
   }
 
-  const rank = (p) => (p.of.next ? 0 : p.of.contested ? 1 : p.of.holder === 'you' ? 2 : p.corner ? 3 : 4);
+  const rank = (p) => (p.of.id === h.look ? -1 : p.of.next ? 0 : p.of.contested ? 1 : p.of.holder === 'you' ? 2 : p.corner ? 3 : 4);
   const spots = Array.from({ length: 5 }, () => [0, 0]);
   const dot = { w: 24, h: 24, at: -1 };
 
@@ -524,11 +528,13 @@ export function makeHome(m, api) {
       P.block(tx - h.tag.w / 2, ty - h.tag.h, tx + h.tag.w / 2, ty);
       moveTo(h.tag, tx, ty);
     }
+    let seen = 0;
     for (const p of [...h.pins].sort((a, b) => rank(a) - rank(b))) {
       const s = api.toScreen(p.pos, 0, h.camera, w, high);
       const [x, y] = [s.x, s.y];
       const edge = p.corner && !city ? -40 : 12;
       const near = s.z > 0 && x > r.x0 + edge && x < r.x1 - edge && y > r.y0 - 10 && y < r.y1 + 60;
+      if (near && p.corner && y > r.y0 && y < r.y1 + 10) seen++;
       if (!near || (!p.corner && !shows(p.of))) { show(p, false); continue; }
       show(p, true);
       if (city && p.corner) { moveTo(p, x, y); P.block(x - 10, y - 20, x + 10, y); continue; }
@@ -549,6 +555,9 @@ export function makeHome(m, api) {
         if (P.place(dot, spots, 1) < 0) show(p, false); else moveTo(p, x, y);
       } else moveTo(p, spots[k][0], spots[k][1] + half);
     }
+    if (h.trip || h.look) return;
+    const astray = seen < 5;
+    if (astray !== h.astray) { h.astray = astray; report(); }
   }
 
   // ── Every frame ────────────────────────────────────────────────────────
@@ -572,7 +581,7 @@ export function makeHome(m, api) {
       h.camera.position.lerpVectors(h.trip.from.pos, h.trip.to.pos, k);
       controls.target.lerpVectors(h.trip.from.target, h.trip.to.target, k);
       h.camera.lookAt(controls.target);
-      if (t >= 1) { const { done } = h.trip; h.trip = null; done?.(); }
+      if (t >= 1) { const { done } = h.trip; h.trip = null; for (const p of h.pins) p.name.at = -1; done?.(); }
       stir(CALM);
     } else controls.update(dt);
     const level = wide() > (h.dist.streets + h.dist.city) / 2 ? 'city' : 'streets';

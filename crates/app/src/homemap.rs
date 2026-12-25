@@ -256,23 +256,19 @@ impl Home {
         self.playing.get() || (calm && self.news.with(|q| !q.is_empty()))
     }
 
-    /// Keeps the streets as the player's game stands, and plays the news while `calm`.
+    /// Keeps the streets as the player's game stands, and plays the news while `calm`. `loaded` is
+    /// `None` until the map is there, then says whether the player's life was read.
     pub fn run(
         self,
         me: RwSignal<Option<PlayerView>>,
         world: Signal<Option<WorldView>>,
         lang: RwSignal<Lang>,
-        mounted: RwSignal<bool>,
-        ready: RwSignal<bool>,
+        loaded: Signal<Option<bool>>,
         calm: Signal<bool>,
         show: Callback<(String, Tone, &'static str)>,
     ) {
         Effect::new(move |_| {
-            if !mounted.get() {
-                return;
-            }
-            let ready = ready.get();
-            fx::hold_map(!ready);
+            let Some(ready) = loaded.get() else { return };
             let l = lang.get();
             let data = me.with(|m| {
                 let m = m.as_ref().filter(|_| ready)?;
@@ -280,6 +276,8 @@ impl Home {
                 let open = self.open.get().unwrap_or(reach);
                 world.with(|w| Some((home_json(w.as_ref()?, m, l, open)?, open)))
             });
+            // The curtain waits for the streets of a life that was found.
+            fx::hold_map(!ready || (data.is_none() && me.with(Option::is_some)));
             if let Some((json, open)) = data {
                 if self.open.get_untracked().is_none() {
                     self.open.set(Some(open));

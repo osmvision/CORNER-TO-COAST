@@ -194,7 +194,12 @@
 }
 
 .mode-pressure .home-pin:not(.contested) {
-  opacity: 0.6;
+  filter: grayscale(0.85);
+
+  b {
+    background: #ddd5c2;
+    color: #5d5548;
+  }
 }
 
 /* ── The shops and the police ─────────────────────────────── */
@@ -313,8 +318,9 @@
   }
 }
 
-.deck-row {
+.deck .deck-row {
   flex-wrap: wrap;
+  justify-content: flex-start;
 
   .time-bar {
     margin-left: auto;
