@@ -93,8 +93,7 @@
 }
 
 // The pins are buttons, but only their mark and their name have a ground.
-.place-pin,
-.corner-pin {
+.place-pin {
   &:hover,
   &:focus-visible {
     background: none;

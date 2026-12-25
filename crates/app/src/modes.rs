@@ -53,7 +53,13 @@ fn legend(l: Lang, m: MapMode, p: Option<&PlayerView>, inside: bool) -> Vec<Line
             ),
         ],
         (MapMode::Control, true) => vec![
-            ("sw-you", s(l.of("Red: yours", "Rouge : à toi"))),
+            (
+                "sw-you",
+                s(l.of(
+                    "Your gang's colour: yours",
+                    "La couleur de ton gang : à toi",
+                )),
+            ),
             (
                 "sw-open",
                 s(l.of("Pale: nobody holds it", "Pâle : personne ne le tient")),

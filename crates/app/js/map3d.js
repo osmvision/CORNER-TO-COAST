@@ -7,6 +7,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { makeTurf, MAP_W, MAP_H } from '/js/turf.js';
 import { buildCity } from '/js/dive.js';
 import { buildAtlas } from '/js/atlas.js';
+import { makeHome } from '/js/home.js';
 import { makePlacer, mapType } from '/js/labels.js';
 
 const PAPER = 0xf6f1e3;
@@ -806,6 +807,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
     const pace = { frames: 0, spent: 0, low: false };
     renderer.setAnimationLoop(() => {
       if (!ready()) return;
+      if (m.dive?.home) warmCountry(performance.now());
       const gap = restFor(performance.now());
       if (gap) {
         if (performance.now() - m.drawn < gap - 4) return;
@@ -832,6 +834,10 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       }
       const k = 1 - Math.exp(-dt * 9);
       const now = performance.now();
+      if (m.dive?.home) {
+        m.home.draw(now, dt);
+        return;
+      }
       if (m.dive?.shown) {
         drawDive(now, dt);
         return;
@@ -992,6 +998,7 @@ export function mount(container, statesJson, citiesJson, onPick, onHover) {
       wake(800);
     }).catch((err) => console.error('The world did not load', err)).finally(() => { if (m) m.world = true; });
 
+    m.home = makeHome(m, homeApi());
     window.__ctcRenderer = renderer;
     return true;
   } catch (err) {
@@ -1010,6 +1017,7 @@ function restFor(now) {
     m.veilAt = now;
     m.veil = document.querySelector(HIDES) ? 'full' : document.querySelector(DIMS) ? 'dim' : '';
   }
+  if (m.dive?.home) return m.home.rest(now);
   if (now < m.awake || m.flight || m.spread || m.pulses.length || m.slips.length) return 0;
   if (m.veil === 'full') return 1000;
   if (m.veil === 'dim') return 125;
@@ -1034,6 +1042,12 @@ const REHEARSALS = 3;
  * on the graphics card. Otherwise America stands alone on black, then the world drops in at once.
  */
 function ready() {
+  const now = performance.now();
+  if (m.open) return true;
+  // The page has not said yet whether there is a life, and where it stands. A slow line is no
+  // reason to show the whole country first.
+  if (m.held && now - m.born < 5 * PATIENCE) return false;
+  if (m.start) return openStreets();
   if (m.compiled === null && m.ready && (m.world || performance.now() - m.born > PATIENCE)) {
     m.compiled = false;
     m.renderer.compileAsync(m.scene, m.camera).catch(() => {}).finally(() => {
@@ -1047,7 +1061,7 @@ function ready() {
 
 /** The curtain opens: the camera is already in place, and the states rise where they can be seen. */
 function raise() {
-  if (m.open || ++m.rehearsed < REHEARSALS) return;
+  if (m.open || m.start || ++m.rehearsed < REHEARSALS) return;
   m.open = true;
   const late = performance.now() - m.born;
   for (const st of m.states.values()) {
@@ -1057,6 +1071,144 @@ function raise() {
   }
   m.box.classList.add('up');
   wake(4000);
+}
+
+/** A life opens on its own streets: they are ready long before the country, which waits behind. */
+function openStreets() {
+  if (m.start === 'wait') return false;
+  const level = m.start;
+  m.start = null;
+  m.home.begin(level);
+  // The first picture loads everything it needs, behind the curtain.
+  for (let i = 0; i < 2; i++) m.home.draw(performance.now(), 0);
+  m.open = true;
+  m.openedAt = performance.now();
+  m.box.classList.add('up');
+  return true;
+}
+
+/**
+ * The country behind the streets is prepared while nothing moves, so that the first look at it does
+ * not freeze: its colours are printed, its programs built, and one picture of it is drawn unseen.
+ */
+function warmCountry(now) {
+  if (m.warm === 'done' || !m.ready || !m.world || now - m.openedAt < 1500 || now - m.touched < 700 || m.home.h.trip) return;
+  if (!m.warm) {
+    m.warm = 'busy';
+    refresh();
+    riseNow();
+    m.compiled = true;
+    m.renderer.compileAsync(m.scene, m.camera).catch(() => {}).finally(() => { if (m) { m.warm = 'draw'; m.home.stir(600); } });
+  } else if (m.warm === 'draw') {
+    m.warm = 'done';
+    // The streets are drawn over it before the page shows either.
+    m.renderer.shadowMap.needsUpdate = true;
+    m.renderer.render(m.scene, m.camera);
+    m.home.stir(600);
+    m.home.draw(now, 0);
+  }
+}
+
+/** What happened to the country while the player was in the streets. */
+function refresh() {
+  if (!m.stale || !m.last) return;
+  m.stale = false;
+  update(...m.last.slice(0, 3), false, true);
+}
+
+/** The states stand up without the show: nobody was looking when the curtain opened. */
+function riseNow() {
+  for (const st of m.states.values()) {
+    if (!st.riseAt) continue;
+    st.riseAt = 0;
+    st.mesh.scale.y = st.height;
+    st.mesh.updateMatrix();
+    m.poses.value[st.k].set(st.height, 0);
+  }
+}
+
+/** What the home view borrows from the map of the country. */
+function homeApi() {
+  const near = (id, size) => { const c = cityWorld(m.cities.get(id)); return { target: c, pos: framing(c, size) }; };
+  const region = (id) => { if (m.cities.has(id)) overCity(id); };
+  const country = () => { setHovered(null); m.focus = null; fly(HOME.target.clone(), homePos()); };
+  return {
+    toScreen, slot, near, region, country,
+    still: reduced,
+    build: (data) => buildCity(data, emblemTexture),
+    controls: (camera) => new OrbitControls(camera, m.renderer.domElement),
+    cityAt: (id) => cityWorld(m.cities.get(id)),
+    countryDist: () => homePos().distanceTo(HOME.target),
+    world: () => fly(HOME.target.clone(), HOME.target.clone().add(new THREE.Vector3(0, 3300, 2500)), 1300),
+    travel: (to, ms) => new Promise((done) => {
+      fly(to.target, to.pos, ms);
+      const wait = () => (m.flight ? requestAnimationFrame(wait) : done());
+      wait();
+    }),
+    back: () => { refresh(); riseNow(); m.touched = performance.now(); m.shadows = true; wake(1500); },
+    // The canvas forgets its picture after every frame: draw it again to take one.
+    redraw: () => { if (m.dive?.home) m.renderer.render(m.home.h.scene.scene, m.home.h.camera); else m.renderer.render(m.scene, m.camera); },
+    // Not from inside a call the page is making: it hears of it right after.
+    page: (kind, id) => queueMicrotask(() => m?.onPick(kind, id)),
+  };
+}
+
+/** The curtain waits until the page knows which life is in play. */
+export function hold(on) {
+  if (m) m.held = on;
+}
+
+/**
+ * The player's own streets: json as for `enterCity`, with `home` (see homemap.rs). Called again after
+ * everything that changes them. `level` is where the map opens the first time: 0 the streets, 1 the
+ * city, 2 the region, 3 the whole country.
+ */
+export function setHome(json, level) {
+  if (!m) return;
+  const first = !m.home.ready;
+  m.home.setData(json);
+  const id = m.home.h.data.id;
+  if (!first || !m.cities.has(id)) return;
+  if (level >= 2) {
+    m.home.h.outLevel = level === 2 ? 'region' : 'country';
+    if (level === 2) overCity(id); else resetView();
+    m.home.report();
+    return;
+  }
+  const start = level === 1 ? 'city' : 'streets';
+  if (m.open) {
+    // Behind the first page of the story: no trip, the country is simply gone.
+    m.home.begin(start);
+    return;
+  }
+  m.start = 'wait';
+  m.home.build();
+  const { scene, camera } = m.home.h;
+  m.renderer.compileAsync(scene.scene, camera).catch(() => {}).finally(() => { if (m) m.start = start; });
+}
+
+/** Back to the player's own streets, from anywhere. */
+export async function myStreets(level = 'streets') {
+  if (!m?.home.ready) return;
+  if (m.dive && !m.dive.home) await leaveCity();
+  if (m.globe?.selected) { m.onPick('country', ''); selectCountry(''); }
+  await m.home.enter(level);
+}
+
+/** One step closer (1) or further (-1): streets, city, region, country, world. */
+export function zoomMap(by) {
+  if (!m) return;
+  if (m.home.ready) m.home.zoom(by);
+}
+
+/** A corner of the player's streets changed hands. how: 'lost' | 'won' */
+export function cornerNews(id, how) {
+  m?.home.corner(id, how);
+}
+
+/** The player's name has travelled: 1 the city, 2 the region, 3 the country. */
+export function openUp(level) {
+  m?.home.open(level);
 }
 
 function setHovered(abbr) {
@@ -1276,11 +1428,13 @@ function remeasure() {
 const ink3 = new THREE.Color();
 
 /** states: [{abbr, owner, ink, pattern}], cities: [{id, owner, ink, pattern, heat}], moves: [{from, to, ink}] */
-export function update(statesJson, citiesJson, movesJson, animate = true) {
+export function update(statesJson, citiesJson, movesJson, animate = true, unseen = false) {
   if (!m) return;
+  m.last = [statesJson, citiesJson, movesJson];
+  // Nobody sees the country from the streets: it catches up on the way out, see `refresh`.
+  if (m.dive?.home && m.ready && !unseen) { m.stale = true; return; }
   wake();
   remeasure();
-  m.last = [statesJson, citiesJson, movesJson];
   const now = performance.now();
   const live = m.ready && animate;
   const states = new Map(JSON.parse(statesJson).map((s) => [s.abbr, s]));
@@ -1449,8 +1603,13 @@ export function setPlayer(cityId, crew = 1, label = 'YOU', face = 'you', color =
   remeasure();
 }
 
-export function flyToCity(cityId) {
+export async function flyToCity(cityId) {
   if (!m || !m.cities.has(cityId)) return;
+  if (m.dive?.home) await m.home.leave('region');
+  overCity(cityId);
+}
+
+function overCity(cityId) {
   m.focus = cityId;
   m.enter.textContent = (m.enterLabel ?? 'Enter {city} ▸').replace('{city}', m.cities.get(cityId).name);
   remeasure();
@@ -1468,6 +1627,7 @@ export function flyToState(abbr) {
 
 export function resetView() {
   if (!m) return;
+  if (m.dive?.home) { m.home.leave('country'); return; }
   setHovered(null);
   m.focus = null;
   fly(HOME.target.clone(), homePos());
@@ -1475,7 +1635,7 @@ export function resetView() {
 
 /** tone: Good | Bad | Plain */
 export function pulse(cityId, tone) {
-  if (!m || !m.cities.has(cityId)) return;
+  if (!m || !m.cities.has(cityId) || m.dive?.home) return;
   const color = tone === 'Bad' ? RED : tone === 'Good' ? GOLD : PAPER;
   const ring = makeRing(color);
   const c = m.cities.get(cityId);
@@ -1492,17 +1652,12 @@ function drawDive(now, dt) {
   m.renderer.render(d.city.scene, d.camera);
 }
 
-const NARROW = '(max-width: 760px)';
-// Where a district's name may float: [height, sideways in widths], straight above it if it can.
-const FLOATS = [0, -0.45, 0.45].flatMap((x) => [0, 1, -1, -2, 2, -3, 3, 4].map((y) => [y, x]));
-/** The street's names: the corner under the finger, the districts, the places, then the other corners. */
+/** The names of the city's places. */
 function layoutDive(d, now) {
   const { placer: P } = m;
   const w = m.size.x;
   const h = m.size.y;
   d.camera.updateMatrixWorld();
-  const scale = d.camera.projectionMatrix.elements[5] * h / 2;
-  const quiet = window.matchMedia(NARROW).matches;
   P.start();
   // The page's bars lie over the city: no name goes behind them. They are read again once a second.
   if (!(now - d.barsAt < 1000)) {
@@ -1533,44 +1688,23 @@ function layoutDive(d, now) {
     p.near = at.z > 0;
     shown(p, p.el, p.near, 'flex');
     if (!p.near) continue;
-    if (p.corner) P.block(p.sx - 8, p.sy - 18, p.sx + 8, p.sy - 2);
-    else P.block(p.sx - 18, p.sy - 38, p.sx + 18, p.sy);
+    P.block(p.sx - 18, p.sy - 38, p.sx + 18, p.sy);
     if (p.sx !== p.x || p.sy !== p.y) {
       p.x = p.sx; p.y = p.sy;
       p.el.style.transform = `translate(${p.sx.toFixed(1)}px, ${p.sy.toFixed(1)}px) translate(-50%, -100%)`;
     }
   }
-  namePins(d, now, HOVERED, quiet);
-  for (const s of d.city.names) {
-    for (let k = 0; k < FLOATS.length; k++) {
-      const p = toScreen(s.pos, FLOATS[k][0] * s.lift, d.camera, w, h);
-      if (!k) { s.w = s.wide * scale / p.z; s.h = s.high * scale / p.z; }
-      spots[k][0] = p.x + (FLOATS[k][1] * s.wide * scale) / p.z; spots[k][1] = p.y;
-    }
-    const k = P.place(s, spots, FLOATS.length);
-    s.show(P.settle(s, k, now, 500), k < 0 ? 0 : FLOATS[k][0], k < 0 ? 0 : FLOATS[k][1]);
-  }
-  namePins(d, now, SHOPS, quiet);
-  namePins(d, now, CORNERS, quiet);
+  namePins(d, now);
 }
 
-const HOVERED = (p) => !!p.hover;
-const SHOPS = (p) => !p.hover && !p.corner;
-const CORNERS = (p) => !p.hover && !!p.corner;
-function namePins(d, now, which, quiet) {
+function namePins(d, now) {
   const { placer: P } = m;
   for (const p of d.pins) {
-    if (!p.near || !which(p)) continue;
+    if (!p.near) continue;
     const it = p.name;
-    if (p.corner) {
-      const c = p.of;
-      // Yours and the contested ones are named; in the Money mode every corner shows its take.
-      it.wanted = p.hover || (!quiet && c.holder === 'you') || c.contested || (m.mode === 'money' && c.take > 0);
-    } else it.wanted = true;
-    if (!it.wanted) { it.at = -1; reveal(it, p.span, false); continue; }
     if (!it.w) { it.w = p.span.offsetWidth; it.h = p.span.offsetHeight; }
-    const [x, y] = [p.sx, p.sy - (p.corner ? 10 : 19)];
-    const off = p.corner ? 0 : 10;
+    const [x, y] = [p.sx, p.sy - 19];
+    const off = 10;
     spots[0][0] = x; spots[0][1] = y - 12 - off - it.h / 2;
     spots[1][0] = x; spots[1][1] = y + 12 + off + it.h / 2;
     spots[2][0] = x + 13 + off + it.w / 2; spots[2][1] = y;
@@ -1581,7 +1715,7 @@ function namePins(d, now, which, quiet) {
     // The name leaves its spot above the diamond only to make room for another.
     const to = k < 0 ? '' : `translate(${Math.round(spots[k][0] - x)}px, ${Math.round(spots[k][1] - spots[0][1])}px)`;
     if (to !== it.to) { it.to = to; p.span.style.translate = k < 0 ? '' : `${Math.round(spots[k][0] - x)}px ${Math.round(spots[k][1] - spots[0][1])}px`; }
-    reveal(it, p.span, on || p.hover);
+    reveal(it, p.span, on);
   }
 }
 
@@ -1607,6 +1741,7 @@ function wipe(cover, title, kicker) {
 
 /** data: see dive.js. Flies in, wipes to the city at night. A city that fails gives the map back. */
 export async function enterCity(json) {
+  if (m?.dive?.home) await m.home.leave('region');
   if (!m || m.dive) return;
   try {
     await openCity(json);
@@ -1614,7 +1749,7 @@ export async function enterCity(json) {
     console.error('The city did not open', err);
     const d = m.dive;
     for (const p of d?.pins ?? []) p.el.remove();
-    for (const el of m.container.querySelectorAll('.place-pin, .corner-pin')) el.remove();
+    for (const el of m.container.querySelectorAll('.place-pin')) el.remove();
     d?.controls.dispose();
     d?.city?.dispose();
     m.dive = null;
@@ -1674,23 +1809,8 @@ async function openCity(json) {
     return { id: p.id, pos: p.pos, of: p, el, span: t, name: slot() };
   });
   stylePlacePins();
-  for (const c of m.dive.city.corners) {
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.innerHTML = '<i></i><span></span>';
-    el.addEventListener('click', () => m.onPick('corner', c.id));
-    m.container.appendChild(el);
-    const pin = { id: c.id, pos: c.pos, el, corner: true, of: c, span: el.lastChild, name: slot() };
-    // Under a mouse or the keyboard a corner always says its name.
-    for (const [on, off] of [['pointerenter', 'pointerleave'], ['focus', 'blur']]) {
-      el.addEventListener(on, () => { pin.hover = true; });
-      el.addEventListener(off, () => { pin.hover = false; });
-    }
-    m.dive.pins.push(pin);
-  }
   // A name shows once it has room, never before.
   for (const p of m.dive.pins) p.span.style.opacity = 0;
-  styleCornerPins();
   m.dive.city.setMode?.(m.mode);
   m.controls.enabled = false;
   controls.enabled = true;
@@ -1703,6 +1823,7 @@ async function openCity(json) {
 
 export async function leaveCity() {
   if (!m?.dive?.shown) return;
+  if (m.dive.home) { await m.home.leave('region'); return; }
   const d = m.dive;
   m.wipeAt = null;
   await wipe(true);
@@ -1728,30 +1849,9 @@ export function setPlaces(json) {
 
 function stylePlacePins() {
   for (const p of m.dive.pins) {
-    if (p.corner) continue;
     p.el.classList.toggle('mine', p.of.holder === 'you');
     p.el.classList.toggle('theirs', p.of.holder === 'gang');
     p.el.style.setProperty('--gang', m.dive.ink);
-  }
-}
-
-/** Who holds each named corner changed: recolour the pads and the pins. */
-export function setCorners(json) {
-  if (!m?.dive?.city) return;
-  m.dive.city.setCorners(JSON.parse(json));
-  styleCornerPins();
-}
-
-function styleCornerPins() {
-  for (const p of m.dive.pins) {
-    if (!p.corner) continue;
-    const c = m.dive.city.corners.find((x) => x.id === p.id);
-    if (!c) continue;
-    p.el.className = 'corner-pin holder-' + c.holder + (c.contested ? ' contested' : '');
-    p.el.setAttribute('aria-label', c.label);
-    p.span.textContent = c.label;
-    p.span.dataset.take = c.take ? money(c.take) : '';
-    p.name.w = 0;
   }
 }
 
@@ -1867,7 +1967,7 @@ function setCrowd(pin, n) {
 
 /** A clipping lands on a city. tone: Bad | Good | Plain */
 export function headline(cityId, text, tone) {
-  if (!m || !m.cities.has(cityId)) return;
+  if (!m || !m.cities.has(cityId) || m.dive?.home) return;
   const el = document.createElement('div');
   el.className = 'map-slip ' + (tone === 'Bad' ? 'bad' : tone === 'Good' ? 'good' : 'plain');
   el.textContent = text;
@@ -1925,6 +2025,7 @@ function applyMode() {
     m.routes.roads.material.opacity = mode === 'money' ? 1 : 0.75;
   }
   m.dive?.city?.setMode?.(mode);
+  m.home?.setMode(mode);
   for (const p of m.dive?.pins ?? []) p.name.w = 0;
 }
 
@@ -2074,6 +2175,7 @@ function drawGlobe(now) {
   if (out !== g.out) {
     g.out = out;
     m.onPick('world', out ? 'on' : '');
+    m.home.report();
     wake(600);
   }
 }

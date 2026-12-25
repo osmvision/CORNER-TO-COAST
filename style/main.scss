@@ -2416,58 +2416,6 @@ button.primary {
   }
 }
 
-// Named corners in the city dive: a diamond in the holder's colour, a 44px target named for
-// screen readers. Only your own and contested corners carry a label, to keep the street readable.
-.corner-pin {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 3px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  cursor: pointer;
-
-  span {
-    display: none;
-    padding: 2px 6px;
-    background: rgba(18, 17, 16, 0.82);
-    color: var(--paper);
-    font: 800 0.8125rem/1.2 var(--label);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  i {
-    order: 2;
-    width: 14px;
-    height: 14px;
-    margin-bottom: 4px;
-    background: var(--paper);
-    border: 2px solid var(--ink);
-    transform: rotate(45deg);
-  }
-
-  &.holder-you i { background: var(--red); border-color: var(--paper); }
-  &.holder-owner i { background: var(--ink-2); }
-  &.holder-rival i { background: #6b6b6b; }
-  &.holder-you span { background: var(--red); }
-  &.holder-you span,
-  &.contested span,
-  &:hover span,
-  &:focus-visible span { display: block; }
-  &.contested i { animation: pin-pulse 0.9s ease-in-out infinite; outline: 2px solid var(--gold); }
-}
-
 .sheet-scrim {
   position: fixed;
   inset: 0;
@@ -3266,30 +3214,6 @@ button.primary {
   color: var(--red);
 }
 
-// Money: every corner shows its weekly take; only yours keeps its name beside it.
-.mode-money .corner-pin span[data-take]:not([data-take=""]) {
-  display: block;
-  font-size: 0;
-
-  &::after {
-    content: attr(data-take);
-    color: #f0c75a;
-    font-size: 0.8125rem;
-  }
-}
-
-.mode-money .corner-pin.holder-you span[data-take]:not([data-take=""]) {
-  font-size: 0.8125rem;
-
-  &::after {
-    content: " · " attr(data-take);
-  }
-}
-
-.mode-pressure .corner-pin:not(.contested) {
-  opacity: 0.45;
-}
-
 // A wide screen has the file on the left and the ledger on the right: the middle is free.
 @media (min-width: 761px) and (min-height: 501px) {
   .map-modes {
@@ -3318,7 +3242,6 @@ button.primary {
   .map-enter,
   .map-slip,
   .place-pin,
-  .corner-pin,
   .hovercard {
     display: none !important;
   }
@@ -5186,4 +5109,5 @@ body:has(.celebrate) .callout {
 @include meta.load-css("wall");
 @include meta.load-css("backroom");
 @include meta.load-css("powers");
+@include meta.load-css("homemap");
 @include meta.load-css("hud");

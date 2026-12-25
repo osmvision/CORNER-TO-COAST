@@ -11,6 +11,7 @@ mod empire;
 mod game;
 mod gang;
 mod heist;
+mod homemap;
 mod hood;
 pub mod i18n;
 mod inspect;
@@ -724,11 +725,13 @@ pub async fn empire_order(id: String, order: String) -> Result<PlayerView, Serve
 const IMPORT_MAP: &str = r#"{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}"#;
 
 /// What the map imports, named up front so the browser fetches it alongside the game.
-const MODULES: [&str; 6] = [
+const MODULES: [&str; 8] = [
     "/vendor/three/three.module.min.js",
     "/vendor/three/three.core.js",
     "/js/turf.js",
     "/js/dive.js",
+    "/js/home.js",
+    "/js/blocks.js",
     "/js/skyline.js",
     "/js/atlas.js",
 ];

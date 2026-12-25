@@ -23,6 +23,7 @@ mod play;
 mod player;
 mod powers;
 mod progress;
+mod reach;
 mod rng;
 mod runs;
 mod stakeout;
@@ -83,6 +84,7 @@ pub use progress::{
     Event, EventKind, Perk, Recap, SHIFT_CAP, ShiftPreview, Snapshot, Title, level_for, title,
     titles,
 };
+pub use reach::Reach;
 pub use runs::{
     Good, Haul, Landing, Rumour, RunPlan, RunQuote, Runs, SHARE, Stop, Trouble, good, goods,
 };

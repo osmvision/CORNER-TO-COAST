@@ -1,6 +1,7 @@
 // A city at night, built from its id: blocks held by gangs, your corners, traffic, the law, the places you can walk into.
 import * as THREE from 'three';
 import { Kit, building, surroundings, themeOf } from '/js/skyline.js';
+import { CORNERS_AT, DAY, PLACES_AT, SUDS_AT, cornerBuilding, dressHome, lowAt } from '/js/blocks.js';
 
 const BLOCK = 40;
 const STREET = 14;
@@ -62,11 +63,11 @@ function glowTexture() {
   });
 }
 
-function asphaltTexture() {
+function asphaltTexture(home) {
   const t = canvasTexture(PITCH * 2, PITCH * 2, (g, w) => {
-    g.fillStyle = '#26262c';
+    g.fillStyle = home ? DAY.road : '#26262c';
     g.fillRect(0, 0, w, w);
-    g.strokeStyle = 'rgba(232,179,48,0.6)';
+    g.strokeStyle = home ? DAY.line : 'rgba(232,179,48,0.6)';
     g.setLineDash([6, 8]);
     g.lineWidth = 1.2;
     for (const o of [BLOCK + STREET / 2, PITCH + BLOCK + STREET / 2]) {
@@ -113,19 +114,21 @@ const SPRITE = 1 / Math.tan((FOV * Math.PI) / 360);
  * data: {id, name, owner, ink, rivals: [{owner, ink}], heat, hour, mine, income,
  *        places: [{id, label, kind, icon, holder}] — the gang's four places, the boss's room, and at home the shop and the law,
  *        corners: [{id, district, label, holder, contested, take}], districts: [{id, name}]}
- *        — corners and districts only in the player's own city.
+ *        — corners and districts only in the player's own city. home: true for the player's own streets,
+ *        seen by day and laid out by blocks.js.
  * emblem(owner) gives a gang badge texture.
  */
 export function buildCity(data, emblem) {
   const rand = rng(data.id);
   const scene = new THREE.Scene();
-  const night = data.hour >= 19 || data.hour < 6;
+  const home = !!data.home;
+  const night = !home && (data.hour >= 19 || data.hour < 6);
   const theme = themeOf(data.id);
   const kit = new Kit();
-  const sky = night ? 0x141a2c : data.hour < 9 || data.hour >= 17 ? 0x4a2f45 : 0x5f7590;
+  const sky = home ? DAY.mist : night ? 0x141a2c : data.hour < 9 || data.hour >= 17 ? 0x4a2f45 : 0x5f7590;
   scene.background = new THREE.Color(sky);
-  scene.fog = new THREE.Fog(sky, 520, 1250);
-  scene.add(new THREE.HemisphereLight(night ? 0x93a5d6 : 0xd6def0, 0x4a3b30, night ? 1.5 : 2));
+  scene.fog = home ? new THREE.Fog(sky, 1300, 3600) : new THREE.Fog(sky, 520, 1250);
+  scene.add(new THREE.HemisphereLight(night ? 0x93a5d6 : home ? 0xfff6e4 : 0xd6def0, home ? 0xa08f78 : 0x4a3b30, night ? 1.5 : 2));
   const moon = new THREE.DirectionalLight(night ? 0x9fb2ff : 0xffe2c0, night ? 1.5 : 2);
   moon.position.set(160, 400, 260);
   scene.add(moon);
@@ -154,7 +157,7 @@ export function buildCity(data, emblem) {
 
   const ground = new THREE.Mesh(
     keep(new THREE.PlaneGeometry(PITCH * (GRID + 4), PITCH * (GRID + 4))),
-    keep(new THREE.MeshLambertMaterial({ map: keep(asphaltTexture()) })),
+    keep(new THREE.MeshLambertMaterial({ map: keep(asphaltTexture(home)) })),
   );
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
@@ -165,7 +168,7 @@ export function buildCity(data, emblem) {
     scene.add(mesh);
   };
   const water = night ? 0x1d4668 : 0x3d7fa8;
-  flat(3000, 3000, theme.land ?? (theme.snow ? 0x6a7486 : 0x29331f), 0, -2, 0);
+  flat(home ? 9000 : 3000, home ? 9000 : 3000, home ? DAY.land : theme.land ?? (theme.snow ? 0x6a7486 : 0x29331f), 0, -2, 0);
   if (theme.water === 'sea') flat(3000, 1400, water, 0, 0.3, -HALF - 24 - 700);
   if (theme.water === 'river') {
     // The river takes a column of blocks; the streets cross it as bridges.
@@ -176,21 +179,21 @@ export function buildCity(data, emblem) {
   // The places a player walks into stand low, on blocks of their own, with nothing tall in front.
   const lots = [];
   const jitter = () => Math.floor(rand() * 2);
-  const sites = {
+  const sites = home ? { ...PLACES_AT } : {
     s0: [1 - jitter(), 5 + jitter()], s1: [4 + jitter(), 6], s2: [6, 3 + jitter()], s3: [5 + jitter(), 0], boss: [3 + jitter(), 3],
     store: [3 + jitter(), 5], precinct: [0, 2 + jitter()],
   };
   const built = data.places.filter((p) => sites[p.id]);
   // Ships unload by the water.
   const dock = built.find((p) => p.kind === 'docks');
-  if (dock && theme.water) {
+  if (dock && theme.water && !home) {
     const wet = theme.water === 'sea' ? [5, 0] : [RIVER + 1, 1];
     const other = Object.keys(sites).find((k) => sites[k][0] === wet[0] && sites[k][1] === wet[1]);
     if (other && other !== dock.id) sites[other] = sites[dock.id];
     sites[dock.id] = wet;
   }
   const siteOf = (i, j) => built.find((p) => sites[p.id][0] === i && sites[p.id][1] === j);
-  const inFront = (i, j) => built.some((p) => {
+  const inFront = (i, j) => home ? lowAt(i, j) : built.some((p) => {
     const [a, b] = [i - sites[p.id][0], j - sites[p.id][1]];
     return a >= 0 && b >= 0 && a <= 1 && b <= 1;
   });
@@ -213,7 +216,7 @@ export function buildCity(data, emblem) {
     return best;
   };
 
-  const windows = [0.35, 0.5, 0.25, 0.6].map((lit) => keep(windowTexture(rand, night ? lit : lit * 0.3)));
+  const windows = [0.35, 0.5, 0.25, 0.6].map((lit) => keep(windowTexture(rand, night ? lit : lit * (home ? 0.12 : 0.3))));
   const worth = Math.min(data.income ?? 2000, 4800) / 4800;
   const blocks = [];
   const tallest = new Map();
@@ -226,7 +229,7 @@ export function buildCity(data, emblem) {
   // The ground of a gang glows a little in its own colour.
   slabs.material.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>',
-      'totalEmissiveRadiance += diffuseColor.rgb * 0.46;');
+      `totalEmissiveRadiance += diffuseColor.rgb * ${home ? '0.12' : '0.46'};`);
   };
   scene.add(slabs);
   const heaps = windows.map(() => []);
@@ -239,10 +242,18 @@ export function buildCity(data, emblem) {
       const ink = new THREE.Color(crew.ink);
       const n = blocks.length;
       slabs.setMatrixAt(n, new THREE.Matrix4().makeTranslation(c.x, 0.6, c.z));
-      slabs.setColorAt(n, ink.multiplyScalar(0.45));
+      // By day the pavement only leans towards the colour of the gang that runs the block.
+      slabs.setColorAt(n, home ? new THREE.Color(DAY.kerb).lerp(ink, 0.3) : ink.multiplyScalar(0.45));
       const towers = [];
 
       const centre = 1 - Math.min(1, Math.hypot(i - GRID / 2 + 0.5, j - GRID / 2 + 0.5) / (GRID * 0.6));
+      const named = home && Object.keys(CORNERS_AT).find((id) => CORNERS_AT[id][0] === i && CORNERS_AT[id][1] === j);
+      if (named || (home && SUDS_AT[0] === i && SUDS_AT[1] === j)) {
+        if (named) cornerBuilding(kit, named, c.x, c.z);
+        else building(kit, 'wash', c.x, c.z);
+        blocks.push({ n, i, j, k, c, crew, towers, named });
+        continue;
+      }
       const site = siteOf(i, j);
       if (site) {
         building(kit, site.kind, c.x, c.z);
@@ -266,7 +277,7 @@ export function buildCity(data, emblem) {
           const across = Math.abs(norm.getX(v)) > 0.5 ? d : w;
           uv.setXY(v, side ? uv.getX(v) * across / 16 : 0, side ? uv.getY(v) * h / 16 : 0);
         }
-        const wall = new THREE.Color(theme.walls[Math.floor(rand() * theme.walls.length)]).multiplyScalar(0.32 + rand() * 0.3);
+        const wall = new THREE.Color(theme.walls[Math.floor(rand() * theme.walls.length)]).multiplyScalar((home ? 0.85 : 0.32) + rand() * 0.3);
         const heap = Math.floor(rand() * windows.length);
         const pos = new THREE.Vector3(c.x - BLOCK / 2 + BLOCK * (lx + lw / 2), 1.2 + h / 2, c.z - BLOCK / 2 + BLOCK * (lz + ld / 2));
         geo.translate(pos.x, pos.y, pos.z);
@@ -296,7 +307,7 @@ export function buildCity(data, emblem) {
 
   // A neon gang sign on the tallest roof of every district.
   const signs = [];
-  for (const { h, pos, crew } of tallest.values()) {
+  for (const { h, pos, crew } of home ? [] : tallest.values()) {
     const sprite = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: emblem(crew.owner), alphaTest: 0.03, transparent: true, depthWrite: false, toneMapped: false })));
     sprite.scale.setScalar(22);
     sprite.position.copy(pos).setY(pos.y + 16);
@@ -308,31 +319,12 @@ export function buildCity(data, emblem) {
     signs.push({ sprite, halo, h, phase: rand() * 6 });
   }
 
-  // The named corners of the neighbourhood, each on its own block, coloured by who holds it.
-  // Cities that are not the player's keep the old look: a few red pads for their corners.
-  const free = blocks.filter((b) => !b.site);
-  const home = free.filter((b) => b.crew === crews[0]).sort((a, b) => a.c.length() - b.c.length());
-  const byDistance = [...free].sort((a, b) => a.c.length() - b.c.length());
-  const anchor = home[Math.floor(home.length * 0.3)] ?? byDistance[10];
-  const nearest = (b) => [...free].sort((x, y) => x.c.distanceTo(b.c) - y.c.distanceTo(b.c));
-  const rivalGround = free.filter((b) => b.crew !== crews[0]).sort((a, b) => a.c.length() - b.c.length());
-  const pools = {
-    laundry: nearest(anchor),
-    avenue: home,
-    yards: rivalGround.length ? rivalGround : [...byDistance].reverse(),
-  };
-  const used = new Set();
-  const claim = (list) => {
-    const b = (list ?? byDistance).find((x) => !used.has(x)) ?? byDistance.find((x) => !used.has(x));
-    used.add(b);
-    return b;
-  };
   const inkOf = (holder) => ({
-    you: new THREE.Color(RED),
+    you: new THREE.Color(data.home?.ink ?? RED),
     owner: new THREE.Color(data.old_ink ?? crews[0].ink),
-    rival: new THREE.Color(crews[1]?.ink ?? 0x777777),
     open: new THREE.Color(0xf6f1e3),
   })[holder] ?? new THREE.Color(0xf6f1e3);
+  // The named corners of the player's own neighbourhood, each on its own block.
   const corners = [];
   const named = data.corners ?? [];
   const padFor = (b, color, opacity) => {
@@ -348,193 +340,16 @@ export function buildCity(data, emblem) {
     scene.add(pad, beam);
     return { pad, beam };
   };
-  if (named.length) {
+  let streets = null;
+  if (home) {
     for (const c of named) {
-      const b = claim(pools[c.district]);
-      if (!b) continue;
-      const { pad, beam } = padFor(b, inkOf(c.holder), 0.4);
-      corners.push({ ...c, pad, beam, b, pos: new THREE.Vector3(b.c.x + BLOCK / 2 - 6, 4, b.c.z + BLOCK / 2 - 6) });
+      const b = blocks.find((x) => x.named === c.id);
+      if (b) corners.push({ ...c, b, pos: new THREE.Vector3(b.c.x, 2, b.c.z + BLOCK / 2) });
     }
+    streets = dressHome({ scene, keep, corners, districts: data.districts, block: BLOCK, street: STREET });
   }
-  // Provinces: in the player's own city the named districts are drawn on the ground as land
-  // coloured by whoever holds most of their corners, with borders and their names, like the
-  // provinces of a strategy map. District control comes from the corners, never on its own.
-  const names = [];
-  const provinces = (() => {
-    const list = (data.districts ?? []).map((d) => {
-      const own = corners.filter((c) => c.district === d.id);
-      if (!own.length) return null;
-      const x = own.reduce((a, c) => a + c.b.c.x, 0) / own.length;
-      const z = own.reduce((a, c) => a + c.b.c.z, 0) / own.length;
-      return { ...d, x, z, corners: own };
-    }).filter(Boolean);
-    if (!list.length) return null;
-    const S = PITCH * (GRID + 4);
-    const R = 512;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = R;
-    const tex = keep(new THREE.CanvasTexture(canvas));
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-    const plane = new THREE.Mesh(
-      keep(new THREE.PlaneGeometry(S, S)),
-      keep(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })),
-    );
-    plane.rotation.x = -Math.PI / 2;
-    plane.position.y = 1.35;
-    plane.renderOrder = 1;
-    scene.add(plane);
-    // Each pixel goes to the nearest district within reach of it; the rest of the city stays bare.
-    const reach = PITCH * 1.9;
-    const id = new Int8Array(R * R).fill(-1);
-    for (let py = 0; py < R; py++) {
-      for (let px = 0; px < R; px++) {
-        const x = ((px + 0.5) / R) * S - S / 2;
-        const z = ((py + 0.5) / R) * S - S / 2;
-        const wx = x + Math.sin(z * 0.045) * 7;
-        const wz = z + Math.sin(x * 0.05) * 7;
-        let best = -1;
-        let bd = reach * reach;
-        for (let k = 0; k < list.length; k++) {
-          const dd = (wx - list[k].x) ** 2 + (wz - list[k].z) ** 2;
-          if (dd < bd) { bd = dd; best = k; }
-        }
-        id[py * R + px] = best;
-      }
-    }
-    // Borders never move: 1 where a district ends, 2 where it meets another.
-    const rim = new Uint8Array(R * R);
-    const around = [2, -2, 2 * R, -2 * R, 1, -1, R, -R];
-    for (let y = 2; y < R - 2; y++) {
-      for (let x = 2; x < R - 2; x++) {
-        const i = y * R + x;
-        if (id[i] < 0) continue;
-        for (let n = 0; n < 8 && rim[i] < 2; n++) {
-          const o = id[i + around[n]];
-          if (o !== id[i]) rim[i] = o < 0 ? 1 : 2;
-        }
-      }
-    }
-    // The blocks of each district take its colour, and its name floats above the roofs.
-    const at = (x, z) => id[Math.min(R - 1, Math.max(0, Math.floor(((z + S / 2) / S) * R))) * R +
-      Math.min(R - 1, Math.max(0, Math.floor(((x + S / 2) / S) * R)))];
-    for (const b of blocks) b.province = at(b.c.x, b.c.z);
-    for (const d of list) {
-      const t = keep(new THREE.CanvasTexture(document.createElement('canvas')));
-      const c = t.image;
-      c.width = 1024; c.height = 80;
-      const g = c.getContext('2d');
-      g.font = '800 44px "Libre Franklin", "Helvetica Neue", sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      if ('letterSpacing' in g) g.letterSpacing = '8px';
-      g.lineWidth = 9;
-      g.strokeStyle = 'rgba(15, 14, 13, 0.9)';
-      g.strokeText(d.name.toUpperCase(), 512, 42);
-      g.fillStyle = '#f6f1e3';
-      g.fillText(d.name.toUpperCase(), 512, 42);
-      t.colorSpace = THREE.SRGBColorSpace;
-      const sprite = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })));
-      sprite.scale.set(300, 23.4, 1);
-      sprite.position.set(d.x, 95, d.z);
-      sprite.renderOrder = 8;
-      scene.add(sprite);
-      // The map decides whether there is room for it, and at what height.
-      names.push({
-        pos: new THREE.Vector3(d.x, 95, d.z), lift: 24, w: 0, h: 0, at: -1, since: 0, on: false, seen: false,
-        wide: ((g.measureText(d.name.toUpperCase()).width + 12) / 1024) * 300, high: 16,
-        show(on, up, aside) { sprite.visible = on; sprite.position.y = 95 + up * 24; sprite.center.x = 0.5 - (aside * this.wide) / 300; },
-      });
-    }
-    return { list, canvas, tex, id, rim, R };
-  })();
-
-  function paintProvinces() {
-    if (!provinces) return;
-    const { list, canvas, tex, id, rim, R } = provinces;
-    const g = canvas.getContext('2d');
-    const colors = list.map((d) => {
-      const tally = new Map();
-      for (const c of d.corners) tally.set(c.holder, (tally.get(c.holder) ?? 0) + 1);
-      d.holder = [...tally].sort((a, b) => b[1] - a[1])[0][0];
-      d.contested = d.corners.some((c) => c.contested);
-      const top = Math.max(1, ...corners.map((c) => c.take ?? 0));
-      const take = d.corners.reduce((a, c) => a + (c.take ?? 0), 0) / d.corners.length;
-      const col = mode === 'money' ? GOLDEN.clone().lerp(GREY, 1 - take / top)
-        : mode === 'pressure' ? (d.contested ? new THREE.Color(RED) : GREY)
-        : inkOf(d.holder);
-      return [col.r * 255, col.g * 255, col.b * 255];
-    });
-    const img = g.createImageData(R, R);
-    const px = img.data;
-    for (let y = 0; y < R; y++) {
-      for (let x = 0; x < R; x++) {
-        const i = y * R + x;
-        const k = id[i];
-        if (k < 0) continue;
-        const edge = rim[i];
-        let c = colors[k];
-        let a = 125;
-        if (edge === 2) { c = DARK; a = 255; }
-        else if (edge === 1) { c = LIGHT; a = 235; }
-        else if (list[k].contested && (x + y) % 14 < 4) { c = HATCH; a = 190; }
-        px[i * 4] = c[0];
-        px[i * 4 + 1] = c[1];
-        px[i * 4 + 2] = c[2];
-        px[i * 4 + 3] = a;
-      }
-    }
-    g.putImageData(img, 0, 0);
-    tex.needsUpdate = true;
-    for (const b of blocks) {
-      if (b.province < 0) continue;
-      const col = new THREE.Color(colors[b.province][0] / 255, colors[b.province][1] / 255, colors[b.province][2] / 255);
-      slabs.setColorAt(b.n, tint.copy(col).multiplyScalar(0.8));
-      tint.copy(col).multiplyScalar(0.42);
-      for (const w of b.towers) paintTower(w, tint);
-    }
-    slabs.instanceColor.needsUpdate = true;
-  }
-
-  function setCorners(list) {
-    for (const c of corners) {
-      const now = list.find((x) => x.id === c.id);
-      if (!now) continue;
-      c.holder = now.holder;
-      c.contested = now.contested;
-      c.label = now.label;
-      c.take = now.take;
-    }
-    paint();
-  }
-  // Map modes. control: holder colours. pressure: only contested corners light up.
-  // money: gold, brighter the more a corner pays each week.
-  let mode = 'control';
-  const tint = new THREE.Color();
-  const [DARK, LIGHT, HATCH] = [[20, 17, 14], [246, 241, 227], [224, 38, 29]];
-  const GREY = new THREE.Color(0x8c8372);
-  const GOLDEN = new THREE.Color(0xe8b330);
-  let painted = '';
-  function paint() {
-    // The page sends corners and mode after every action; most change nothing here.
-    const key = mode + JSON.stringify(corners.map((c) => [c.holder, c.contested, c.take]));
-    if (key === painted) return;
-    painted = key;
-    const top = Math.max(1, ...corners.map((c) => c.take ?? 0));
-    for (const c of corners) {
-      const color = mode === 'money' ? GOLDEN.clone().lerp(GREY, 1 - (c.take ?? 0) / top)
-        : mode === 'pressure' ? (c.contested ? new THREE.Color(RED) : GREY)
-        : inkOf(c.holder);
-      c.pad.material.color.copy(color);
-      c.beam.material.color.copy(color);
-    }
-    paintProvinces();
-  }
-  function setMode(m) {
-    mode = m;
-    paint();
-  }
-  setCorners(named);
+  // Only the player's own streets have map modes.
+  const setMode = (mode) => streets?.setMode(mode);
 
   // Street lamps at the crossings.
   const lamps = [];
@@ -545,7 +360,7 @@ export function buildCity(data, emblem) {
     }
   }
 
-  makeGlows(lamps, night ? 0xffb760 : 0xffe9c8, night ? 26 : 12, night ? 0.55 : 0.25);
+  if (!home) makeGlows(lamps, night ? 0xffb760 : 0xffe9c8, night ? 26 : 12, night ? 0.55 : 0.25);
 
   // Traffic, and the law in proportion to the heat.
   const carGeo = keep(new THREE.BoxGeometry(3, 2, 6));
@@ -561,7 +376,7 @@ export function buildCity(data, emblem) {
     const alongX = rand() < 0.5;
     const lane = Math.floor(rand() * lanes);
     const dir = rand() < 0.5 ? 1 : -1;
-    bodies.setColorAt(n, cop ? new THREE.Color(0xe8e4da) : new THREE.Color().setHSL(rand(), 0.4, 0.3));
+    bodies.setColorAt(n, cop ? new THREE.Color(0xe8e4da) : new THREE.Color().setHSL(rand(), 0.4, home ? 0.5 : 0.3));
     const turn = alongX ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
     cars.push({
       alongX, dir, sin: Math.sin(turn), cos: Math.cos(turn), body: new THREE.Matrix4().makeRotationY(turn),
@@ -585,9 +400,10 @@ export function buildCity(data, emblem) {
   const places = blocks.filter((b) => b.site).map((b) => {
     const p = { ...b.site, b, pos: b.c.clone().setY(TOPS[b.site.kind] ?? 24) };
     if (p.holder) Object.assign(p, padFor(b, inkOf(p.holder), 0.75));
+    if (home && p.beam) p.beam.visible = false;
     return p;
   });
-  const placeInk = (p) => (p.holder === 'you' ? new THREE.Color(RED) : new THREE.Color(data.old_ink ?? crews[0].ink).lerp(new THREE.Color(0xffffff), 0.25));
+  const placeInk = (p) => (p.holder === 'you' ? new THREE.Color(data.home?.ink ?? RED) : new THREE.Color(data.old_ink ?? crews[0].ink).lerp(new THREE.Color(0xffffff), 0.25));
   function setPlaces(list) {
     for (const p of places) {
       const now = list.find((x) => x.id === p.id);
@@ -609,6 +425,8 @@ export function buildCity(data, emblem) {
   scene.add(...kit.meshes(keep));
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The lamps of a car mean nothing by day; the law keeps its own.
+  if (home) for (const l of lights.slice(0, 2)) l[0].visible = false;
   let placed = false;
   function update(time, delta) {
     const now = still ? 0 : time;
@@ -639,19 +457,6 @@ export function buildCity(data, emblem) {
       s.halo.material.opacity = 0.55 * buzz;
     }
     const beat = 0.6 + Math.sin(now / 260) * 0.3;
-    for (const c of corners) {
-      const mine = c.holder === 'you';
-      if (mode === 'pressure') {
-        c.pad.material.opacity = c.contested ? 0.3 + beat * 0.4 : 0.18;
-        c.beam.visible = !!c.contested;
-      } else if (mode === 'money') {
-        c.pad.material.opacity = mine ? 0.6 : 0.35;
-        c.beam.visible = mine;
-      } else {
-        c.pad.material.opacity = mine ? 0.35 + beat * 0.3 : c.contested ? 0.2 + beat * 0.3 : 0.32;
-        c.beam.visible = mine || c.contested;
-      }
-    }
     for (const p of places) {
       if (!p.pad) continue;
       p.pad.material.opacity = p.holder === 'you' ? 0.6 + beat * 0.4 : 0.7;
@@ -662,12 +467,15 @@ export function buildCity(data, emblem) {
 
   function dispose() {
     for (const d of disposables) d.dispose();
-    for (const c of [...corners, ...places.filter((p) => p.pad)]) {
+    for (const c of places.filter((p) => p.beam)) {
       c.pad.material.dispose();
       c.beam.material.dispose();
     }
   }
 
-  const cornerPins = corners.filter((c) => c.id);
-  return { scene, places, names, corners: cornerPins, setCorners, setPlaces, setMode, update, dispose, radius: HALF };
+  return {
+    scene, places, corners, streets, setPlaces, update, dispose, radius: HALF, block: BLOCK, pitch: PITCH,
+    setCorners: streets?.setCorners,
+    setMode,
+  };
 }

@@ -48,6 +48,10 @@ impl WallDesk {
         self.after.set(true);
     }
 
+    pub fn is_open(self) -> bool {
+        self.open.get()
+    }
+
     /// Closes the wall; `false` when it was not open.
     pub fn close(self) -> bool {
         let was = self.open.get_untracked();
