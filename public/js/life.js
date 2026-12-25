@@ -55,6 +55,8 @@ export function makeLife({ scene, keep, kit, rand: seed, home, night, blocks, he
       const [hx, hz] = [x - Math.cos(turn) * 2.3, z + Math.sin(turn) * 2.3];
       still.add(POOL, hx, 1.9, hz, 27, 27, LAMP, home ? 0.42 : 0.3);
       still.add(HALO, hx, 11.3, hz, 9, 9, LAMP, 0.8);
+      // The air around a lamp glows, and so does the wall behind it.
+      still.add(HALO, hx, 9, hz, 38, 30, LAMP, home ? 0.22 : 0.15, { soft: 1 });
       still.add(SHAFT, hx, 11, hz, 13, 10.5, LAMP, 0.16);
       still.add(WET, hx, 11, hz, 6.5, 36, LAMP, 0.8);
     }
@@ -216,14 +218,14 @@ export function makeLife({ scene, keep, kit, rand: seed, home, night, blocks, he
     }
   }
   if (night) {
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 7; i++) {
       const [x, z] = [home ? 27 + (rand() - 0.5) * 210 : (rand() - 0.5) * 2 * half, home ? (rand() - 0.5) * 170 : (rand() - 0.5) * 2 * half];
-      puffs.push({ x, y: 9, z, rise: 5, from: 90, to: 130, every: 46, seed: i / 9, alpha: 0.13, color: i % 2 ? 0x9a5668 : 0xb0705a, lean: 26 });
+      puffs.push({ x, y: 9, z, rise: 5, from: 90, to: 130, every: 46, seed: i / 7, alpha: 0.1, color: i % 2 ? 0x9a5668 : 0xb0705a, lean: 26 });
     }
-    wetGround({ air, keep, size: (half + street) * 2, half, pitch, street, high: 0x18244a, low: 0x40324f });
+    wetGround({ air, keep, size: (half + street) * 2, half, pitch, street, high: 0x142046, low: 0x352b4e });
   }
   makeSteam({ air, keep, puffs });
-  makeGrade({ air, keep, ...(night ? { middle: [1.2, 1.12, 1.06], edge: [0.6, 0.56, 0.82] } : { middle: [1.05, 1.03, 1], edge: [0.86, 0.84, 0.9] }) });
+  makeGrade({ air, keep, ...(night ? { middle: [1.26, 1.18, 1.1], edge: [0.62, 0.57, 0.84] } : { middle: [1.05, 1.03, 1], edge: [0.86, 0.84, 0.9] }) });
   makePigeons({
     scene, keep, clock, rand, night, each: 11,
     flocks: near.filter((b) => (home ? ['kim', 'dock9', 'cabstand'].includes(b.named) : rand() < 0.07)).map((b, i) => ({ x: b.c.x + 1, y: paved(b), z: b.c.z + edge - 4, up: 25, wide: 4.5, phase: 0.55 - i * 0.37 })),

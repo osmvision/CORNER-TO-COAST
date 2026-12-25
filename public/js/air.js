@@ -230,7 +230,7 @@ export function wetGround({ air, keep, size, half, pitch, street, high, low }) {
         float shine = 0.25 + 0.9 * flatness;
         vec3 sky = mix(high, low, clamp(flatness * 1.5 + (b - 0.5) * 0.5, 0.0, 1.0));
         float fade = 1.0 - smoothstep(far.x, far.y, length(eye));
-        gl_FragColor = vec4(sky * shine * (0.04 + 0.96 * pool) * fade, (0.22 + 0.4 * pool) * fade);
+        gl_FragColor = vec4(sky * shine * (0.04 + 0.96 * pool) * fade, (0.3 + 0.4 * pool) * fade);
         #include <colorspace_fragment>
       }`,
   }));
