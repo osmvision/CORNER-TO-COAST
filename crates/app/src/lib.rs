@@ -725,7 +725,7 @@ pub async fn empire_order(id: String, order: String) -> Result<PlayerView, Serve
 const IMPORT_MAP: &str = r#"{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}"#;
 
 /// What the map imports, named up front so the browser fetches it alongside the game.
-const MODULES: [&str; 8] = [
+const MODULES: [&str; 22] = [
     "/vendor/three/three.module.min.js",
     "/vendor/three/three.core.js",
     "/js/turf.js",
@@ -734,6 +734,20 @@ const MODULES: [&str; 8] = [
     "/js/blocks.js",
     "/js/skyline.js",
     "/js/atlas.js",
+    "/js/brick.js",
+    "/js/citykit.js",
+    "/js/corners.js",
+    "/js/places.js",
+    "/js/dress.js",
+    "/js/town.js",
+    "/js/townkit.js",
+    "/js/outside.js",
+    "/js/life.js",
+    "/js/air.js",
+    "/js/folk.js",
+    "/js/traffic.js",
+    "/js/train.js",
+    "/js/windows.js",
 ];
 
 /// Google's proof that this site is ours. The whole tag Google gives works as well as its code.
