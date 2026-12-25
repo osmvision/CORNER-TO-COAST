@@ -3404,6 +3404,11 @@ button.primary {
 
 .topbar .sound {
   order: 5;
+
+  // Open, it covers the number strip, whose tap areas would take its taps.
+  &:has(.sound-panel) {
+    z-index: 4;
+  }
 }
 
 .sound-btn {
@@ -3463,6 +3468,27 @@ button.primary {
     &[aria-pressed="true"] {
       background: var(--ink);
       color: var(--paper);
+    }
+  }
+
+  .sound-track {
+    display: grid;
+    gap: 6px;
+    font: italic 600 0.875rem/1.25 var(--body);
+
+    button {
+      min-height: 44px;
+      padding: 0 10px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      box-shadow: none;
+      font: 800 0.8125rem/1.1 var(--label);
+
+      &:hover:not(:disabled) {
+        background: var(--ink);
+        color: var(--paper);
+      }
     }
   }
 

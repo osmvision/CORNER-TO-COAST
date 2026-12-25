@@ -31,7 +31,9 @@ const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-u
     font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
 /// Folders of the site served as plain files.
-const STATIC_DIRS: [&str; 7] = ["pkg", "js", "vendor", "atlas", "cast", "fonts", "logos"];
+const STATIC_DIRS: [&str; 8] = [
+    "pkg", "js", "vendor", "atlas", "cast", "fonts", "logos", "sound",
+];
 
 /// Requests bigger than this are refused: every server function takes a few short strings.
 const BODY_LIMIT: usize = 16 * 1024;

@@ -4,6 +4,8 @@
 // still does what it was meant to do: nothing here takes input. Purely visual, so hidden from
 // screen readers: the result is read out from the message as before.
 
+import { cue } from './sound.js';
+
 const INK = '#121110', PAPER = '#f6f1e3', SHADE = '#e9e0c8', RED = '#c8201a', GOLD = '#b8860b';
 const NIGHT = '#26231f';
 const WAIT = 420; // The least time the wait shows, so a fast answer doesn't flash by.
@@ -271,6 +273,7 @@ function spend(root, panel, cost, button) {
 
 function drop() {
   if (!live) return;
+  if (live.o.act === 'Dice') cue('shake', { on: false });
   live.timers.forEach(clearTimeout);
   cancelAnimationFrame(live.frame);
   live.root.remove();
@@ -293,7 +296,7 @@ function tally(from, to, print) {
   me.frame = requestAnimationFrame(step);
 }
 
-export function actStart(json) {
+export function actStart(json, quiet = false) {
   drop();
   const o = JSON.parse(json), home = document.querySelector('.game');
   if (!home || !SCENES[o.act] || document.hidden) return;
@@ -302,10 +305,11 @@ export function actStart(json) {
   root.setAttribute('aria-hidden', 'true');
   root.innerHTML = `<div class="act-panel"><svg viewBox="0 0 360 200"><defs><pattern id="act-dots" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="6" cy="6" r="4" fill="${RED}"/></pattern></defs>${SCENES[o.act](o)}</svg><b class="act-tally"></b></div>`;
   home.append(root);
-  live = { root, panel: root.firstChild, o, at: performance.now(), loops: [], timers: [], button: document.activeElement?.closest?.('button') };
+  live = { root, panel: root.firstChild, o, quiet, at: performance.now(), loops: [], timers: [], button: document.activeElement?.closest?.('button') };
   if (still.matches) root.classList.add('waiting');
   else live.panel.animate([{ transform: 'rotate(-7deg) scale(.5)', opacity: 0 }, { transform: 'rotate(-1.5deg) scale(1)', opacity: 1 }], { duration: 260, easing: snap });
   PLAY[o.act].wait(o);
+  if (!quiet) { cue('spend'); if (o.act === 'Dice') cue('shake', { on: true }); }
   spend(root, live.panel, o.cost, live.button);
 }
 
@@ -326,6 +330,11 @@ export function actEnd(json) {
     const o = { ...me.o, ...res };
     me.root.classList.add(!o.good ? 'bad' : o.cash > 0 ? 'good' : 'paid');
     PLAY[o.act].end(o);
+    // What is won is heard when it reaches the counter; a game that was played has said the rest.
+    if (!me.quiet) {
+      if (o.act === 'Dice') { cue('shake', { on: false }); cue('throw'); }
+      if (!o.good) me.timers.push(setTimeout(() => cue('bad'), 420));
+    }
     const money = (n) => {
       const d = Math.abs(n).toLocaleString(o.lang), sign = n < 0 ? '\u2212' : '+';
       return o.lang === 'fr' ? `${sign}${d}\u00a0$` : `${sign}$${d}`;
@@ -346,7 +355,7 @@ export function actEnd(json) {
 // The result alone, with no wait before it: one call for a game that has just ended, or for "Auto".
 // `opening` is what actStart takes, `result` what actEnd takes.
 export function actResult(opening, result) {
-  actStart(opening);
+  actStart(opening, true);
   if (live) live.at -= WAIT;
   actEnd(result);
 }
