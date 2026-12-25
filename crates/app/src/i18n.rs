@@ -543,6 +543,25 @@ pub fn dateline(lang: Lang, d: &GameDate) -> String {
     }
 }
 
+/// "March" / "mars".
+pub fn month_name(lang: Lang, month: u32) -> String {
+    let mo = (month.clamp(1, 12) - 1) as usize;
+    lang.of(MONTHS_EN[mo], MONTHS_FR[mo]).to_string()
+}
+
+/// "Feb 1981" / "févr. 1981".
+pub fn month_short(lang: Lang, month: u32, year: i32) -> String {
+    const EN: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "June", "July", "Aug", "Sept", "Oct", "Nov", "Dec",
+    ];
+    const FR: [&str; 12] = [
+        "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
+        "déc.",
+    ];
+    let mo = (month.clamp(1, 12) - 1) as usize;
+    format!("{} {year}", lang.of(EN[mo], FR[mo]))
+}
+
 /// "March 1981" / "mars 1981".
 pub fn month_year(lang: Lang, month: u32, year: i32) -> String {
     let mo = (month.clamp(1, 12) - 1) as usize;

@@ -251,7 +251,7 @@ pub fn foe_boss(gang: &str) -> Option<&'static Boss> {
     script().bosses.iter().find(|b| b.gang == gang)
 }
 
-const DOOR: &str = "foe_door";
+pub(crate) const DOOR: &str = "foe_door";
 
 /// One beat of the feud.
 #[derive(Clone, Copy, PartialEq)]
