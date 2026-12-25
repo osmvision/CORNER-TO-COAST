@@ -2,7 +2,9 @@
 
 | What | Made from | Licence |
 |---|---|---|
-| Building fronts, roofs, road and pavement (`day.webp`, `night.webp`, `street.webp`, `pavement.webp`) | [Downtown City MegaKit](https://quaternius.com/packs/downtowncitymegakit.html) (free Standard version) by Quaternius, put together and photographed with `tools/city` | CC0 1.0 |
+| Building fronts, roofs, road and pavement (`day.webp`, `dusk.webp`, `street.webp`, `pavement.webp`) | [Downtown City MegaKit](https://quaternius.com/packs/downtowncitymegakit.html) (free Standard version) by Quaternius, put together and photographed with `tools/city` | CC0 1.0 |
 | Cars, water tower, street lamps, traffic lights, hydrants, dumpsters (`js/citykit.js`) | [City Builder Bits](https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0) by KayKit (Kay Lousberg) | CC0 1.0 |
-| Lettering on the shop signs | Limelight, Bebas Neue, Lobster and Alfa Slab One, from Google Fonts | SIL Open Font License 1.1 |
-| Trees, fire escapes, the bus and the signs themselves | Made for this game | |
+| Lettering on the shop signs, neon and painted walls | Limelight, Bebas Neue, Lobster, Alfa Slab One, Modak, Chango and Sedgwick Ave Display, from Google Fonts | SIL Open Font License 1.1 |
+| Neon scripts (Kim's, Shorty's, Lucky) and the cola board | Yellowtail, from Google Fonts | Apache License 2.0 |
+| Neon, graffiti, the mural, the train and the bills on the walls | Drawn for this game by `tools/city/art.py` and `pack.py`; every name on them is invented | |
+| Trees, fire escapes, shop windows, the bus and the signs themselves | Made for this game | |

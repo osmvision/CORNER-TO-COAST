@@ -8,7 +8,7 @@ export { PAINTS } from '/js/dress.js';
 export function pawn(k) {
   const h = k.house('pawn', 24, 15, -6.4, 4);
   const side = k.house('f_tan', 12, 14, 12.4, 3, { wet: 0.2 });
-  k.sign('s_pawn', 19.6, -5.4, 6.2, 4.4);
+  k.sign('s_pawn', 17.8, -6.5, 6.4, 4.4);
   k.roofNeon('n_star', 13.5, -7.4, h, 0.6, 0xffb52e, 1);
   k.neon('n_loans', 3.7, 5.2, 5.6, 6);
   k.box(3.9, 13.4, 0.5, 0x17131c, 5.2, 5.4, 5.5);
@@ -35,8 +35,8 @@ export function pawn(k) {
   k.person(2, 1.4, 8, { turn: -0.8 });
   k.hut(-0.4, h, -6);
   k.fan(-15.4, h, -6);
-  k.tank(13.4, side, -5, 0.95);
-  k.aerial(9.6, side, -2);
+  k.coop(12.6, side, -5);
+  k.aerial(9.6, side, -1);
 }
 
 /** Workshops with three doors; `cab`: the one with a car on its roof the size of a room. */
@@ -108,13 +108,13 @@ export function docks(k) {
   [[-14, 0, -4], [-14, 4.6, -4], [-14, 0, 1.4], [-14, 4.6, 1.4], [-14, 9.2, -4], [-14, 0, 6.8]].forEach(([dx, dy, dz], i) => {
     k.wall(9.4, 4.5, 5, dx, dy, dz, { front: 'm_box', top: 'm_box', tint: tints[i % 5], roof: 0.9 });
   });
-  const [cl, cr, top, ink] = [-19.4, -8.4, 21, 0xf08a24];
+  const [cl, cr, top, ink] = [-19.4, -8.4, 21, 0xd9771c];
   for (const dx of [cl, cr]) {
-    for (const dz of [-8, 9]) k.beam([dx, 0, dz], [dx, top, dz * 0.7], 0.42, ink);
-    for (const u of [0.32, 0.64]) k.beam([dx, top * u, -8 + 2.4 * u], [dx, top * (u + 0.3), 9 - 2.7 * u], 0.22, ink);
-    k.box(0.9, 1.1, 15, ink, dx, top, 0.4);
+    for (const dz of [-8, 9]) k.beam([dx, 0, dz], [dx, top, dz * 0.7], 0.42, ink, true);
+    for (const u of [0.32, 0.64]) k.beam([dx, top * u, -8 + 2.4 * u], [dx, top * (u + 0.3), 9 - 2.7 * u], 0.22, 0xb55f14, true);
+    k.box(0.9, 1.1, 15, 0xb55f14, dx, top, 0.4, true);
   }
-  for (const dz of [-5.6, 6.3]) k.box(cr - cl + 8, 1.3, 0.8, ink, (cl + cr) / 2, top + 0.6, dz);
+  for (const dz of [-5.6, 6.3]) k.box(cr - cl + 8, 1.3, 0.8, ink, (cl + cr) / 2, top + 0.6, dz, true);
   for (let i = 0; i < 6; i++) k.beam([cl - 3 + i * 3, top + 0.7, 6.4], [cl - 1.5 + i * 3, top + 1.8, 6.4], 0.2, 0xffc46a);
   k.box(2.8, 2, 3, 0xe8e2d6, -13.6, top - 2.2, 4);
   k.box(2.2, 1, 0.12, 0xffe2a0, -13.6, top - 1.7, 5.6, true);
@@ -122,7 +122,7 @@ export function docks(k) {
   k.wall(8.4, 3.6, 4.4, -13.6, top - 11.4, 2, { front: 'm_box', top: 'm_box', tint: 0xe0a83a, roof: 0.9 });
   for (const dx of [cl, cr]) k.spark(dx, top + 2, 6.4, 1.1, 0xff4a3a);
   k.pool(-13.6, 6, 18, 14, 0xffa53a, 0.7);
-  k.lamp(18.6, 6.6, 9.6, -1);
+  k.lamp(18.8, 9, 7.4, -1);
   k.person(5, 1.6, 5.4, { turn: 0.5 });
   k.person(0, 11.8, 8, { turn: -1.4 });
   k.tank(15.6, h, -12.6, 0.8);
@@ -191,8 +191,9 @@ export function building(kit, kind, x, z, y = 1.2) {
       k.line(-18, -9, h, -8, 3);
       k.line(-1.6, 7.6, h, -4.6, 5);
       k.hut(-5, h, -8);
-      k.tank(14.8, side, -6, 0.9);
-      k.aerial(11, side, -1);
+      k.fan(16, side, -6);
+      k.hut(12, side, -6);
+      k.aerial(17, side, -1);
       // The baskets, the bench, and those who wait for the drum to stop.
       for (const [dx, c] of [[-14, 0xf2ead8], [-1.6, 0xe07aa0]]) { k.box(2.2, 1, 1.5, 0x9fb4c8, dx, 0.9, 7.6); k.box(1.9, 0.7, 1.2, c, dx, 1.7, 7.6); for (const e of [-0.8, 0.8]) k.box(0.2, 0.9, 0.2, 0x2b2730, dx + e, 0, 7.6); }
       k.box(6.4, 0.4, 1.4, 0xa8683c, -8, 1.3, 7);

@@ -103,13 +103,13 @@ def porch(x):
     """The lamp over a front door: what makes a stoop a place to sit at night."""
     lamp(x,2.75,(1,.55,.2),26,-1.0,.12); bit(x,2.62,.3,.34,paint((1,.75,.4),3),-.5,.2)
 def brown1():
-    t=RUST; row(0,[W36,None,W36],t); door(0,lit=True); porch(0); row(3,[W36]*3,t); row(6,[W37]*3,t); cornice('Trim',9,6); return 6,10
+    t=dict(brick=(1.9,.6,.42,1)); row(0,[W36,None,W36],t); door(0,lit=True); porch(0); row(3,[W36]*3,t); row(6,[W37]*3,t); cornice('Trim',9,6); return 6,10
 def brown2():
-    t=dict(brick=(1.5,.75,.6,1)); row(0,[W36,W36,None],t); door(2,lit=True); porch(2); row(3,[W36]*3,t); row(6,[W37]*3,t); row(9,['Roof_SlateCornice_Center','Roof_SlateCornice_Window_1','Roof_SlateCornice_Center']); return 6,12.2
+    t=dict(brick=(2.2,1.35,.62,1)); row(0,[W36,W36,None],t); door(2,lit=True); porch(2); row(3,[W36]*3,t); row(6,[W37]*3,t); row(9,['Roof_SlateCornice_Center','Roof_SlateCornice_Window_1','Roof_SlateCornice_Center']); return 6,12.2
 def brown3():
-    t=dict(brick=(2.3,1.9,1.35,1)); row(0,[None,W36,W36],t); door(-2,lit=True); porch(-2); row(3,[W36]*3,t); row(6,[W37]*3,t); cornice('Trim',9,6,OLIVE); return 6,10
+    t=dict(brick=(3.4,3.0,2.2,1)); row(0,[None,W36,W36],t); door(-2,lit=True); porch(-2); row(3,[W36]*3,t); row(6,[W37]*3,t); cornice('Trim',9,6,OLIVE); return 6,10
 def brown4():
-    t=dict(brick=(.75,1.5,1.45,1)); row(0,[None,'Brick_RedWhite_DoubleWindow'],t); door(-2,lit=True); porch(-2); row(3,[W36]*3,t); row(6,[W36]*3,t); cornice('Metal',9,6); return 6,10
+    t=dict(brick=(.62,2.3,2.3,1)); row(0,[None,'Brick_RedWhite_DoubleWindow'],t); door(-2,lit=True); porch(-2); row(3,[W36]*3,t); row(6,[W36]*3,t); cornice('Metal',9,6); return 6,10
 def narrow():
     t=RUST; shop(6,[0],MW,MD); 
     for f in(1,2,3): row(f*3,[W37]*3,t)

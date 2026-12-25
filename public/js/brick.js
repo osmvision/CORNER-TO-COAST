@@ -77,7 +77,7 @@ export function personGeometry(n) {
 }
 
 /** The colour each sign throws on what is around it. */
-const GLOW = { s_kim: 0x4fd07a, s_pawn: 0xffb52e, s_barber: 0xff5a4a, s_cab: 0xffb52e, s_pier: 0x58b8a8, s_pops: 0xff5a40, s_suds: 0x48b8ff, s_police: 0x4a80ff, s_board: 0x35c8b0, s_bar: 0xff5030, s_club: 0xff3fa4 };
+const GLOW = { s_pawn: 0xffb52e, s_barber: 0xff5a4a, s_cab: 0xffb52e, s_pier: 0x58b8a8, s_pops: 0xff5a40, s_suds: 0x48b8ff, s_police: 0x4a80ff };
 
 const tone = new THREE.Color();
 /** Gathers the walls of a city, then draws them all at once. */

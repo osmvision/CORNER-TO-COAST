@@ -19,7 +19,7 @@ export function lot(kit, x, y, z) {
     kit, x, y, z, night,
     box: (bw, h, d, c, dx, dy, dz, on, turn) => kit.box(bw, h, d, c, x + dx, y + dy, z + dz, on, turn),
     post: (r1, r2, h, c, dx, dy, dz, on, n) => kit.post(r1, r2, h, c, x + dx, y + dy, z + dz, on, n),
-    ball: (r, c, dx, dy, dz, on) => kit.ball(r, c, x + dx, y + dy, z + dz, on),
+    ball: (r, c, dx, dy, dz, on) => kit.add(new THREE.SphereGeometry(r, 9, 6), c, x + dx, y + dy, z + dz, on),
     beam: (a, b, r, c, on) => kit.beam([x + a[0], y + a[1], z + a[2]], [x + b[0], y + b[1], z + b[2]], r, c, on),
     prop: (name, dx, dz, turn, scale, tint, dy = 0) => kit.prop(name, x + dx, y + dy, z + dz, turn, scale, tint),
     wall: (bw, h, d, dx, dy, dz, faces) => w.box(bw, h, d, x + dx, y + dy, z + dz, faces),
@@ -182,6 +182,16 @@ export function lot(kit, x, y, z) {
     k.box(1.3, 0.35, 0.7, 0xffe0a0, dx + side * 2.2, h - 0.25, dz, true);
     k.spark(dx + side * 2.2, h - 0.2, dz, 1.6, c);
     k.pool(dx + side * 2.2, dz + 0.4, 15, 13, c, 0.6);
+  };
+  /** A hydrant somebody opened: the arc, the splash, the wet street under it. */
+  k.hydrant = (dx, dz, way = 1) => {
+    k.prop('firehydrant', dx, dz, 0, 1.25);
+    for (let i = 0; i < 36; i++) {
+      const u = Math.floor(i / 3) / 11;
+      const fan = ((i % 3) - 1) * u * 1.5;
+      k.spark(dx + way * (0.7 + u * 6.6), 1.4 + u * 4.6 - u * u * 5.7, dz + 0.3 + fan, 0.42 + u * 0.5, 0x24465e, 2, i * 1.7);
+    }
+    k.pool(dx + way * 7, dz + 1, 9, 6, 0x5fa8d8, 0.35);
   };
   k.boombox = (dx, dy, dz, s = 1) => {
     k.box(3.2 * s, 1.7 * s, 0.8 * s, 0xd9d4ca, dx, dy, dz);

@@ -87,7 +87,7 @@ def pictures(night):
     # A long wall where everybody left something.
     w,h=640,118; im=canvas(w,h,'#8d8791'); con=Image.open(K+'T_Concrete_BaseColor.png').convert('RGB'); im=onto(con.crop((0,0,512,96)),im,.9); d=ImageDraw.Draw(im)
     d.rectangle((0,96*S,w*S,h*S),fill='#5d5764')
-    for x,t,s2,c,a in((22,'NITE',34,'#1c1722',8),(210,'zep 3',30,'#e8e2d2',-6),(424,'RAE',36,'#c21f2a',6),(610,'MOZ',34,'#1c1722',-10),(300,'koze',24,'#1c1722',4)): tag(im,t,x*S,24*S,s2*S,c,a)
+    for x,t,s2,c,a in((22,'NITE',34,'#1c1722',8),(210,'lune 3',30,'#e8e2d2',-6),(424,'RAE',36,'#c21f2a',6),(610,'MOZ',34,'#1c1722',-10),(300,'koze',24,'#1c1722',4)): tag(im,t,x*S,24*S,s2*S,c,a)
     throwup(im,'DUSK',112*S,64*S,84*S,('#8ff2ff','#1f8fe8','#4b2bc0'),cloud='#ff4f9a',seed=2)
     throwup(im,'KOZE',318*S,64*S,86*S,('#ffe95a','#ff9a1f','#e8321f'),block='#3a0d2a',cloud='#1fb8a8',seed=9)
     throwup(im,'SPIN9',524*S,64*S,78*S,('#d8ff6a','#3fcf5a','#0d7f6a'),block='#1b1548',cloud='#f2ede0',seed=4); o['g_wall']=im.resize((w*5//4,h*5//4),Image.LANCZOS)
@@ -96,7 +96,7 @@ def pictures(night):
         w,h=420,92; im=canvas(w,h,'#a9adb4' if not night else '#777a92'); d=ImageDraw.Draw(im)
         for y in range(56,88,5): d.line((0,y*S,w*S,y*S),fill='#8b8f98' if not night else '#5f627a',width=S)
         d.rectangle((0,0,w*S,7*S),fill='#5a5c68'); d.rectangle((0,84*S,w*S,h*S),fill='#24222c')
-        throwup(im,word,w//2*S,58*S,66*S,fill,block='#1a0f3a',cloud=cloud,seed=sd,tight=.92,deep=4,drips=3); d=ImageDraw.Draw(im)
+        throwup(im,word,w//2*S,61*S,53*S,fill,block='#1a0f3a',cloud=cloud,seed=sd,tight=.98,deep=4,drips=3); d=ImageDraw.Draw(im)
         for i in range(11):
             x=(14+i*36)*S
             if i in(2,8): d.rectangle((x,12*S,x+24*S,84*S),outline='#24222c',width=2*S); d.rectangle((x+4*S,16*S,x+20*S,38*S),fill='#ffd98a'); continue

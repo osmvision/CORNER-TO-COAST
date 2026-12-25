@@ -49,7 +49,9 @@ export function cornerBuilding(kit, id, x, z) {
       k.garland([-6, 9.4, 9.8], [6.4, 11.6, 2.6], 9);
       k.garland([6.4, 11.6, 2.6], [17.4, 7.2, 10.5], 9);
       k.post(0.2, 0.16, 9.6, 0x2b2730, -6, 0, 9.8, false, 6);
-      k.prop('firehydrant', 9.6, 12, 0);
+      k.hydrant(14.6, 11.2, -1);
+      k.person(1, 5.2, 11.6, { turn: 1.4 });
+      k.person(3, 7.4, 9.6, { turn: 0.9 });
     },
     // Fruit up to the knees, and a name in lights over it that never goes off.
     kim() {
@@ -86,8 +88,8 @@ export function cornerBuilding(kit, id, x, z) {
       k.box(22, 0.3, 1.8, 0x3a3540, -7, h + 1.6, 0.2);
       for (const dx of [-15, -11, -7, -3, 1]) { k.box(0.9, 0.5, 0.9, 0xfff0c0, dx, h + 1.9, 0.8, true); k.halo(dx, h + 4.4, -0.4, 6, 8, 0xffe2a0, 0.35); }
       k.halo(-7, h + 7, 0, 34, 20, 0x38c8c0, 0.2);
-      k.tank(12, side, -7, 0.85);
-      k.aerial(16, side, -3);
+      k.line(8, 17, side, -4, 5);
+      k.fan(10, side, -8);
       // The bus.
       const [bx, bz] = [-5.6, 7];
       k.wall(24, 6.2, 5.4, bx, 0.7, bz, { front: 's_bus', side: 's_busfront', top: 'm_white', tint: 0xffffff, roof: 0.5 });
@@ -130,7 +132,7 @@ export function cornerBuilding(kit, id, x, z) {
         k.bulbs([l, dy, 2.8], [l, dy, f], 7, 0xffd98a, 0.8, 1);
         k.bulbs([r, dy, f], [r, dy, 2.8], 7, 0xffd98a, 0.8, 1);
       }
-      k.halo(1.6, 8, 9.9, 38, 17, 0xffb050, 0.3);
+      k.halo(1.6, 8, 5.8, 40, 20, 0xffb050, 0.4);
       k.pool(1.6, 11, 40, 17, 0xffb050, 0.95);
       // The blade.
       const [bh, by] = [20.6, 5.2];
@@ -141,8 +143,8 @@ export function cornerBuilding(kit, id, x, z) {
       k.halo(-13.6, by + bh / 2, 5, 15, 30, 0xff3a2a, 0.42);
       k.pool(-13, 10, 16, 12, 0xff3a2a, 0.5);
       // The carpet, its rope, and those who wait.
-      k.box(6, 0.16, 9, 0xb3121f, 1.6, 0.1, 11.4);
-      for (const e of [-3.6, 3.6]) for (const dz of [10, 12.6, 15.2]) { k.post(0.22, 0.16, 1.7, 0xf0b63a, 1.6 + e, 0, dz); k.ball(0.3, 0xffd77a, 1.6 + e, 1.8, dz); }
+      k.box(6, 0.16, 7, 0xb3121f, 1.6, 0.1, 10.4);
+      for (const e of [-3.6, 3.6]) for (const dz of [9.4, 11.5, 13.6]) { k.post(0.22, 0.16, 1.7, 0xf0b63a, 1.6 + e, 0, dz); k.ball(0.3, 0xffd77a, 1.6 + e, 1.8, dz); }
       [[-4.6, 11, 0], [-6.4, 10.6, 1], [-8.2, 11.3, 4], [7.4, 11, 3], [9, 10.4, 5], [1.2, 12, 2]].forEach(([dx, dz, n]) => k.person(n, dx, dz, { turn: Math.PI + n }));
       k.hut(9, h, -8);
       k.fan(-6, h, -8);
