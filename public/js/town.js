@@ -590,7 +590,7 @@ export class Town {
  * The line over the streets, along x at `z`, from `x0` to `x1`: `rail` for the trains, or the road for
  * the cars. Returns its train, or null.
  */
-export function elevated(town, { x0, x1, z, rail = true, stop = null, span = 18 }) {
+export function elevated(town, { x0, x1, z, rail = true, stop = null, span = 18, far = 0 }) {
   const { kit, night, snow } = town;
   const W = kit.walls;
   const [H, w] = [12.6, rail ? 9.4 : 11.4];
@@ -612,6 +612,13 @@ export function elevated(town, { x0, x1, z, rail = true, stop = null, span = 18 
     if (rail) kit.box(1, 1.2, 13.4, iron, x, H - 0.8, z);
     else { kit.box(2.4, H, 3, 0x7f7a78, x, 0, z); kit.box(2.6, 1.6, w, 0x7f7a78, x, H - 1.2, z); }
     if (night && !rail && Math.round((x - x0) / span) % 2 === 0) { kit.box(0.3, 6, 0.3, 0x3a3c48, x, H + 2, z - w / 2); W.light(x, H + 8, z - w / 2 + 0.4, 9, 9, 0xffb060, 0.7, true); W.light(x, H + 1.9, z, 22, 14, 0xff9a48, 0.4); }
+  }
+  // Past the last house it goes on, with less to look at.
+  for (let x = x0 - far; x < x1 + far; x += span * 2) {
+    if (x + span * 2 > x0 && x < x1) continue;
+    W.floor(rail ? 'g_rail' : 'm_dot', span * 2, w, x + span, H + 1.7, z, rail ? 0xffffff : 0x55535c);
+    kit.box(span * 2, 1.6, w, iron, x + span, H, z);
+    for (const s of [-1, 1]) kit.box(1.2, H, 1.2, iron, x, 0, z + s * 4.6);
   }
   if (rail && stop !== null) {
     for (const s of [-1, 1]) {

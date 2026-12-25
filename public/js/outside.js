@@ -160,13 +160,13 @@ export function boats(kit, spots, night) {
  * The last streets. Which cells of the grid outside the city are built on, thinner and thinner:
  * [{i, j, c, ring}]. `keepOut(i, j)` holds the water and the landmark free.
  */
-export function lastStreets({ grid, rings, rand, at, keepOut }) {
+export function lastStreets({ grid, rings, rand, at, keepOut, odds = [1, 0.97, 0.78, 0.45] }) {
   const cells = [];
   for (let i = -rings; i < grid + rings; i++) {
     for (let j = -rings; j < grid + rings; j++) {
       const ring = Math.max(-i, i - grid + 1, -j, j - grid + 1);
       if (ring <= 0 || keepOut(i, j)) continue;
-      if (rand() > [1, 0.97, 0.78, 0.45][ring]) continue;
+      if (rand() > odds[ring]) continue;
       cells.push({ i, j, c: at(i, j), ring });
     }
   }
@@ -198,9 +198,12 @@ export function farLights({ keep, scene, glow, rand, from, to, wet, order = 0, s
     const main = Math.round(a / 54) % 3 === 0;
     for (let b = -to; b < to; b += main ? 13.5 : 27) {
       const [u, v] = [Math.sin(a * 0.013 + b * 0.007) + Math.sin(b * 0.011 - a * 0.004), Math.sin(b * 0.009 - a * 0.012) + Math.sin(a * 0.006 + b * 0.01 + 2)];
-      if (main || u > 0.2) put(a + rand() * 3, b + rand() * 6, main ? 0.5 + rand() * 0.5 : 0.25 + rand() * 0.4);
-      if (main || v > 0.2) put(b + rand() * 6, a + rand() * 3, main ? 0.5 + rand() * 0.5 : 0.25 + rand() * 0.4);
-      if (u + v > 0.6 && rand() < 0.7) put(a + rand() * 54, b + rand() * 27, 0.15 + rand() * 0.35);
+      // Close to the city every street is lit; further out only the long roads are.
+      const near = 1 - (Math.hypot(a, b) - from) / (to - from);
+      const lit = () => rand() < near * near * 1.2;
+      if ((main && rand() < 0.4 + near) || u > 0.5 || lit()) put(a + rand() * 4, b + rand() * 12, (main ? 0.45 : 0.22) + rand() * 0.5);
+      if ((main && rand() < 0.4 + near) || v > 0.5 || lit()) put(b + rand() * 12, a + rand() * 4, (main ? 0.45 : 0.22) + rand() * 0.5);
+      if (rand() < 0.1 + near * 0.3) put(a + rand() * 54, b + rand() * 27, 0.15 + rand() * 0.35);
     }
   }
   const geo = keep(new THREE.BufferGeometry());
@@ -249,12 +252,12 @@ export function farSide({ keep, scene, rand, half }) {
   const [towers, lamps] = [new Walls(true, 'town'), new Walls(true)];
   const fronts = [['t_step', 23, 87], ['t_glass', 27, 95], ['t_slab', 27, 66], ['t_proj', 30, 58], ['t_step', 23, 87], ['t_glass', 27, 95]];
   for (let row = 0; row < 3; row++) {
-    for (let x = -430; x < 430; x += 34 + rand() * 26) {
+    for (let x = -470; x < 470; x += 31 + rand() * 20) {
       // Highest where the middle of town must be, and nothing on the water between here and there.
       const hill = Math.exp(-(((x + 60) / 190) ** 2)) + 0.55 * Math.exp(-(((x - 230) / 90) ** 2));
       const [front, w, h0] = fronts[Math.floor(rand() * fronts.length)];
-      const h = h0 * (0.45 + hill * (0.75 + rand() * 0.75));
-      const z = -half - 105 - row * 62 - rand() * 26;
+      const h = h0 * (0.42 + hill * (0.8 + rand() * 0.8) + rand() * 0.2);
+      const z = -half - 78 - row * 58 - rand() * 26;
       const tint = new THREE.Color([0xffffff, 0xffe0d0, 0xd8dcff][row]).multiplyScalar(1.25 - row * 0.22).getHex();
       const part = [0, Math.max(0, 1 - h / h0), 1, 1];
       const look = { front, cut: part, top: 'm_dot', tint, tar: 0x3a3048 };
@@ -266,6 +269,9 @@ export function farSide({ keep, scene, rand, half }) {
       if (h > 95) lamps.light(x, h * 1.24 + 6, z, 9, 9, 0xff3b30, 0.9, true);
     }
   }
+  // The last light of the day behind them, and their own on the haze at their feet.
+  lamps.light(-60, 130, -half - 230, 1300, 260, 0xc04a5a, 0.42, true);
+  lamps.light(-40, 46, -half - 62, 1000, 92, 0xff7a40, 0.26, true);
   // Two towers and the cables between them, off to the right.
   const [bx, bz] = [half + 60, -half - 40];
   for (let i = -26; i <= 26; i++) {

@@ -17,5 +17,16 @@ for s in facades.py roofs.py; do blender -b --factory-startup -P $s -- $PWD all 
 python pack.py $CITY_WORK ../../public/city
 ```
 
+The other cities and the blocks around the corners have a second sheet, made the same way:
+
+```
+blender -b --factory-startup -P fronts_town.py -- $PWD all
+blender -b --factory-startup -P fronts_town.py -- $PWD all dusk
+python pack_town.py $CITY_WORK ../../public/city
+```
+
+It writes `public/city/town-day.webp`, `town-dusk.webp` and `public/js/townkit.js`. Which front stands
+in which city is written in `STYLES`, in `public/js/town.js`.
+
 `pack.py` writes the sheets into `public/city` and `public/js/citykit.js`. To add a front, write a
 function in `facades.py`, add its name to `names`, and use it from `skyline.js` or `blocks.js`.

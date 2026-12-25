@@ -130,9 +130,9 @@ export function buildCity(data, emblem) {
   const wet = (x, z) => (sea && z < coast.edge(x)) || (river && Math.abs(x - riverAt) < BLOCK / 2 + 6);
 
   // Nobody lives where the water is, or at the foot of the landmark.
-  const markAt = [-HALF * 0.22, -HALF - (sea ? 82 : 92)];
+  const markAt = [river && /bridge|boat|ship/.test(theme.mark) ? riverAt : -HALF * 0.22, -HALF - (sea ? 82 : 92)];
   const outer = lastStreets({
-    grid: GRID, rings: home ? 2 : 3, rand, at: (i, j) => blockCenter(i, j),
+    grid: GRID, rings: home ? 2 : 3, odds: home ? [1, 1, 1] : undefined, rand, at: (i, j) => blockCenter(i, j),
     keepOut: (i, j) => {
       const c = blockCenter(i, j);
       return (sea && j < 0) || (river && i === RIVER) || (Math.abs(c.x - markAt[0]) < 125 && j < 0 && j > -3);
@@ -190,7 +190,12 @@ export function buildCity(data, emblem) {
       // The lamps of the quay stand on their heads in the water.
       if (night) for (let x = -HALF - 150; x < HALF + 150; x += 21) kit.walls.light(x + rand() * 8, 0.5, shoreAt - 26 - rand() * 16, 5 + rand() * 3, 60 + rand() * 60, rand() < 0.8 ? 0xffa048 : 0xff5a8a, 0.3 + rand() * 0.25);
     }
-    if (river) plane(BLOCK + 12, 3600, waterPicture(keep, rand), 120, blue, riverAt, 0.25, 0);
+    if (river) {
+      plane(BLOCK + 12, 3600, waterPicture(keep, rand), 120, blue, riverAt, 0.25, 0);
+      // Where the steamer turns, the river is wide.
+      if (/boat|ship/.test(theme.mark)) laid(keep(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2).scale(105, 1, 52)), waterPicture(keep, rand), blue, markAt[0], 0.3, markAt[1] - 12);
+      if (night) for (let z = -HALF; z < HALF; z += 27) for (const s of [-1, 1]) kit.walls.light(riverAt + s * (BLOCK / 2 - 2), 0.9, z + rand() * 12, 5, 34, 0xffa048, 0.35);
+    }
   }
 
   // The places a player walks into stand low, on blocks of their own, with nothing tall in front.
@@ -291,7 +296,7 @@ export function buildCity(data, emblem) {
       // Whatever stands in the mist, or behind the first rows, is drawn plainly.
       town.faint = home && (i < 1 || i > 7 || j < 2);
       const reach = home
-        ? (j >= 6 ? 18 : low ? (i >= 6 ? 25 : 20) : [96, 66, 42, 34, 30, 26][j] * (0.85 + rand() * 0.3))
+        ? (j > 6 ? 13 : j === 6 ? 18 : low ? (i >= 6 ? 25 : 20) : [96, 66, 42, 34, 30, 26][j] * (0.85 + rand() * 0.3))
         : low ? 20 : 20 + centre ** (theme.tall > 1 ? 1.5 : 2) * (44 + worth * 66) * (0.5 + rand()) * (theme.tall ?? 1);
       if (rand() < 0.4) town.tree(c.x + BLOCK / 2 - 1, c.z + (rand() - 0.5) * 30, 0.7);
       town.fill(home ? HOME_KINDS[`${i},${j}`] : null, c, reach);
@@ -403,7 +408,7 @@ export function buildCity(data, emblem) {
   // The trains pass behind the player's corners, on their way to somewhere else.
   const line = home ? 'rail' : theme.line;
   const trackAt = -HALF + (home ? 3 : 2) * PITCH - STREET / 2;
-  const train = line && elevated(town, { x0: -HALF - PITCH * 3, x1: HALF + PITCH * 3, z: trackAt, rail: line === 'rail', stop: home ? 108 : 27 });
+  const train = line && elevated(town, { x0: -HALF - PITCH * 3, x1: HALF + PITCH * 3, z: trackAt, far: home ? 0 : 420, rail: line === 'rail', stop: home ? 108 : 27 });
   let cars = null;
   if (train) {
     cars = train.walls.mesh(keep);
@@ -411,7 +416,7 @@ export function buildCity(data, emblem) {
     scene.add(cars);
   }
   if (home) farSide({ keep, scene, rand, half: HALF });
-  if (night) farLights({ keep, scene, glow, rand, from: home ? 285 : HALF + 90, to: 1250, wet, order: home ? 21 : 0 });
+  if (night) farLights({ keep, scene, glow, rand, from: home ? 285 : HALF + 90, to: 1250, wet, order: home ? 21 : 0, size: home ? 24 : 17 });
   scene.add(...kit.meshes(keep));
   // The shadows are drawn again when the walls arrive.
   const face = { fresh: true, ready: Promise.all([sheet(night), sheet(night, true), street(), pavement()].map((p) => p.ready)).then(() => { face.fresh = true; }) };
@@ -425,7 +430,7 @@ export function buildCity(data, emblem) {
     placed = true;
     life.update(now, dt);
     if (cars) {
-      const end = HALF + PITCH * 3;
+      const end = HALF + PITCH * 3 + (home ? 0 : 360);
       cars.position.x = still ? -30 : cars.position.x + dt * 46 > end ? -end : cars.position.x + dt * 46;
     }
     for (const s of signs) {

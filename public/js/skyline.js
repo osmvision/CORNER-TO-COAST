@@ -405,16 +405,18 @@ export function landmark(kit, kind, x, z, theme, name, town) {
     letters() {
       const c = document.createElement('canvas');
       const text = name.toUpperCase();
-      const n = text.length;
-      c.width = n * 7; c.height = 9;
       const g = c.getContext('2d', { willReadFrequently: true });
-      g.font = '900 10px "Libre Franklin", Arial, sans-serif';
+      const font = '900 10px "Libre Franklin", Arial, sans-serif';
+      g.font = font;
+      c.width = Math.ceil(g.measureText(text).width) + 1; c.height = 9;
+      g.font = font;
       g.textBaseline = 'middle';
       g.fillStyle = '#fff';
       g.fillText(text, 0, 5);
       const px = g.getImageData(0, 0, c.width, 9).data;
       const s = 230 / c.width;
-      kit.post(150, 60, 66, theme.hills, ...at(0, 0, -96), false, 11);
+      kit.post(165, 62, 70, 0x6a6238, ...at(0, -2, -96), false, 13);
+      flood(0, 74, -20, 270, 70, 0xfff0d0, 0.55);
       for (let y = 0; y < 9; y++) for (let i = 0; i < c.width; i++) {
         if (px[(y * c.width + i) * 4 + 3] > 110) kit.box(s, s, 2, 0xfffdf4, ...at(-115 + i * s, 58 + (9 - y) * s, -24 - (9 - y)), true);
       }
@@ -490,7 +492,7 @@ export function landmark(kit, kind, x, z, theme, name, town) {
   make[kind]?.();
   // What stands in the water needs a foot; what stands on land, a square with lamps.
   const afloat = ['ship', 'boat', 'bridge', 'lighthouse'].includes(kind);
-  if (kind !== 'mesa' && kind !== 'star' && kind !== 'letters' && !(afloat && theme.water === 'sea')) {
+  if (kind !== 'mesa' && kind !== 'star' && kind !== 'letters' && !(afloat && theme.water)) {
     const [w, d] = [230, 78];
     if (theme.water === 'sea') kit.box(w, 5, d, 0x6a625c, x, -4.4, z + 4);
     for (let i = 0; i < 6; i++) for (const s of [-1, 1]) {
@@ -511,9 +513,13 @@ export function hills(kit, theme, half, rand) {
     const w = 120 + rand() * 80;
     const [x, z] = [Math.cos(t) * r, -Math.sin(t) * r];
     const sides = 7 + (i % 3);
-    const rock = new THREE.CylinderGeometry(w * 0.1, w, h, sides, 2).rotateY(rand() * 3).scale(1.25, 1, 1).toNonIndexed();
+    const turn = rand() * 3;
+    const rock = new THREE.CylinderGeometry(w * 0.1, w, h, sides, 2).rotateY(turn).scale(1.25, 1, 1).toNonIndexed();
     rock.computeVertexNormals();
     kit.add(rock, theme.hills, x, h / 2 - 3, z);
-    if (theme.snow || (back && h > 150)) kit.add(new THREE.CylinderGeometry(w * 0.09, w * 0.42, h * 0.38, sides).scale(1.27, 1, 1), 0xe4ebf4, x, h * 0.82 - 2, z);
+    if (!theme.snow) continue;
+    const cap = new THREE.CylinderGeometry(w * 0.12, w * 0.48, h * 0.4, sides).rotateY(turn).scale(1.25, 1, 1).toNonIndexed();
+    cap.computeVertexNormals();
+    kit.add(cap, 0xe4ebf4, x, h * 0.82 - 3, z);
   }
 }
